@@ -45,7 +45,7 @@ public sealed class Composition : IDisposable
     public static string Greeting(string name, DateTime now)
     {
         var part = now.Hour switch { >= 5 and < 12 => "Bom dia", < 18 and >= 12 => "Boa tarde", _ => "Boa noite" };
-        return $"{part}{(string.IsNullOrWhiteSpace(name) ? "" : ", " + name.Trim())}. Estou pronta.";
+        return $"{part}{(string.IsNullOrWhiteSpace(name) ? "" : ", " + name.Trim())}. Estou pronto.";
     }
 
     public void Dispose() { for (var i = _owned.Count - 1; i >= 0; i--) try { _owned[i].Dispose(); } catch (Exception e) { Log.Write("Ao encerrar: " + e.Message); } }

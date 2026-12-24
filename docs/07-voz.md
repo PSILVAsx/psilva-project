@@ -73,17 +73,17 @@ O modelo de inglês é o Parakeet TDT 110M (136 MB). Ida e volta com vozes sint�
 
 ## Texto para fala
 
-Escolhido o **Supertonic 2** (96 MB), voz 0, feminina. Fala português e inglês com a mesma voz. O reconhecedor transcreveu oito frases de cada voz; erro menor indica fala mais clara:
+Escolhido o **Supertonic 2** (96 MB), voz 8, masculina. Fala português e inglês com a mesma voz. O reconhecedor transcreveu oito frases de cada voz; erro menor indica fala mais clara:
 
 | Voz | Erro | Altura | Disco |
 |---|---|---|---|
 | Piper "dii" | 6,6% | 203 Hz | só português |
-| **Supertonic 0** | **8,8%** | **183 Hz** | **96 MB, dois idiomas** |
+| Supertonic 0 (feminina) | 8,8% | 183 Hz | 96 MB, dois idiomas |
 | Supertonic 2 | 8,8% | 176 Hz | |
-| Supertonic 8 | 8,8% | 122 Hz | |
+| **Supertonic 8 (masculina)** | **8,8%** | **122 Hz** | **mesmo pacote** |
 | Demais Supertonic | 11 a 15% | 95 a 244 Hz | |
 
-Leva cerca de 0,25 s para gerar cada segundo de fala em 1 linha de processamento. Trocar de voz é mudar `Mouth.AuraVoice`.
+Leva cerca de 0,25 s para gerar cada segundo de fala em 1 linha de processamento. As vozes vêm no mesmo pacote: trocar é mudar `Mouth.AuraVoice` e não ocupa mais espaço.
 
 Números, datas e siglas são escritos por extenso antes de falar ("62 °C" vira "sessenta e dois graus"), em `Pronunciation`.
 

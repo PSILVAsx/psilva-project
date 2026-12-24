@@ -8,7 +8,7 @@ namespace Aura.Voice;
 /// <summary>Fala e efeitos sonoros. Uma só voz, a mesma em todos os idiomas.</summary>
 public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder, Action<double> level, TimeSpan idle, int threads, int voiceId = Mouth.AuraVoice) : IVoice, IDisposable
 {
-    public const int AuraVoice = 0;
+    public const int AuraVoice = 8;     // masculina, a pedido do usuário
     private readonly OnDemand<OfflineTts> _tts = new(() => Load(store.PathOf(ModelStore.Voice), threads), idle);
 
     public async Task SpeakAsync(string text, string language, Action<TimeSpan> started, CancellationToken cancellation)
