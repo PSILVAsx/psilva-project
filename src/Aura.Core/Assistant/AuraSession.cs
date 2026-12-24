@@ -1,0 +1,144 @@
+using Aura.Core.Display;
+using Aura.Core.Intents;
+using Aura.Core.Tools;
+
+namespace Aura.Core.Assistant;
+
+public sealed record SessionOptions
+{
+    public TimeSpan FirstSilence { get; init; } = TimeSpan.FromSeconds(6);
+    /// <summary>Depois de responder, continua ouvindo este tempo sem exigir o nome de novo.</summary>
+    public TimeSpan FollowUpSilence { get; init; } = TimeSpan.FromSeconds(5);
+    public TimeSpan RetryAfterFailure { get; init; } = TimeSpan.FromSeconds(3);
+}
+
+/// <summary>
+/// O ciclo da conversa: espera → nome → escuta → entende → executa → fala → escuta de novo ou espera.
+/// Chamar "AURA" interrompe a fala dela; durante uma execução, "AURA, cancela" para a tarefa.
+/// </summary>
+public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IIntentInterpreter interpreter, ToolExecutor executor, SessionOptions? options = null)
+{
+    private readonly SessionOptions _options = options ?? new();
+    public AssistantState State { get; private set; } = AssistantState.Standby;
+
+    public async Task RunAsync(CancellationToken cancellation)
+    {
+        while (!cancellation.IsCancellationRequested)
+        {
+            try
+            {
+                Enter(AssistantState.Standby);
+                await ears.WaitForWakeWordAsync(cancellation);
+                await ConverseAsync(cancellation);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return; }
+            catch (Exception e)
+            {
+                // Microfone desconectado, modelo ausente: mostra o motivo, espera e tenta de novo.
+                Enter(AssistantState.Error);
+                display.Send(new CaptionMessage("aura", e.Message));
+                try { voice.Play(Cue.Error); } catch (Exception) { /* sem saída de som não há o que tocar */ }
+                try { await Task.Delay(_options.RetryAfterFailure, cancellation); } catch (OperationCanceledException) { return; }
+            }
+        }
+    }
+
+    internal async Task ConverseAsync(CancellationToken cancellation)
+    {
+        Enter(AssistantState.Activating);
+        voice.Play(Cue.Wake);
+        var patience = _options.FirstSilence;
+        while (true)
+        {
+            Enter(AssistantState.Listening);
+            var heard = await ears.ListenAsync(patience, cancellation);
+            if (heard is null) return;
+            display.Send(new CaptionMessage("user", heard.Text));
+
+            Enter(AssistantState.Thinking);
+            var call = interpreter.Interpret(heard.Text, heard.Language);
+            var result = call is null
+                ? new ToolResult(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."))
+                : await ExecuteAsync(call, heard.Language, cancellation);
+
+            if (result.Panel is not null) display.Send(new PanelMessage(result.Panel));
+            var interrupted = result.Speech.Length > 0 && await SpeakAsync(result.Speech, heard.Language, cancellation);
+            if (result.EndsConversation && !interrupted) return;
+            patience = interrupted ? _options.FirstSilence : _options.FollowUpSilence;
+        }
+    }
+
+    private async Task<ToolResult> ExecuteAsync(ToolCall call, string language, CancellationToken cancellation)
+    {
+        Enter(AssistantState.Executing);
+        using var task = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        var confirming = false;
+        var work = executor.RunAsync(call, language, async (question, ct) =>
+        {
+            confirming = true;
+            try { return await ConfirmAsync(question, language, ct); }
+            finally { confirming = false; Enter(AssistantState.Executing); }
+        }, task.Token);
+
+        // Tarefas rápidas terminam antes de valer a pena abrir a escuta de interrupção.
+        await Task.WhenAny(work, Task.Delay(700, cancellation));
+        while (!work.IsCompleted)
+        {
+            if (confirming) { await Task.WhenAny(work, Task.Delay(100, cancellation)); continue; }
+            using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            var wake = ears.WaitForWakeWordAsync(listening.Token);
+            var first = await Task.WhenAny(work, wake);
+            if (first == work) { await StopAsync(listening, wake); break; }
+            await wake;
+            Enter(AssistantState.Listening);
+            var heard = await ears.ListenAsync(_options.FirstSilence, cancellation);
+            if (heard is not null && interpreter.Interpret(heard.Text, heard.Language)?.Tool == "session.end")
+            {
+                await task.CancelAsync();
+                break;
+            }
+            Enter(AssistantState.Executing);
+        }
+        try { return await work; }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        { return new(false, Lang.Pick(language, "Cancelado.", "Cancelled.")); }
+    }
+
+    private async Task<bool> ConfirmAsync(string question, string language, CancellationToken cancellation)
+    {
+        voice.Play(Cue.Warning);
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await SpeakAsync(attempt == 0 ? question : Lang.Pick(language, "Preciso de um sim ou um não.", "I need a yes or a no."), language, cancellation, AssistantState.Confirming);
+            Enter(AssistantState.Confirming);
+            var heard = await ears.ListenAsync(_options.FirstSilence, cancellation);
+            if (heard is null) return false;                      // silêncio nunca autoriza
+            display.Send(new CaptionMessage("user", heard.Text));
+            if (IntentRouter.YesOrNo(heard.Text) is { } answer) return answer;
+        }
+        return false;
+    }
+
+    /// <returns>true se a pessoa chamou o nome dela e interrompeu a fala.</returns>
+    private async Task<bool> SpeakAsync(string text, string language, CancellationToken cancellation, AssistantState state = AssistantState.Speaking)
+    {
+        Enter(state);
+        using var speaking = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        var speech = voice.SpeakAsync(text, language, length => display.Send(new CaptionMessage("aura", text, (int)length.TotalMilliseconds)), speaking.Token);
+        var wake = ears.WaitForWakeWordAsync(listening.Token);
+        var first = await Task.WhenAny(speech, wake);
+        if (first == speech) { await StopAsync(listening, wake); await speech; return false; }
+        await StopAsync(speaking, speech);
+        await wake;
+        return true;
+    }
+
+    private static async Task StopAsync(CancellationTokenSource source, Task task)
+    {
+        await source.CancelAsync();
+        try { await task; } catch (OperationCanceledException) { }
+    }
+
+    private void Enter(AssistantState state) { State = state; display.Send(new StateMessage(state)); }
+}

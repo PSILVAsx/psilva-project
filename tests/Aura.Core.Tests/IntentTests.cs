@@ -1,0 +1,93 @@
+using Aura.Core.Intents;
+using Aura.Core.Storage;
+
+namespace Aura.Core.Tests;
+
+public class IntentTests
+{
+    private sealed class Words : IVocabulary
+    {
+        public Dictionary<string, string> Map { get; } = [];
+        public IReadOnlyDictionary<string, string> All => Map;
+        public void Learn(string phrase, string meaning) => Map[phrase] = meaning;
+        public bool Forget(string phrase) => Map.Remove(phrase);
+    }
+
+    [Theory]
+    // Frases da especificação
+    [InlineData("AURA, faça um diagnóstico completo do computador.", "system.diagnose")]
+    [InlineData("AURA, por que meu PC está travando?", "system.diagnose")]
+    [InlineData("AURA, houve algum erro no Windows?", "system.incidents")]
+    [InlineData("AURA, como está minha temperatura?", "system.temperature")]
+    [InlineData("AURA, quais processos estão consumindo mais memória?", "system.processes")]
+    [InlineData("AURA, verifique a saúde dos meus SSDs.", "system.disks")]
+    // Variações do dia a dia
+    [InlineData("como tá o computador", "system.overview")]
+    [InlineData("quanto de memória eu tô usando", "system.overview")]
+    [InlineData("uso da CPU", "system.overview")]
+    [InlineData("meu pc tá esquentando?", "system.temperature")]
+    [InlineData("quanto espaço livre eu tenho?", "system.disks")]
+    [InlineData("Que horas são?", "clock.now")]
+    [InlineData("limpa a tela, por favor", "ui.clear")]
+    [InlineData("deixa só o núcleo", "ui.clear")]
+    [InlineData("fecha tudo", "ui.clear")]
+    [InlineData("Ora, limpe a tela.", "ui.clear")]
+    [InlineData("modo compacto", "ui.mode")]
+    [InlineData("o que você sabe fazer?", "aura.help")]
+    [InlineData("cancela", "session.end")]
+    [InlineData("Cancela isso.", "session.end")]
+    [InlineData("obrigado, Aura", "session.end")]
+    // Inglês
+    [InlineData("Aura, how is my computer?", "system.overview")]
+    [InlineData("Why is my PC so slow?", "system.diagnose")]
+    [InlineData("what's the temperature?", "system.temperature")]
+    [InlineData("Which processes are using the most memory?", "system.processes")]
+    [InlineData("any Windows errors?", "system.incidents")]
+    [InlineData("clear the screen please", "ui.clear")]
+    [InlineData("What time is it?", "clock.now")]
+    [InlineData("never mind", "session.end")]
+    public void Understands(string said, string tool) => Assert.Equal(tool, new IntentRouter().Interpret(said, "pt")?.Tool);
+
+    [Theory]
+    [InlineData("me conta uma piada")]
+    [InlineData("formata o meu HD agora")]
+    [InlineData("apaga todos os arquivos do disco")]
+    [InlineData("remove os processos do Windows")]
+    [InlineData("compra cem ações da Petrobras")]
+    [InlineData("")]
+    [InlineData("Aura.")]
+    public void DoesNotActOnWhatItCannotDo(string said)
+    {
+        var call = new IntentRouter().Interpret(said, "pt");
+        // Pode no máximo virar uma consulta; jamais algo que altere o computador.
+        Assert.True(call is null || call.Tool.StartsWith("system.", StringComparison.Ordinal), call?.Tool);
+    }
+
+    [Theory]
+    [InlineData("tira o painel de temperatura", "temperature")]
+    [InlineData("fecha os processos", "processes")]
+    [InlineData("remove o diagnóstico", "diagnosis")]
+    [InlineData("close the disks panel", "disks")]
+    public void RemovesTheNamedPanel(string said, string id)
+    {
+        var call = new IntentRouter().Interpret(said, "pt")!;
+        Assert.Equal("ui.remove", call.Tool); Assert.Equal(id, call.Arguments["panel"]);
+    }
+
+    [Fact]
+    public void LearnsANewExpression()
+    {
+        var words = new Words(); var router = new IntentRouter(words);
+        Assert.Null(router.Interpret("raio x", "pt"));
+        var learn = router.Interpret("Aura, quando eu disser raio-x, faça um diagnóstico completo", "pt")!;
+        Assert.Equal("vocabulary.learn", learn.Tool);
+        words.Learn((string)learn.Arguments["phrase"], (string)learn.Arguments["meaning"]);
+        Assert.Equal("system.diagnose", router.Interpret("Aura, raio-X!", "pt")?.Tool);
+    }
+
+    [Theory]
+    [InlineData("Sim.", true)] [InlineData("confirmo", true)] [InlineData("pode sim", true)] [InlineData("Yes, go ahead", true)]
+    [InlineData("não", false)] [InlineData("sim, não, espera", false)] [InlineData("pode não", false)] [InlineData("cancela", false)] [InlineData("no", false)]
+    [InlineData("talvez", null)] [InlineData("qual era mesmo?", null)] [InlineData("eu acho que sim", null)]
+    public void ConfirmationMustBeClear(string said, bool? expected) => Assert.Equal(expected, IntentRouter.YesOrNo(said));
+}

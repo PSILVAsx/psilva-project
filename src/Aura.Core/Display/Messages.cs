@@ -1,0 +1,60 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Aura.Core.Display;
+
+/// <summary>Nível de atenção de um dado: ok, warn, critical (ou nulo, neutro).</summary>
+public static class Level { public const string Ok = "ok", Warn = "warn", Critical = "critical"; }
+
+public sealed record Panel(string Id, string Title, IReadOnlyList<Block> Blocks)
+{
+    /// <summary>De onde veio o dado. Todo painel com dado medido informa fonte e hora.</summary>
+    public string? Source { get; init; }
+    public string? Updated { get; init; }
+}
+
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(NumberBlock), "number")]
+[JsonDerivedType(typeof(GaugesBlock), "gauges")]
+[JsonDerivedType(typeof(RowsBlock), "rows")]
+[JsonDerivedType(typeof(SeriesBlock), "series")]
+[JsonDerivedType(typeof(TextBlock), "text")]
+public abstract record Block;
+public sealed record NumberBlock(string Value, string? Caption = null, string? Level = null) : Block;
+public sealed record GaugesBlock(IReadOnlyList<Gauge> Items) : Block;
+public sealed record Gauge(string Label, double Percent, string Text, string? Level = null);
+public sealed record RowsBlock(IReadOnlyList<Row> Items) : Block;
+public sealed record Row(string Label, string? Value = null, string? Detail = null, string? Level = null);
+public sealed record SeriesBlock(IReadOnlyList<Series> Series, string? Unit = null, IReadOnlyList<string>? Labels = null) : Block;
+public sealed record Series(string Name, IReadOnlyList<double> Points);
+public sealed record TextBlock(string Text) : Block;
+
+/// <summary>Tudo o que o aplicativo pode mandar para a tela.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(StateMessage), "state")]
+[JsonDerivedType(typeof(LevelMessage), "level")]
+[JsonDerivedType(typeof(CaptionMessage), "caption")]
+[JsonDerivedType(typeof(PanelMessage), "panel")]
+[JsonDerivedType(typeof(RemovePanelMessage), "removePanel")]
+[JsonDerivedType(typeof(ClearMessage), "clear")]
+[JsonDerivedType(typeof(ModeMessage), "mode")]
+[JsonDerivedType(typeof(CaptionsMessage), "captions")]
+public abstract record UiMessage
+{
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) } };
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+}
+public sealed record StateMessage(Assistant.AssistantState State) : UiMessage;
+public sealed record LevelMessage(double Value) : UiMessage;
+public sealed record CaptionMessage(string Who, string Text, int? DurationMs = null) : UiMessage;
+public sealed record PanelMessage(Panel Panel) : UiMessage;
+public sealed record RemovePanelMessage(string Id) : UiMessage;
+public sealed record ClearMessage : UiMessage;
+public sealed record ModeMessage(string Mode) : UiMessage;
+public sealed record CaptionsMessage(bool On) : UiMessage;
+
+public interface IDisplay { void Send(UiMessage message); }
+
+/// <summary>Janela do aplicativo: tela cheia, compacta ou escondida.</summary>
+public interface IShell { void SetMode(string mode); }

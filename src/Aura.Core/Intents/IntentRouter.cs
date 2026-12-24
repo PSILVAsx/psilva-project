@@ -1,0 +1,109 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Aura.Core.Storage;
+using Aura.Core.Tools;
+
+namespace Aura.Core.Intents;
+
+/// <summary>Transforma fala em chamada de ferramenta. Null: não entendi.</summary>
+public interface IIntentInterpreter { ToolCall? Interpret(string text, string language); }
+
+/// <summary>
+/// Regras determinísticas em português e inglês. Resolvem os pedidos conhecidos na hora,
+/// sem carregar modelo de linguagem. O modelo local (fase 3) entra só no que sobrar daqui.
+/// </summary>
+public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IIntentInterpreter
+{
+    private sealed record Rule(string Tool, Regex Pattern, Func<Match, Dictionary<string, object>>? Arguments = null);
+
+    /// <summary>Nome falado do painel → identificador.</summary>
+    private static readonly (string Pattern, string Id)[] Panels =
+    [
+        ("temperatura|temperature", "temperature"), ("processo|process|memoria|memory", "processes"),
+        ("erro|error|alerta|alert|ocorrencia", "incidents"), ("disco|disk|ssd|armazenamento|storage|drive", "disks"),
+        ("diagnostico|diagnos", "diagnosis"), ("hora|relogio|clock|time|data|date", "clock"), ("ajuda|comandos|help|commands", "help"),
+        ("sistema|computador|pc|maquina|system|computer|machine", "system"),
+    ];
+
+    private static readonly Rule[] Rules =
+    [
+        R("session.end", @"^(cancela(r)?|cancele|para(r)?|pare|esquece|deixa (pra|para) la|nada( nao)?|cancel|stop|never ?mind|forget it)( (isso|tudo|agora|that|it|now))?$"),
+        R("session.end", @"^((muito )?obrigad[oa]|valeu|so isso|e so|era so isso|tchau|ate (logo|mais)|pode descansar|thanks?( you)?|that s all|goodbye|bye)( aura)?$"),
+        R("vocabulary.learn", @"^(?:quando|se|sempre que) eu (?:disser|falar|dizer) (?<p>.+?) (?:quero dizer|significa|quer dizer|entenda|entende|faca|faz|e pra|e para) (?<m>.+)$", Phrase),
+        R("vocabulary.learn", @"^(?:when|if|whenever) i say (?<p>.+?) (?:i mean|it means|that means|understand) (?<m>.+)$", Phrase),
+        R("vocabulary.learn", @"^(?:aprenda|aprende|learn) que (?<p>.+?) (?:significa|quer dizer|e o mesmo que) (?<m>.+)$", Phrase),
+        R("vocabulary.forget", @"^(?:esqueca|desaprenda|esquece|forget|unlearn) (?:o que e |a expressao |a palavra |the phrase |the word )(?<p>.+)$", m => new() { ["phrase"] = m.Groups["p"].Value }),
+
+        R("ui.clear", @"\b(limp(a|e|ar)|esvazi(a|e)|clear|clean)\b.*\b(tela|tudo|paine(l|is)|screen|everything|all|panels)\b|\b(fech|tir|remov)\w*\b.* (tudo|todos)\b|\b(close|remove|hide) (everything|all)\b|\b(so|apenas|somente|deixa so) o nucleo\b|\b(just|only) the core\b"),
+        R("ui.mode", @"\b(modo compacto|fica(r)? pequena|compact mode|minimi[sz]\w*)\b", _ => Mode("compact")),
+        R("ui.mode", @"\b(modo completo|tela cheia|tela inteira|full ?screen|full mode|maximi[sz]\w*)\b", _ => Mode("full")),
+        R("ui.mode", @"^(se )?(esconda|esconde|some da tela|hide)( (se|a janela|a tela|yourself|the window))?$", _ => Mode("hidden")),
+        R("ui.mode", @"^(aparece|apareca|mostra(r)? a (tela|janela)|show (yourself|the window))$", _ => Mode("full")),
+        R("ui.captions", @"\b(sem|desliga\w*|tira\w*|remov\w*|esconde\w*) (as |a )?legendas?\b|\b(no|hide|turn off|disable) (the )?(captions?|subtitles?)\b|\bcaptions? off\b", _ => new() { ["on"] = false }),
+        R("ui.captions", @"\b(com|liga\w*|ativa\w*|mostra\w*) (as |a )?legendas?\b|\b(show|turn on|enable) (the )?(captions?|subtitles?)\b|\bcaptions? on\b", _ => new() { ["on"] = true }),
+        R("ui.remove", @"^(?:pode )?(?:tir|remov|fech|escond|apag|close|remove|hide|dismiss)\w* (?:o |a |os |as |the )?(?:painel |paineis |panel )?(?:de |da |do |dos |das |of )?(?<x>.+)$",
+            m => PanelIn(m.Groups["x"].Value) is { } id ? new() { ["panel"] = id } : []),
+
+        R("system.diagnose", @"\bdiagnos\w*|\b(checagem|verificacao|check ?up) (completa|geral)\b|\b(travando|lento|lenta|devagar|engasgando|lagado|lagando|freezing|slow|lagging|stuttering)\b|\bfull check\b"),
+        R("system.temperature", @"\b(temperatura|temperature|esquent\w*|quente|superaquec\w*|overheat\w*|hot)\b"),
+        R("system.incidents", @"\b(erros?|falhas?|problemas?|alertas?|ocorrencias?|tela azul|desligou sozinho|errors?|failures?|problems?|crash\w*|blue screen)\b"),
+        R("system.processes", @"\b(processos?|programas?|aplicativos?|process(es)?|apps?|programs?)\b.*\b(process\w*|cpu|processador)\b", _ => new() { ["sort"] = "cpu" }),
+        R("system.processes", @"\b(processos?|process(es)?)\b|\b(consumindo|gastando|usando|pesando|comendo|using|eating|hogging)\b.*\b(memoria|ram|memory)\b|\bo que (esta|ta) pesando\b", _ => new() { ["sort"] = "memory" }),
+        R("system.disks", @"\b(ssds?|hds?|discos?|disks?|drives?|armazenamento|storage)\b|\bespaco\b.*\b(livre|sobr\w*|tenho|disponivel)\b|\bfree space\b"),
+        R("system.overview", @"\b(como (esta|ta|vai|anda)|status|estado|saude|resumo|desempenho|how is|how s|health|performance)\b.*\b(computador|pc|maquina|sistema|computer|machine|system)\b|\b(uso|usage)\b.*\b(cpu|memoria|ram|gpu|memory)\b|\b(cpu|gpu|memoria|ram)\b"),
+        R("clock.now", @"\bque horas?\b|\bhoras sao\b|\bque dia\b|\bdata de hoje\b|\bwhat time\b|\bwhat day\b|\btoday s date\b|\bwhat s the (time|date)\b"),
+        R("aura.help", @"\bo que (voce|vc|tu) (sabe|consegue|pode|faz)\b|\b(ajuda|quais comandos|help|what can you do)\b"),
+    ];
+
+    public ToolCall? Interpret(string text, string language)
+    {
+        var clean = Normalize(text);
+        if (clean.Length == 0) return null;
+        // O vocabulário ensinado vale mais que as regras; um só nível, para não haver laço.
+        if (vocabulary?.All.TryGetValue(clean, out var meaning) == true) clean = meaning;
+        foreach (var rule in Rules)
+            if (rule.Pattern.Match(clean) is { Success: true } m)
+            {
+                var arguments = rule.Arguments?.Invoke(m) ?? [];
+                if (rule.Tool == "ui.remove" && arguments.Count == 0) continue;
+                return new ToolCall(rule.Tool, arguments);
+            }
+        return null;
+    }
+
+    /// <summary>Minúsculas, sem acento nem pontuação, sem o nome da AURA no início e sem palavras de cortesia.</summary>
+    public static string Normalize(string text)
+    {
+        var plain = new StringBuilder(text.Length);
+        foreach (var c in text.Normalize(NormalizationForm.FormD))
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                plain.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
+        var s = Spaces().Replace(plain.ToString(), " ").Trim();
+        s = Name().Replace(s, "");
+        s = Courtesy().Replace(s, " ");
+        return Spaces().Replace(s, " ").Trim();
+    }
+
+    // A frase precisa ser só o nome do painel: "apaga os arquivos do disco" não é "fecha o painel de discos".
+    public static string? PanelIn(string text) =>
+        Panels.FirstOrDefault(p => Regex.IsMatch(text, $@"^(janela (de |do )?)?({p.Pattern})\w*( panel| window)?$", RegexOptions.CultureInvariant)).Id;
+
+    /// <summary>true: confirmação clara. false: recusa. null: não deu para saber.</summary>
+    public static bool? YesOrNo(string text)
+    {
+        var s = Normalize(text);
+        if (Regex.IsMatch(s, @"\b(nao|negativo|cancela\w*|para|pare|espera|melhor nao|no|nope|don t|cancel|stop|wait)\b")) return false;
+        return Regex.IsMatch(s, @"^(sim|confirmo|confirmado|confirma|pode|isso|claro|com certeza|positivo|manda ver|yes|yeah|yep|sure|confirm|confirmed|go ahead|do it)\b") ? true : null;
+    }
+
+    private static Rule R(string tool, string pattern, Func<Match, Dictionary<string, object>>? arguments = null) =>
+        new(tool, new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(100)), arguments);
+    private static Dictionary<string, object> Mode(string mode) => new() { ["mode"] = mode };
+    private static Dictionary<string, object> Phrase(Match m) => new() { ["phrase"] = m.Groups["p"].Value, ["meaning"] = m.Groups["m"].Value };
+
+    [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
+    // O reconhecedor às vezes escreve "Aura" como "Ora", "Hora," ou "Laura" quando ela abre a frase.
+    [GeneratedRegex(@"^((ei|oi|ola|hey|hi|ok) )?(aura|laura|ora|auro|aurea)\b ?")] private static partial Regex Name();
+    [GeneratedRegex(@"\b(por favor|por gentileza|please|pra mim|para mim|for me)\b")] private static partial Regex Courtesy();
+}

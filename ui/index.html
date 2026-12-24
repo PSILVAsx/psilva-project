@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>AURA</title>
+<link rel="stylesheet" href="aura.css">
+</head>
+<body>
+<canvas id="nucleo" aria-hidden="true"></canvas>
+<svg id="filamentos" aria-hidden="true"></svg>
+<main id="palco">
+  <section class="lado" id="esquerda"></section>
+  <section class="lado" id="direita"></section>
+</main>
+<div id="legenda" role="status" aria-live="polite"><p id="ouvi"></p><p id="disse"></p></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

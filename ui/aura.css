@@ -1,0 +1,78 @@
+/* AURA: a tela é o vazio em volta do núcleo. Nada aparece sem ter sido pedido. */
+@font-face { font-family: Geologica; src: url(fontes/geologica.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+:root {
+  color-scheme: dark;
+  --vazio: #03050d; --tinta: #e9f0ff; --tenue: #8fa2c9; --apagado: #5c6c92;
+  --frio: #58b4ff; --bom: #6fe3b4; --atencao: #ffb95c; --critico: #ff6d6a;
+  --painel: 372px;
+  font-family: Geologica, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { background: radial-gradient(120% 90% at 50% 46%, #070d22 0%, #04071a 38%, var(--vazio) 74%); color: var(--tinta); overflow: hidden; font-size: 16px; line-height: 1.45; font-weight: 320; user-select: none; }
+#nucleo, #filamentos { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#filamentos path { fill: none; stroke: #a9d6ff; stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: filamento 1.1s cubic-bezier(.5,0,.2,1) forwards; }
+@keyframes filamento { 0% { stroke-dashoffset: 1; opacity: .95; } 55% { stroke-dashoffset: 0; opacity: .8; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+
+#palco { position: fixed; inset: 0; display: grid; grid-template-columns: var(--painel) minmax(0, 1fr) var(--painel); padding: 40px clamp(24px, 3.4vw, 72px); pointer-events: none; }
+.lado { display: flex; flex-direction: column; justify-content: center; gap: 34px; }
+#direita { grid-column: 3; }
+
+/* Painel: sem moldura. Uma névoa clara do lado do núcleo, que se dissolve para fora. */
+.painel { position: relative; padding: 20px 24px 18px; opacity: 0; transform: translateX(var(--vem)) scale(.94); filter: blur(10px); animation: nasce .8s .42s cubic-bezier(.16,.9,.24,1) forwards; }
+.painel::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 26px; background: linear-gradient(var(--rumo), rgba(98,160,255,.17), rgba(60,96,190,.07) 46%, transparent 92%); }
+#esquerda .painel { --vem: 90px; --rumo: 270deg; }
+#direita .painel { --vem: -90px; --rumo: 90deg; }
+@keyframes nasce { to { opacity: 1; transform: none; filter: none; } }
+.painel.sai { animation: some .5s cubic-bezier(.6,0,.9,.4) forwards; }
+@keyframes some { from { opacity: 1; } to { opacity: 0; transform: translateX(var(--vem)) scale(.9); filter: blur(12px); } }
+.painel > * { transition: opacity .6s; }
+.painel.antigo > * { opacity: .66; }
+.painel.novo-dado::before { animation: brilha 1.2s ease-out; }
+@keyframes brilha { 0% { filter: brightness(3.2); } 100% { filter: none; } }
+
+h2 { margin: 0 0 14px; font-size: 17px; font-weight: 420; line-height: 1.25; }
+.origem { margin: 14px 0 0; font-size: 13px; color: var(--apagado); }
+.bloco + .bloco { margin-top: 16px; }
+.numero { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.numero b { font-size: 58px; line-height: 1; font-weight: 180; font-variant-numeric: tabular-nums; }
+.numero span { color: var(--tenue); }
+.medidores { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 10px; }
+.medidor { display: grid; justify-items: center; gap: 4px; font-size: 14px; color: var(--tenue); }
+.medidor svg { width: 88px; height: 88px; display: block; }
+.medidor circle { fill: none; stroke-width: 5; stroke-linecap: round; }
+.medidor .trilho { stroke: rgba(140,170,255,.13); }
+.medidor .valor { stroke: var(--tom, var(--frio)); transition: stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1), stroke .4s; }
+.medidor text { fill: var(--tinta); font-size: 21px; font-weight: 260; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
+.linhas { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.linhas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+.linhas .r { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linhas .v { font-variant-numeric: tabular-nums; color: var(--tom, var(--tinta)); }
+.linhas .d { grid-column: 1 / -1; font-size: 14px; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.serie svg { display: block; width: 100%; height: 120px; overflow: visible; }
+.serie path { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.serie .eixo { fill: var(--apagado); font-size: 12px; }
+.serie .grade { stroke: rgba(140,170,255,.10); }
+.serie .nome { font-size: 13px; }
+.texto { margin: 0; color: var(--tinta); }
+[data-nivel=ok] { --tom: var(--bom); } [data-nivel=warn] { --tom: var(--atencao); } [data-nivel=critical] { --tom: var(--critico); }
+
+#legenda { position: fixed; left: 50%; bottom: clamp(24px, 5.5vh, 64px); transform: translateX(-50%); width: min(620px, calc(100vw - 48px)); text-align: center; pointer-events: none; }
+#legenda p { margin: 0; transition: opacity .5s; opacity: 0; }
+#legenda p.on { opacity: 1; }
+#ouvi { font-size: 15px; color: var(--tenue); margin-bottom: 8px !important; }
+#disse { font-size: 21px; font-weight: 300; line-height: 1.4; text-wrap: balance; }
+#disse span { opacity: .28; transition: opacity .25s; } #disse span.dita { opacity: 1; }
+body.sem-legenda #legenda { display: none; }
+body.compacto #palco, body.compacto #filamentos { display: none; }
+body.compacto { background: transparent; }
+body.compacto #legenda { bottom: 10px; } body.compacto #disse { font-size: 14px; } body.compacto #ouvi { display: none; }
+
+/* Janela com painéis dos dois lados: a legenda não pode invadir as colunas. */
+@media (max-width: 1500px) { :root { --painel: 320px; } .numero b { font-size: 48px; } body.com-paineis #legenda { width: min(620px, calc(100vw - 2*var(--painel) - 150px)); } }
+@media (max-width: 1080px) {
+  #palco { display: block; top: 46%; bottom: 0; padding: 0 20px 120px; overflow-y: auto; pointer-events: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 130px), transparent calc(100% - 84px)); }
+  .lado { display: contents; } .painel { margin: 18px auto 0; max-width: 460px; --vem: 0px !important; }
+  body.com-paineis #legenda { width: calc(100vw - 40px); } #legenda { bottom: 18px; } #disse { font-size: 17px; } #ouvi { font-size: 14px; margin-bottom: 4px !important; }
+}
+@media (prefers-reduced-motion: reduce) { .painel, .painel.sai { animation-duration: .01s; animation-delay: 0s; } #filamentos { display: none; } }

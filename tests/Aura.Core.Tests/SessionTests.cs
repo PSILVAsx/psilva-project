@@ -1,0 +1,98 @@
+using System.Threading.Channels;
+using Aura.Core.Assistant;
+using Aura.Core.Display;
+using Aura.Core.Intents;
+using Aura.Core.Tools;
+
+namespace Aura.Core.Tests;
+
+public class SessionTests
+{
+    /// <summary>Ouvidos roteirizados: cada item é uma fala; null é silêncio.</summary>
+    private sealed class FakeEars(params string?[] lines) : IEars
+    {
+        private readonly Queue<string?> _lines = new(lines);
+        public Channel<bool> Wake { get; } = Channel.CreateUnbounded<bool>();
+        public int Listens { get; private set; }
+        public async Task WaitForWakeWordAsync(CancellationToken c) => await Wake.Reader.ReadAsync(c);
+        public Task<Utterance?> ListenAsync(TimeSpan limit, CancellationToken c) { Listens++; return Task.FromResult(_lines.TryDequeue(out var t) && t is not null ? new Utterance(t, "pt") : null); }
+    }
+    private sealed class FakeVoice(TimeSpan length = default) : IVoice
+    {
+        public List<string> Said { get; } = []; public List<string> Finished { get; } = []; public Action? Speaking;
+        public async Task SpeakAsync(string text, string lang, Action<TimeSpan> started, CancellationToken c) { Said.Add(text); started(length); Speaking?.Invoke(); await Task.Delay(length, c); Finished.Add(text); }
+        public void Play(Cue cue) { }
+    }
+    private sealed class FakeDisplay : IDisplay
+    {
+        public List<UiMessage> Sent { get; } = [];
+        public void Send(UiMessage m) { lock (Sent) Sent.Add(m); }
+        public AssistantState[] States => [.. Sent.OfType<StateMessage>().Select(s => s.State)];
+    }
+    private static readonly SessionOptions Fast = new() { FirstSilence = TimeSpan.FromMilliseconds(50), FollowUpSilence = TimeSpan.FromMilliseconds(50) };
+    private readonly FakeDisplay _screen = new(); private readonly MemoryAudit _audit = new();
+
+    private AuraSession Session(FakeEars ears, FakeVoice voice, params ITool[] tools) => new(ears, voice, _screen, new IntentRouter(),
+        new ToolExecutor([new DelegateTool(new("session.end", "fim", Risk.ReadOnly), _ => new(true, "") { EndsConversation = true }), .. tools], new PermissionPolicy(), _audit), Fast);
+    private static DelegateTool Clock(Risk risk = Risk.ReadOnly, Func<CancellationToken, Task>? work = null) => new(new("clock.now", "ver a hora", risk),
+        async (_, c) => { if (work is not null) await work(c); return new(true, "São dez horas.") { Panel = new("clock", "Agora", [new NumberBlock("10:00")]) }; });
+
+    [Fact]
+    public async Task FollowsTheWholeCycle()
+    {
+        var voice = new FakeVoice();
+        await Session(new FakeEars("que horas são", null), voice, Clock()).ConverseAsync(default);
+        Assert.Equal([AssistantState.Activating, AssistantState.Listening, AssistantState.Thinking, AssistantState.Executing, AssistantState.Speaking, AssistantState.Listening], _screen.States);
+        Assert.Equal("clock", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id);
+        Assert.Equal(["São dez horas."], voice.Finished);
+    }
+
+    [Fact]
+    public async Task KeepsTalkingWithoutTheNameUntilDismissed()
+    {
+        var ears = new FakeEars("que horas são", "e agora, que horas são", "obrigado", "que horas são"); var voice = new FakeVoice();
+        await Session(ears, voice, Clock()).ConverseAsync(default);
+        Assert.Equal(3, ears.Listens); Assert.Equal(2, voice.Said.Count);
+    }
+
+    [Fact]
+    public async Task CallingTheNameInterruptsSpeech()
+    {
+        var ears = new FakeEars("que horas são", "cancela"); var voice = new FakeVoice(TimeSpan.FromSeconds(20)); voice.Speaking = () => ears.Wake.Writer.TryWrite(true);
+        await Session(ears, voice, Clock()).ConverseAsync(default).WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Single(voice.Said); Assert.Empty(voice.Finished); Assert.Equal(2, ears.Listens);
+    }
+
+    [Fact]
+    public async Task CancelByVoiceStopsARunningTask()
+    {
+        var ears = new FakeEars("que horas são", "cancela", null); var voice = new FakeVoice(); var stopped = false;
+        ears.Wake.Writer.TryWrite(true);
+        await Session(ears, voice, Clock(work: async c => { try { await Task.Delay(10000, c); } catch (OperationCanceledException) { stopped = true; throw; } })).ConverseAsync(default).WaitAsync(TimeSpan.FromSeconds(4));
+        Assert.True(stopped); Assert.Equal(["Cancelado."], voice.Said); Assert.Equal("cancelled", _audit.Entries[0].Outcome);
+    }
+
+    [Theory]
+    [InlineData("sim", true)] [InlineData("não", false)] [InlineData(null, false)] [InlineData("como assim", false)]
+    public async Task SensitiveActionNeedsASpokenYesAndSilenceIsNo(string? answer, bool runs)
+    {
+        var ran = false;
+        await Session(new FakeEars("que horas são", answer, null), new FakeVoice(), Clock(Risk.Sensitive, _ => { ran = true; return Task.CompletedTask; })).ConverseAsync(default);
+        Assert.Equal(runs, ran); Assert.Contains(AssistantState.Confirming, _screen.States);
+    }
+
+    [Fact]
+    public async Task AdmitsWhatItCannotDo()
+    {
+        var voice = new FakeVoice();
+        await Session(new FakeEars("me conta uma piada", null), voice).ConverseAsync(default);
+        Assert.Equal(["Isso eu ainda não sei fazer."], voice.Said); Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    public void MessagesMatchTheContractTheScreenExpects()
+    {
+        Assert.Equal("""{"type":"state","state":"standby"}""", new StateMessage(AssistantState.Standby).ToJson());
+        Assert.Equal("""{"type":"panel","panel":{"id":"a","title":"b","blocks":[{"type":"rows","items":[{"label":"x","level":"warn"}]}]}}""", new PanelMessage(new("a", "b", [new RowsBlock([new("x", Level: Level.Warn)])])).ToJson());
+    }
+}

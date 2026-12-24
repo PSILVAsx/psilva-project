@@ -1,0 +1,37 @@
+// Liga o núcleo e os painéis às mensagens do aplicativo (WebView2).
+// Contrato em docs/03-contratos.md. A tela só recebe dados; não executa nada no computador.
+import { Nucleo } from './nucleo.js';
+import { Paineis } from './paineis.js';
+
+const nucleo = new Nucleo(document.getElementById('nucleo'));
+const paineis = new Paineis(nucleo);
+const ouvi = document.getElementById('ouvi'), disse = document.getElementById('disse');
+let apaga, palavras;
+
+function legenda({ who, text, durationMs }) {
+  clearTimeout(apaga); clearInterval(palavras);
+  if (who === 'user') { ouvi.textContent = text; ouvi.classList.toggle('on', !!text); disse.classList.remove('on'); return; }
+  const v = (text ?? '').split(/\s+/).filter(Boolean).map(t => { const s = document.createElement('span'); s.textContent = t; return s; });
+  disse.replaceChildren(...v.flatMap((s, i) => i ? [' ', s] : [s])); disse.classList.toggle('on', v.length > 0);
+  // As palavras acendem no ritmo da fala.
+  let i = 0; const passo = Math.max(60, (durationMs || v.length*330)/Math.max(1, v.length));
+  if (v.length) v[i++].classList.add('dita');
+  palavras = setInterval(() => i < v.length ? v[i++].classList.add('dita') : clearInterval(palavras), passo);
+}
+function some(ms = 2600) { clearTimeout(apaga); apaga = setTimeout(() => { ouvi.classList.remove('on'); disse.classList.remove('on'); }, ms); }
+
+const ACOES = {
+  state: m => { nucleo.estado(m.state); document.body.dataset.estado = m.state; if (m.state === 'standby') some(); if (m.state === 'listening') some(1200); },
+  level: m => nucleo.som(m.value),
+  caption: legenda,
+  panel: m => paineis.mostra(m.panel),
+  removePanel: m => paineis.remove(m.id),
+  clear: () => paineis.limpa(),
+  mode: m => { document.body.classList.toggle('compacto', m.mode === 'compact'); paineis.arruma(); },
+  captions: m => document.body.classList.toggle('sem-legenda', !m.on),
+};
+export function recebe(m) { ACOES[m?.type]?.(m); }
+
+nucleo.estado('standby'); document.body.dataset.estado = 'standby';
+const host = globalThis.chrome?.webview;
+if (host) { host.addEventListener('message', e => recebe(e.data)); host.postMessage({ type: 'ready' }); }
