@@ -28,35 +28,38 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             try
             {
                 Enter(AssistantState.Standby);
-                await ears.WaitForWakeWordAsync(cancellation);
-                await ConverseAsync(cancellation);
+                var certain = await ears.WaitForWakeWordAsync(cancellation);
+                await ConverseAsync(certain, cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return; }
             catch (Exception e)
             {
                 // Microfone desconectado, modelo ausente: mostra o motivo, espera e tenta de novo.
                 Enter(AssistantState.Error);
-                display.Send(new CaptionMessage("aura", e.Message));
+                display.Send(new CaptionMessage("notice", e.Message));
                 try { voice.Play(Cue.Error); } catch (Exception) { /* sem saída de som não há o que tocar */ }
                 try { await Task.Delay(_options.RetryAfterFailure, cancellation); } catch (OperationCanceledException) { return; }
             }
         }
     }
 
-    internal async Task ConverseAsync(CancellationToken cancellation)
+    /// <param name="certain">false quando o nome só pareceu ter sido dito: escuta em silêncio e, se não vier um pedido conhecido, volta a esperar sem incomodar.</param>
+    internal async Task ConverseAsync(bool certain, CancellationToken cancellation)
     {
-        Enter(AssistantState.Activating);
-        voice.Play(Cue.Wake);
+        void Wake() { certain = true; Enter(AssistantState.Activating); voice.Play(Cue.Wake); }
+        if (certain) Wake();
         var patience = _options.FirstSilence;
         while (true)
         {
             Enter(AssistantState.Listening);
             var heard = await ears.ListenAsync(patience, cancellation);
             if (heard is null) return;
+            if (IntentRouter.Normalize(heard.Text).Length == 0) { Wake(); continue; }      // só repetiu o nome
+            var call = interpreter.Interpret(heard.Text, heard.Language);
+            if (!certain) { if (call is null) return; Wake(); }
             display.Send(new CaptionMessage("user", heard.Text));
 
             Enter(AssistantState.Thinking);
-            var call = interpreter.Interpret(heard.Text, heard.Language);
             var result = call is null
                 ? new ToolResult(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."))
                 : await ExecuteAsync(call, heard.Language, cancellation);

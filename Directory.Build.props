@@ -7,5 +7,6 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
     <Version>0.1.0</Version>
+    <DebugType>embedded</DebugType>
   </PropertyGroup>
 </Project>

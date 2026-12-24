@@ -11,6 +11,7 @@ let apaga, palavras;
 function legenda({ who, text, durationMs }) {
   clearTimeout(apaga); clearInterval(palavras);
   if (who === 'user') { ouvi.textContent = text; ouvi.classList.toggle('on', !!text); disse.classList.remove('on'); return; }
+  disse.classList.toggle('aviso', who === 'notice');
   const v = (text ?? '').split(/\s+/).filter(Boolean).map(t => { const s = document.createElement('span'); s.textContent = t; return s; });
   disse.replaceChildren(...v.flatMap((s, i) => i ? [' ', s] : [s])); disse.classList.toggle('on', v.length > 0);
   // As palavras acendem no ritmo da fala.

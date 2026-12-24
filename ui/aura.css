@@ -2,7 +2,7 @@
 @font-face { font-family: Geologica; src: url(fontes/geologica.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
 :root {
   color-scheme: dark;
-  --vazio: #03050d; --tinta: #e9f0ff; --tenue: #8fa2c9; --apagado: #5c6c92;
+  --vazio: #03050d; --tinta: #e9f0ff; --tenue: #8fa2c9; --apagado: #7a8ab3;
   --frio: #58b4ff; --bom: #6fe3b4; --atencao: #ffb95c; --critico: #ff6d6a;
   --painel: 372px;
   font-family: Geologica, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -63,7 +63,7 @@ h2 { margin: 0 0 14px; font-size: 17px; font-weight: 420; line-height: 1.25; }
 #ouvi { font-size: 15px; color: var(--tenue); margin-bottom: 8px !important; }
 #disse { font-size: 21px; font-weight: 300; line-height: 1.4; text-wrap: balance; }
 #disse span { opacity: .28; transition: opacity .25s; } #disse span.dita { opacity: 1; }
-body.sem-legenda #legenda { display: none; }
+body.sem-legenda #ouvi, body.sem-legenda #disse:not(.aviso) { display: none; }
 body.compacto #palco, body.compacto #filamentos { display: none; }
 body.compacto { background: transparent; }
 body.compacto #legenda { bottom: 10px; } body.compacto #disse { font-size: 14px; } body.compacto #ouvi { display: none; }

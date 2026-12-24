@@ -14,14 +14,15 @@ public class SessionTests
         private readonly Queue<string?> _lines = new(lines);
         public Channel<bool> Wake { get; } = Channel.CreateUnbounded<bool>();
         public int Listens { get; private set; }
-        public async Task WaitForWakeWordAsync(CancellationToken c) => await Wake.Reader.ReadAsync(c);
+        public async Task<bool> WaitForWakeWordAsync(CancellationToken c) => await Wake.Reader.ReadAsync(c);
         public Task<Utterance?> ListenAsync(TimeSpan limit, CancellationToken c) { Listens++; return Task.FromResult(_lines.TryDequeue(out var t) && t is not null ? new Utterance(t, "pt") : null); }
     }
     private sealed class FakeVoice(TimeSpan length = default) : IVoice
     {
         public List<string> Said { get; } = []; public List<string> Finished { get; } = []; public Action? Speaking;
         public async Task SpeakAsync(string text, string lang, Action<TimeSpan> started, CancellationToken c) { Said.Add(text); started(length); Speaking?.Invoke(); await Task.Delay(length, c); Finished.Add(text); }
-        public void Play(Cue cue) { }
+        public List<Cue> Played { get; } = [];
+        public void Play(Cue cue) => Played.Add(cue);
     }
     private sealed class FakeDisplay : IDisplay
     {
@@ -41,17 +42,36 @@ public class SessionTests
     public async Task FollowsTheWholeCycle()
     {
         var voice = new FakeVoice();
-        await Session(new FakeEars("que horas são", null), voice, Clock()).ConverseAsync(default);
+        await Session(new FakeEars("que horas são", null), voice, Clock()).ConverseAsync(true, default);
         Assert.Equal([AssistantState.Activating, AssistantState.Listening, AssistantState.Thinking, AssistantState.Executing, AssistantState.Speaking, AssistantState.Listening], _screen.States);
         Assert.Equal("clock", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id);
         Assert.Equal(["São dez horas."], voice.Finished);
     }
 
     [Fact]
+    public async Task DoubtfulNameStaysSilentUnlessARealRequestFollows()
+    {
+        var voice = new FakeVoice();
+        await Session(new FakeEars("ontem o jogo foi muito bom"), voice, Clock()).ConverseAsync(false, default);
+        Assert.Empty(voice.Said); Assert.Empty(voice.Played); Assert.Equal([AssistantState.Listening], _screen.States); Assert.Empty(_screen.Sent.OfType<CaptionMessage>());
+
+        await Session(new FakeEars("que horas são", null), voice, Clock()).ConverseAsync(false, default);
+        Assert.Equal(["São dez horas."], voice.Finished); Assert.Equal([Cue.Wake], voice.Played);
+    }
+
+    [Fact]
+    public async Task RepeatingTheNameConfirmsADoubtfulOne()
+    {
+        var ears = new FakeEars("Aura", "que horas são", null); var voice = new FakeVoice();
+        await Session(ears, voice, Clock()).ConverseAsync(false, default);
+        Assert.Equal([Cue.Wake], voice.Played); Assert.Equal(["São dez horas."], voice.Finished); Assert.Equal(3, ears.Listens);
+    }
+
+    [Fact]
     public async Task KeepsTalkingWithoutTheNameUntilDismissed()
     {
         var ears = new FakeEars("que horas são", "e agora, que horas são", "obrigado", "que horas são"); var voice = new FakeVoice();
-        await Session(ears, voice, Clock()).ConverseAsync(default);
+        await Session(ears, voice, Clock()).ConverseAsync(true, default);
         Assert.Equal(3, ears.Listens); Assert.Equal(2, voice.Said.Count);
     }
 
@@ -59,7 +79,7 @@ public class SessionTests
     public async Task CallingTheNameInterruptsSpeech()
     {
         var ears = new FakeEars("que horas são", "cancela"); var voice = new FakeVoice(TimeSpan.FromSeconds(20)); voice.Speaking = () => ears.Wake.Writer.TryWrite(true);
-        await Session(ears, voice, Clock()).ConverseAsync(default).WaitAsync(TimeSpan.FromSeconds(3));
+        await Session(ears, voice, Clock()).ConverseAsync(true, default).WaitAsync(TimeSpan.FromSeconds(3));
         Assert.Single(voice.Said); Assert.Empty(voice.Finished); Assert.Equal(2, ears.Listens);
     }
 
@@ -68,7 +88,7 @@ public class SessionTests
     {
         var ears = new FakeEars("que horas são", "cancela", null); var voice = new FakeVoice(); var stopped = false;
         ears.Wake.Writer.TryWrite(true);
-        await Session(ears, voice, Clock(work: async c => { try { await Task.Delay(10000, c); } catch (OperationCanceledException) { stopped = true; throw; } })).ConverseAsync(default).WaitAsync(TimeSpan.FromSeconds(4));
+        await Session(ears, voice, Clock(work: async c => { try { await Task.Delay(10000, c); } catch (OperationCanceledException) { stopped = true; throw; } })).ConverseAsync(true, default).WaitAsync(TimeSpan.FromSeconds(4));
         Assert.True(stopped); Assert.Equal(["Cancelado."], voice.Said); Assert.Equal("cancelled", _audit.Entries[0].Outcome);
     }
 
@@ -77,7 +97,7 @@ public class SessionTests
     public async Task SensitiveActionNeedsASpokenYesAndSilenceIsNo(string? answer, bool runs)
     {
         var ran = false;
-        await Session(new FakeEars("que horas são", answer, null), new FakeVoice(), Clock(Risk.Sensitive, _ => { ran = true; return Task.CompletedTask; })).ConverseAsync(default);
+        await Session(new FakeEars("que horas são", answer, null), new FakeVoice(), Clock(Risk.Sensitive, _ => { ran = true; return Task.CompletedTask; })).ConverseAsync(true, default);
         Assert.Equal(runs, ran); Assert.Contains(AssistantState.Confirming, _screen.States);
     }
 
@@ -85,7 +105,7 @@ public class SessionTests
     public async Task AdmitsWhatItCannotDo()
     {
         var voice = new FakeVoice();
-        await Session(new FakeEars("me conta uma piada", null), voice).ConverseAsync(default);
+        await Session(new FakeEars("me conta uma piada", null), voice).ConverseAsync(true, default);
         Assert.Equal(["Isso eu ainda não sei fazer."], voice.Said); Assert.Empty(_audit.Entries);
     }
 

@@ -47,6 +47,7 @@ public abstract record UiMessage
 }
 public sealed record StateMessage(Assistant.AssistantState State) : UiMessage;
 public sealed record LevelMessage(double Value) : UiMessage;
+/// <param name="Who">user, aura, ou notice: aviso que aparece mesmo com as legendas desligadas.</param>
 public sealed record CaptionMessage(string Who, string Text, int? DurationMs = null) : UiMessage;
 public sealed record PanelMessage(Panel Panel) : UiMessage;
 public sealed record RemovePanelMessage(string Id) : UiMessage;

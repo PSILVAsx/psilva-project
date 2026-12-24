@@ -9,8 +9,9 @@ public sealed record Utterance(string Text, string Language);
 public interface IEars
 {
     /// <summary>Espera o nome da AURA. É o único trabalho feito em espera.</summary>
-    Task WaitForWakeWordAsync(CancellationToken cancellation);
-    /// <summary>Ouve até a pessoa parar de falar. Null se ninguém falou dentro do prazo.</summary>
+    /// <returns>true: ouviu com certeza. false: talvez; a conversa só começa de fato se vier um pedido que ela entenda.</returns>
+    Task<bool> WaitForWakeWordAsync(CancellationToken cancellation);
+    /// <summary>Ouve até a pessoa parar de falar. Null se ninguém falou dentro do prazo. Pode ser só o nome, repetido.</summary>
     Task<Utterance?> ListenAsync(TimeSpan silenceLimit, CancellationToken cancellation);
 }
 
