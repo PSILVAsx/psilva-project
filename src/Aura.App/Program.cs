@@ -24,7 +24,7 @@ internal static class Program
     }
 }
 
-/// <summary>Vida do aplicativo: ícone ao lado do relógio, janela do núcleo e a conversa em segundo plano.</summary>
+/// <summary>Vida do aplicativo: ícone ao lado do relógio, janela do rosto e a conversa em segundo plano.</summary>
 internal sealed class AuraContext : ApplicationContext
 {
     private readonly CancellationTokenSource _stop = new();
@@ -122,7 +122,7 @@ internal sealed class AuraContext : ApplicationContext
         base.ExitThreadCore();
     }
 
-    /// <summary>Repassa tudo à tela e, se ela estiver escondida, mostra o núcleo quando alguém o chama.</summary>
+    /// <summary>Repassa tudo à tela e, se ela estiver escondida, mostra o rosto quando alguém o chama.</summary>
     private sealed class WakeWatcher(AuraWindow window, bool show) : IDisplay
     {
         public void Send(UiMessage message)

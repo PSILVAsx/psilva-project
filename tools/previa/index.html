@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>AURA, prévia</title>
-<meta name="claude:search" content="Prévia da AURA, uma assistente pessoal por voz para Windows. A tela começa só com um núcleo de energia azul no escuro. Cada toque no núcleo toca uma pergunta e a resposta em voz alta, e um painel novo nasce ao lado: computador, temperatura, processos, discos, diagnóstico. Dados de exemplo.">
+<meta name="claude:search" content="Prévia da AURA, uma assistente pessoal por voz para Windows. A tela começa só com um rosto masculino holográfico, feito de linhas e pontos de luz azul. Cada toque toca uma pergunta e a resposta em voz alta, e um painel novo nasce ao lado: computador, temperatura, processos, discos, diagnóstico. Dados de exemplo.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="aura.css">
 <link rel="stylesheet" href="previa.css">
 </head>
 <body class="sem-legenda">
-<canvas id="nucleo" aria-hidden="true"></canvas>
+<canvas id="rosto" aria-hidden="true"></canvas>
 <svg id="filamentos" aria-hidden="true"></svg>
 <main id="palco">
   <section class="lado" id="esquerda"></section>
@@ -17,7 +17,7 @@
 </main>
 <div id="legenda" role="status" aria-live="polite"><p id="ouvi"></p><p id="disse"></p></div>
 <button id="toque" aria-label="Continuar a demonstração"></button>
-<p id="dica">Demonstração com som e dados de exemplo.<br>Toque no núcleo.</p>
+<p id="dica">Demonstração com som e dados de exemplo.<br>Toque no rosto.</p>
 <script type="module" src="previa.js"></script>
 </body>
 </html>

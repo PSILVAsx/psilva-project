@@ -10,7 +10,7 @@ flowchart LR
   intencao --> executor[Executor<br/>valida, permite, registra]
   executor --> ferramentas[Ferramentas<br/>computador, tela, vocabulário]
   sessao --> voz[Aura.Voice<br/>texto → fala]
-  sessao --> tela[Tela<br/>núcleo e painéis]
+  sessao --> tela[Tela<br/>rosto e painéis]
 ```
 
 | Projeto | Responsabilidade | Conhece o Windows? |
@@ -18,7 +18,7 @@ flowchart LR
 | `src/Aura.Core` | Conversa, intenções, permissões, diagnóstico, banco local | Não |
 | `src/Aura.Voice` | Nome "Aura", fala para texto, texto para fala | Não |
 | `src/Aura.App` | Microfone, alto-falante, sensores, janela, ícone | Sim |
-| `ui/` | Núcleo de energia e painéis (HTML e WebGL locais) | Não |
+| `ui/` | Rosto em 3D e painéis (HTML e WebGL locais) | Não |
 | `tools/` | Geração dos sons e treino do nome; não vai para o usuário | Não |
 
 Só `Aura.App` depende do Windows. Por isso quase tudo é testado sem um PC com Windows.
@@ -29,7 +29,7 @@ Só `Aura.App` depende do Windows. Por isso quase tudo é testado sem um PC com 
 |---|---|---|
 | .NET 10 (suporte longo) em um processo | Sensores, eventos, áudio e janela vêm prontos | Python + .NET: dois ambientes, mais disco e memória |
 | WinForms + WebView2 | Menor que WPF; o WebView2 já vem no Windows 11 | Electron: mais de 200 MB só de navegador |
-| Tela em WebGL local | O núcleo roda na placa de vídeo, sem biblioteca externa | Motores 3D |
+| Tela em WebGL local | O rosto é desenhado na placa de vídeo, sem biblioteca externa. Em espera, 24 quadros por segundo; com a janela oculta, nenhum | Motores 3D |
 | sherpa-onnx para ouvir e falar | Uma só biblioteca nativa para tudo | Whisper.cpp + Piper: duas, e pior em português (ver [07](07-voz.md)) |
 | Regras antes de modelo de linguagem | Resposta imediata, previsível e sem ocupar a placa de vídeo | Mandar toda frase para um modelo |
 | SQLite em arquivo único | Nada para instalar | Servidor de banco |

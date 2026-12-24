@@ -45,8 +45,8 @@ const BLOCOS = {
 };
 
 export class Paineis {
-  constructor(nucleo) {
-    this.nucleo = nucleo; this.mapa = new Map(); this.compacto = false;
+  constructor(rosto) {
+    this.rosto = rosto; this.mapa = new Map(); this.compacto = false;
     this.lados = { e: document.getElementById('esquerda'), d: document.getElementById('direita') };
     this.fio = document.getElementById('filamentos');
     addEventListener('resize', () => this.arruma()); this.arruma();
@@ -66,7 +66,7 @@ export class Paineis {
     const e = el('article', 'painel'); e.dataset.id = p.id; e.append(...this.conteudo(p));
     this.mapa.set(p.id, e);
     if (this.estreito) lado.prepend(e); else lado.append(e);
-    this.arruma(); this.nucleo.bate(.7);
+    this.arruma(); this.rosto.bate(.7);
     if (!this.estreito) this.liga(e, lado === this.lados.d);
     else document.getElementById('palco').scrollTo({ top: 0, behavior: 'smooth' });
     this.cabe(lado);
@@ -90,18 +90,19 @@ export class Paineis {
   }
   limpa() { for (const id of [...this.mapa.keys()]) this.remove(id); }
 
-  // O núcleo fica sozinho e grande; recua um pouco quando há painéis.
+  // O rosto fica sozinho e grande; recua um pouco quando há painéis.
   arruma() {
     const n = this.mapa.size, ultimo = [...this.mapa.values()].at(-1);
     document.body.classList.toggle('com-paineis', n > 0);
     for (const e of this.mapa.values()) e.classList.toggle('antigo', e !== ultimo && n > 2);
-    if (document.body.classList.contains('compacto')) this.nucleo.posiciona(.5, .44, .25);
-    else if (this.estreito) this.nucleo.posiciona(.5, n ? .24 : .44, n ? .20 : .27);
-    else this.nucleo.posiciona(.5, .46, n ? .185 : .225);
+    const m = Math.min(innerWidth, innerHeight), livre = innerWidth/2 - document.getElementById('esquerda').offsetWidth - 70;   // vão entre as colunas
+    if (document.body.classList.contains('compacto')) this.rosto.posiciona(.5, .46, .40);
+    else if (this.estreito) this.rosto.posiciona(.5, n ? .23 : .46, n ? Math.min(.36, .20*innerHeight/m) : .42);
+    else this.rosto.posiciona(.5, .49, n ? Math.min(.43, livre/m) : .455, n ? .1 : 1);
   }
   liga(e, direita) {
     requestAnimationFrame(() => {
-      const L = this.nucleo.lugarAlvo, m = Math.min(innerWidth, innerHeight), s = direita ? 1 : -1;
+      const L = this.rosto.lugarAlvo, m = Math.min(innerWidth, innerHeight), s = direita ? 1 : -1;
       const x0 = innerWidth*L.x + s*m*L.raio*.96, y0 = innerHeight*L.y, r = e.getBoundingClientRect(), x1 = innerWidth*L.x + s*(innerWidth*.5 - parseFloat(getComputedStyle(e.closest('#palco')).paddingRight) - r.width), y1 = r.top + r.height/2;
       const c = sv('path', { pathLength: 1, d: `M${x0} ${y0}C${x0 + s*90} ${y0} ${x1 - s*110} ${y1} ${x1} ${y1}` });
       this.fio.append(c); setTimeout(() => c.remove(), 1300);

@@ -6,7 +6,7 @@ using Microsoft.Web.WebView2.WinForms;
 namespace Aura.App;
 
 /// <summary>
-/// A janela do núcleo. Só desenha: mostra a pasta local "ui", não navega para lugar nenhum
+/// A janela do rosto. Só desenha: mostra a pasta local "ui", não navega para lugar nenhum
 /// e a única mensagem que aceita da página é "pronta".
 /// </summary>
 public sealed partial class AuraWindow : Form, IDisplay, IShell
@@ -52,6 +52,7 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
         core.Navigate($"https://{Host}/index.html");
         Apply(_mode);
     }
+    public Task<string> AskAsync(string script) => _web.CoreWebView2.ExecuteScriptAsync(script);
     public async Task CaptureAsync(string file) { await using var f = File.Create(file); await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, f); }
 
     // ---- IDisplay: pode ser chamado de qualquer thread

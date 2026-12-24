@@ -1,10 +1,10 @@
 // Liga o núcleo e os painéis às mensagens do aplicativo (WebView2).
 // Contrato em docs/03-contratos.md. A tela só recebe dados; não executa nada no computador.
-import { Nucleo } from './nucleo.js';
+import { Rosto } from './rosto.js';
 import { Paineis } from './paineis.js';
 
-const nucleo = new Nucleo(document.getElementById('nucleo'));
-const paineis = new Paineis(nucleo);
+const rosto = new Rosto(document.getElementById('rosto'));
+const paineis = new Paineis(rosto);
 const ouvi = document.getElementById('ouvi'), disse = document.getElementById('disse');
 let apaga, palavras;
 
@@ -22,8 +22,8 @@ function legenda({ who, text, durationMs }) {
 function some(ms = 2600) { clearTimeout(apaga); apaga = setTimeout(() => { ouvi.classList.remove('on'); disse.classList.remove('on'); }, ms); }
 
 const ACOES = {
-  state: m => { nucleo.estado(m.state); document.body.dataset.estado = m.state; if (m.state === 'standby') some(); if (m.state === 'listening') some(1200); },
-  level: m => nucleo.som(m.value),
+  state: m => { rosto.estado(m.state); document.body.dataset.estado = m.state; if (m.state === 'standby') some(); if (m.state === 'listening') some(1200); },
+  level: m => rosto.som(m.value),
   caption: legenda,
   panel: m => paineis.mostra(m.panel),
   removePanel: m => paineis.remove(m.id),
@@ -31,8 +31,9 @@ const ACOES = {
   mode: m => { document.body.classList.toggle('compacto', m.mode === 'compact'); paineis.arruma(); },
   captions: m => document.body.classList.toggle('sem-legenda', !m.on),
 };
+globalThis.aura = { quadros: () => rosto.quadros };   // conferido pela prova automática
 export function recebe(m) { ACOES[m?.type]?.(m); }
 
-nucleo.estado('standby'); document.body.dataset.estado = 'standby';
+rosto.estado('standby'); document.body.dataset.estado = 'standby';
 const host = globalThis.chrome?.webview;
 if (host) { host.addEventListener('message', e => recebe(e.data)); host.postMessage({ type: 'ready' }); }

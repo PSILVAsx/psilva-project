@@ -4,7 +4,7 @@ Uma fase só começa quando a anterior está testada no seu PC e com o consumo m
 
 | Fase | Entrega | Situação |
 |---|---|---|
-| **1. Núcleo, voz e guardião** | Nome "Aura", ouvir e falar em português e inglês, tela que nasce vazia, diagnóstico do PC, aprender expressões | Pronta para testar no seu PC |
+| **1. Rosto, voz e guardião** | Nome "Aura", ouvir e falar em português e inglês, tela que nasce vazia, diagnóstico do PC, aprender expressões | Pronta para testar no seu PC |
 | **2. Controle do Windows** | Volume, mídia, abrir programas, janelas, procurar arquivos. Instalar pelo WinGet com nome, publicador e origem lidos em voz alta e confirmação | Próxima |
 | **3. Inteligência local** | Modelo de linguagem que cabe nos 8 GB da RTX 3070, carregado só para o que as regras não entendem. Escolhe ferramentas; não executa comandos | |
 | **4. Memória e idiomas** | Lembrar o que você autorizar. Aprender correções de pronúncia e palavras. Idiomas extras por pacote, só quando pedir | |

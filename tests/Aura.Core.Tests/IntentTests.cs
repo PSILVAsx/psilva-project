@@ -30,6 +30,7 @@ public class IntentTests
     [InlineData("Que horas são?", "clock.now")]
     [InlineData("limpa a tela, por favor", "ui.clear")]
     [InlineData("deixa só o núcleo", "ui.clear")]
+    [InlineData("deixa só o rosto", "ui.clear")]
     [InlineData("fecha tudo", "ui.clear")]
     [InlineData("Ora, limpe a tela.", "ui.clear")]
     // Como o reconhecedor às vezes escreve

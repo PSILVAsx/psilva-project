@@ -20,12 +20,12 @@ A tela recebe mensagens JSON e só desenha. Ela não executa nada no computador,
 
 | `type` | Campos | Efeito |
 |---|---|---|
-| `state` | `state` | Postura do núcleo: `standby`, `activating`, `listening`, `thinking`, `executing`, `confirming`, `speaking`, `error` |
-| `level` | `value` de 0 a 1 | O núcleo pulsa com o som |
+| `state` | `state` | Postura do rosto: `standby`, `activating`, `listening`, `thinking`, `executing`, `confirming`, `speaking`, `error` |
+| `level` | `value` de 0 a 1 | A boca e a onda dos lábios seguem o som |
 | `caption` | `who`, `text`, `durationMs` | Legenda. Com `who: notice` (falha, download), aparece mesmo com as legendas desligadas |
 | `panel` | `panel` | Cria ou atualiza um painel |
 | `removePanel` | `id` | Tira um painel |
-| `clear` | | Volta a ser só o núcleo |
+| `clear` | | Volta a ser só o rosto |
 | `mode` | `full`, `compact` | Tamanho |
 | `captions` | `on` | Liga ou desliga as legendas. Começam desligadas: a conversa é só por voz |
 

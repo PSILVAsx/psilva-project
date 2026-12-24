@@ -2,7 +2,7 @@
 
 Assistente pessoal por voz para Windows. Roda no seu computador, sem nuvem e sem custo.
 
-A tela começa vazia: só um núcleo de energia. Conforme você pergunta, os painéis nascem dele. Tudo por voz.
+A tela começa vazia: só um rosto feito de luz, que pisca, olha em volta e fala mexendo a boca. Conforme você pergunta, os painéis nascem ao lado dele. Tudo por voz.
 
 ## Situação
 

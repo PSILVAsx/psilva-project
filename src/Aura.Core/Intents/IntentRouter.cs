@@ -35,7 +35,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         R("vocabulary.learn", @"^(?:aprenda|aprende|learn) que (?<p>.+?) (?:significa|quer dizer|e o mesmo que) (?<m>.+)$", Phrase),
         R("vocabulary.forget", @"^(?:esqueca|desaprenda|esquece|forget|unlearn) (?:o que e |a expressao |a palavra |the phrase |the word )(?<p>.+)$", m => new() { ["phrase"] = m.Groups["p"].Value }),
 
-        R("ui.clear", @"\b(limp(a|e|ar)|esvazi(a|e)|clear|clean)\b.*\b(tela|tudo|paine(l|is)|screen|everything|all|panels)\b|\b(fech|tir|remov)\w*\b.* (tudo|todos)\b|\b(close|remove|hide) (everything|all)\b|\b(so|apenas|somente|deixa so) o nucleo\b|\b(just|only) the core\b"),
+        R("ui.clear", @"\b(limp(a|e|ar)|esvazi(a|e)|clear|clean)\b.*\b(tela|tudo|paine(l|is)|screen|everything|all|panels)\b|\b(fech|tir|remov)\w*\b.* (tudo|todos)\b|\b(close|remove|hide) (everything|all)\b|\b(so|apenas|somente|deixa so) o (nucleo|rosto)\b|\b(just|only) the (core|face)\b"),
         R("ui.mode", @"\b(modo compacto|fica(r)? pequena|compact mode|minimi[sz]\w*)\b", _ => Mode("compact")),
         R("ui.mode", @"\b(modo completo|tela cheia|tela inteira|full ?screen|full mode|maximi[sz]\w*)\b", _ => Mode("full")),
         R("ui.mode", @"^(se )?(esconda|esconde|some da tela|hide)( (se|a janela|a tela|yourself|the window))?$", _ => Mode("hidden")),

@@ -30,7 +30,7 @@ Quatro vozes sintéticas, e um quinto das 904 do LibriTTS, ficaram fora do trein
 
 Com gravação limpa e o limite baixo, o acerto em vozes novas ficou entre 67% e 98%, conforme a voz. O arquivo que acompanha o aplicativo usa a mesma receita, com todas as vozes no treino.
 
-**Como ela usa isso.** Acima do limite alto é "com certeza": toca o som e escuta. Entre o baixo e o alto é "talvez": o núcleo muda, mas ela **não faz barulho** e só responde se vier um pedido que conhece. Dizer "Aura" de novo confirma. Assim o limite pode ser baixo sem incomodar quando alguém só está conversando perto.
+**Como ela usa isso.** Acima do limite alto é "com certeza": toca o som e escuta. Entre o baixo e o alto é "talvez": o rosto acorda, mas ela **não faz barulho** e só responde se vier um pedido que conhece. Dizer "Aura" de novo confirma. Assim o limite pode ser baixo sem incomodar quando alguém só está conversando perto.
 
 Foi testado usar o reconhecedor de fala para confirmar o "talvez". Subia o acerto de 62% para 67% só, e foi descartado.
 

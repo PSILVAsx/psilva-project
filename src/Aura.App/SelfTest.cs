@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using Aura.Core;
 using Aura.Core.Assistant;
 using Aura.Core.Display;
@@ -62,7 +63,7 @@ internal static class SelfTest
 
     private static void Window(string folder)
     {
-        using var window = new AuraWindow(false); Exception? failure = null;
+        using var window = new AuraWindow(false); Exception? failure = null; var frames = 0; double[] place = [];
         async Task Drive()
         {
             try
@@ -70,11 +71,13 @@ internal static class SelfTest
                 await window.LoadAsync(Path.Combine(Composition.Resources, "ui"));
                 for (var i = 0; i < 100 && !window.IsReady; i++) await Task.Delay(100);
                 if (!window.IsReady) throw new TimeoutException("a página não respondeu");
-                await Task.Delay(1500); await window.CaptureAsync(Path.Combine(folder, "tela-nucleo.png"));
+                await Task.Delay(1500); await window.CaptureAsync(Path.Combine(folder, "tela-rosto.png"));
                 window.Send(new CaptionsMessage(true)); window.Send(new StateMessage(AssistantState.Speaking));
                 window.Send(new PanelMessage(new("system", "Computador", [new GaugesBlock([new("Processador", 23, "23%"), new("Memória", 54, "54%")])]) { Source = "Teste" }));
                 window.Send(new CaptionMessage("aura", "Processador em 23 por cento.", 400));
                 await Task.Delay(2500); await window.CaptureAsync(Path.Combine(folder, "tela-painel.png"));
+                frames = int.Parse(await window.AskAsync("aura.quadros()"));
+                place = JsonSerializer.Deserialize<double[]>(await window.AskAsync("(() => { const r = document.querySelector('.painel').getBoundingClientRect(); return [r.left/innerWidth, r.right/innerWidth, r.top/innerHeight, r.bottom/innerHeight]; })()"))!;
             }
             catch (Exception e) { failure = e; }
             finally { window.Quit(); Application.ExitThread(); }
@@ -84,21 +87,21 @@ internal static class SelfTest
         Step("Tela", () =>
         {
             if (failure is not null) throw failure;
-            using var core = new Bitmap(Path.Combine(folder, "tela-nucleo.png")); using var panel = new Bitmap(Path.Combine(folder, "tela-painel.png"));
-            // Sozinho: claro no meio, vazio em volta. Com painel: a área dele (à direita; embaixo em tela estreita) ganha texto.
-            var narrow = core.Width <= 1080;
-            double Place(Bitmap b) => narrow ? Light(b, .3, .7, .66, .84) : Light(b, .74, .98, .3, .62);
-            double center = Light(core, .45, .55, .36, .56), side = Place(core), withPanel = Place(panel);
-            var seen = $"{core.Width}x{core.Height}, brilho no centro {center:0.00}, área do painel vazia {side:0.000}, com painel {withPanel:0.000}";
-            return center > side + .1 && withPanel > side + .015 ? seen : throw new InvalidDataException("a tela não saiu como esperado: " + seen);
+            using var core = new Bitmap(Path.Combine(folder, "tela-rosto.png")); using var panel = new Bitmap(Path.Combine(folder, "tela-painel.png"));
+            // Sozinho: rosto aceso no meio e nenhum texto. Com painel: letras claras no lugar que a página diz ter usado.
+            double face = Share(core, .35, .65, .2, .75, 60), before = Share(core, place[0], place[1], place[2], place[3], 215), after = Share(panel, place[0], place[1], place[2], place[3], 215);
+            var seen = $"{core.Width}x{core.Height}, {frames} quadros, rosto {face:P1}, texto antes {before:P2} e depois {after:P2}";
+            return frames > 0 && face > .10 && after > before + .0015 ? seen : throw new InvalidDataException("a tela não saiu como esperado: " + seen);
         });
     }
-    private static double Light(Bitmap image, double left, double right, double top, double bottom)
+    /// <summary>Parte da área com pontos acima do brilho dado, medido no canal mais escuro (texto) ou no mais claro (rosto).</summary>
+    private static double Share(Bitmap image, double left, double right, double top, double bottom, int above)
     {
-        double sum = 0; var n = 0;
-        for (var x = (int)(image.Width * left); x < image.Width * right; x += 3)
-            for (var y = (int)(image.Height * top); y < image.Height * bottom; y += 3) { sum += image.GetPixel(x, y).GetBrightness(); n++; }
-        return sum / n;
+        int hits = 0, n = 0;
+        for (var x = (int)(image.Width * left); x < image.Width * right; x++)
+            for (var y = (int)(image.Height * top); y < Math.Min(image.Height, image.Height * bottom); y++)
+            { var c = image.GetPixel(x, y); hits += (above > 100 ? Math.Min(c.R, Math.Min(c.G, c.B)) : Math.Max(c.R, Math.Max(c.G, c.B))) > above ? 1 : 0; n++; }
+        return n == 0 ? 0 : (double)hits / n;
     }
 
     private static string Megabytes() { using var p = Process.GetCurrentProcess(); return $"{p.PrivateMemorySize64 / 1_000_000} MB de memória privada"; }

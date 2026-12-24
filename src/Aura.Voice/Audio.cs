@@ -13,7 +13,7 @@ public static class AudioFormat
         double s = 0; foreach (var v in x) s += v * v;
         return x.Length == 0 ? 0 : (float)Math.Sqrt(s / x.Length);
     }
-    /// <summary>Volume percebido de 0 a 1, para a animação do núcleo.</summary>
+    /// <summary>Volume percebido de 0 a 1, para a animação do rosto.</summary>
     public static double Loudness(ReadOnlySpan<float> x) => Math.Clamp((20 * Math.Log10(Rms(x) + 1e-6) + 52) / 40, 0, 1);
 }
 

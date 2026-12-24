@@ -14,6 +14,7 @@
 | Microsoft Edge WebView2 | Janela | Licença Microsoft |
 | SQLite, Microsoft.Data.Sqlite | Banco local | Domínio público; MIT |
 | SharpZipLib | Extrai os modelos | MIT |
+| Malha de cabeça do [MakeHuman](https://static.makehumancommunity.org/) e "Face Units" de Mika Suominen | O rosto da tela, com ajustes próprios | CC0 (domínio público) |
 | Geologica | Letra da interface | OFL 1.1 |
 | Google FLEURS (português) | Só para treinar e medir; não acompanha o aplicativo | CC BY 4.0 |
 | Vozes [Piper](https://github.com/rhasspy/piper) | Só para treinar; não acompanham o aplicativo | Variam por voz; algumas CC BY-NC-SA 4.0 |
