@@ -42,7 +42,7 @@ Ficam ativos só o microfone e o detector do nome. Fala, voz e sensores carregam
 
 | Parte | Tamanho |
 |---|---|
-| Aplicativo com o .NET incluído | 123 MB (eram 169 MB antes de retirar o que não é usado) |
+| Aplicativo com o .NET incluído | 124 MB (eram 169 MB antes de retirar o que não é usado) |
 | Entender português | 135 MB |
 | Entender inglês | 136 MB |
 | Voz (os dois idiomas) | 96 MB |

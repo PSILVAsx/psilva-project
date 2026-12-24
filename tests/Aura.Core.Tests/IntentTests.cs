@@ -32,6 +32,9 @@ public class IntentTests
     [InlineData("deixa só o núcleo", "ui.clear")]
     [InlineData("fecha tudo", "ui.clear")]
     [InlineData("Ora, limpe a tela.", "ui.clear")]
+    // Como o reconhecedor às vezes escreve
+    [InlineData("Aura? como esse computador?", "system.overview")]
+    [InlineData("Oura, como está o computador?", "system.overview")]
     [InlineData("modo compacto", "ui.mode")]
     [InlineData("o que você sabe fazer?", "aura.help")]
     [InlineData("cancela", "session.end")]

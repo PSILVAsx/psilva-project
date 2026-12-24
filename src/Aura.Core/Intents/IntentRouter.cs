@@ -51,7 +51,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         R("system.processes", @"\b(processos?|programas?|aplicativos?|process(es)?|apps?|programs?)\b.*\b(process\w*|cpu|processador)\b", _ => new() { ["sort"] = "cpu" }),
         R("system.processes", @"\b(processos?|process(es)?)\b|\b(consumindo|gastando|usando|pesando|comendo|using|eating|hogging)\b.*\b(memoria|ram|memory)\b|\bo que (esta|ta) pesando\b", _ => new() { ["sort"] = "memory" }),
         R("system.disks", @"\b(ssds?|hds?|discos?|disks?|drives?|armazenamento|storage)\b|\bespaco\b.*\b(livre|sobr\w*|tenho|disponivel)\b|\bfree space\b"),
-        R("system.overview", @"\b(como (esta|ta|vai|anda)|status|estado|saude|resumo|desempenho|how is|how s|health|performance)\b.*\b(computador|pc|maquina|sistema|computer|machine|system)\b|\b(uso|usage)\b.*\b(cpu|memoria|ram|gpu|memory)\b|\b(cpu|gpu|memoria|ram)\b"),
+        R("system.overview", @"\b(como (esta|ta|vai|anda)|status|estado|saude|resumo|desempenho|how is|how s|health|performance)\b.*\b(computador|pc|maquina|sistema|computer|machine|system)\b|\b(uso|usage)\b.*\b(cpu|memoria|ram|gpu|memory)\b|\b(cpu|gpu|memoria|ram)\b|^(como |e |is )?(esse|este|meu|o|my|the) (computador|pc|computer)$"),
         R("clock.now", @"\bque horas?\b|\bhoras sao\b|\bque dia\b|\bdata de hoje\b|\bwhat time\b|\bwhat day\b|\btoday s date\b|\bwhat s the (time|date)\b"),
         R("aura.help", @"\bo que (voce|vc|tu) (sabe|consegue|pode|faz)\b|\b(ajuda|quais comandos|help|what can you do)\b"),
     ];
@@ -104,6 +104,6 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
     // O reconhecedor às vezes escreve "Aura" como "Ora", "Hora," ou "Laura" quando ela abre a frase.
-    [GeneratedRegex(@"^((ei|oi|ola|hey|hi|ok) )?(aura|laura|ora|auro|aurea)\b ?")] private static partial Regex Name();
+    [GeneratedRegex(@"^((ei|oi|ola|hey|hi|ok) )?(aura|laura|ora|oura|auro|auora|aurea|haura)\b ?")] private static partial Regex Name();
     [GeneratedRegex(@"\b(por favor|por gentileza|please|pra mim|para mim|for me)\b")] private static partial Regex Courtesy();
 }
