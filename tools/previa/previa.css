@@ -1,0 +1,5 @@
+#toque { position: fixed; left: 50%; top: 44%; width: min(46vmin, 420px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: none; cursor: pointer; z-index: 2; -webkit-tap-highlight-color: transparent; }
+#toque:focus-visible { outline: 2px solid var(--frio); outline-offset: 12px; }
+#dica { position: fixed; left: 50%; bottom: clamp(24px, 6vh, 64px); transform: translateX(-50%); width: min(520px, calc(100vw - 48px)); margin: 0; text-align: center; text-wrap: balance; font-size: 16px; color: var(--tenue); transition: opacity .8s; pointer-events: none; }
+#dica.some { opacity: 0; }
+@media (max-width: 1080px) { body.com-paineis #toque { top: 24%; } }

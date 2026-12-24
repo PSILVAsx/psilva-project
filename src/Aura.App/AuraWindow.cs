@@ -1,0 +1,133 @@
+using System.Runtime.InteropServices;
+using Aura.Core.Display;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Aura.App;
+
+/// <summary>
+/// A janela do núcleo. Só desenha: mostra a pasta local "ui", não navega para lugar nenhum
+/// e a única mensagem que aceita da página é "pronta".
+/// </summary>
+public sealed partial class AuraWindow : Form, IDisplay, IShell
+{
+    private const string Host = "aura.local";
+    private readonly WebView2 _web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(3, 5, 13) };
+    private readonly Queue<string> _early = new();
+    private readonly System.Windows.Forms.Timer _autoHide = new() { Interval = 6000 };
+    private bool _ready, _closing, _peek;
+    private string _mode = "full";
+
+    public AuraWindow(bool startHidden)
+    {
+        Text = "AURA"; Icon = AuraIcon.Create(32); BackColor = Color.FromArgb(3, 5, 13); FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
+        Controls.Add(_web);
+        _mode = startHidden ? "hidden" : "full";
+        _autoHide.Tick += (_, _) => { _autoHide.Stop(); if (_peek) Apply("hidden"); };
+        _ = Handle;                                // cria a janela já, mesmo escondida, para receber mensagens de outras threads
+    }
+
+    public event Action? Hidden;
+    public bool IsReady => _ready;
+    protected override bool ShowWithoutActivation => _peek;      // aparecer no canto não rouba o foco do jogo
+    protected override void SetVisibleCore(bool value) => base.SetVisibleCore(value && _mode != "hidden");
+
+    public async Task LoadAsync(string uiFolder)
+    {
+        var options = new CoreWebView2EnvironmentOptions("--disable-features=msSmartScreenProtection,Translate --disable-background-networking --disable-extensions --disk-cache-size=1048576");
+        var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "tela"), options);
+        await _web.EnsureCoreWebView2Async(environment);
+        var core = _web.CoreWebView2; var s = core.Settings;
+        s.AreDevToolsEnabled = s.AreDefaultContextMenusEnabled = s.IsZoomControlEnabled = s.IsStatusBarEnabled = s.AreBrowserAcceleratorKeysEnabled = s.AreHostObjectsAllowed = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = false;
+        core.SetVirtualHostNameToFolderMapping(Host, uiFolder, CoreWebView2HostResourceAccessKind.Deny);
+        core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith($"https://{Host}/", StringComparison.Ordinal);
+        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
+        core.WebMessageReceived += (_, e) =>
+        {
+            if (!e.WebMessageAsJson.Contains("\"ready\"", StringComparison.Ordinal)) return;
+            _ready = true; Flush();
+        };
+        core.ProcessFailed += (_, e) => { Log.Write("A tela caiu e foi recarregada: " + e.ProcessFailedKind); _ready = false; if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(core.Reload); };
+        core.Navigate($"https://{Host}/index.html");
+        Apply(_mode);
+    }
+    public async Task CaptureAsync(string file) { await using var f = File.Create(file); await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, f); }
+
+    // ---- IDisplay: pode ser chamado de qualquer thread
+    public void Send(UiMessage message)
+    {
+        if (IsDisposed || _closing) return;
+        if (message is LevelMessage && (!_ready || _mode == "hidden")) return;       // animação sem plateia não gasta nada
+        var json = message.ToJson();
+        BeginInvoke(() =>
+        {
+            // Com a tela suspensa, guarda e entrega quando ela voltar.
+            if (_ready && !_web.CoreWebView2.IsSuspended) _web.CoreWebView2.PostWebMessageAsJson(json);
+            else { if (_early.Count >= 60) _early.Dequeue(); _early.Enqueue(json); }
+            if (message is StateMessage { State: Core.Assistant.AssistantState.Standby } && _peek) { _autoHide.Stop(); _autoHide.Start(); }
+        });
+    }
+
+    // ---- IShell
+    public void SetMode(string mode) => BeginInvoke(() => { _peek = false; Apply(mode); });
+
+    /// <summary>Chamada pelo nome com a janela escondida: aparece pequena no canto e some sozinha.</summary>
+    public void Peek() => BeginInvoke(() =>
+    {
+        _autoHide.Stop();
+        if (_mode != "hidden") return;
+        _peek = true; Apply("compact"); Send(new ModeMessage("compact"));
+    });
+    public void Open() => BeginInvoke(() => { _peek = false; Apply("full"); Send(new ModeMessage("full")); Activate(); });
+
+    private void Apply(string mode)
+    {
+        _mode = mode;
+        var screen = Screen.FromPoint(Cursor.Position);
+        if (mode == "hidden")
+        {
+            Hide(); _peek = false; Hidden?.Invoke();
+            if (_web.CoreWebView2 is { } hidden) { _web.Visible = false; _ = SuspendAsync(hidden); }       // libera CPU, GPU e memória da tela
+            return;
+        }
+        if (_web.CoreWebView2 is { IsSuspended: true } asleep) { asleep.Resume(); asleep.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; Flush(); }
+        _web.Visible = true;
+        if (mode == "compact")
+        {
+            var side = (int)(300 * DeviceDpi / 96.0); var area = screen.WorkingArea;
+            Bounds = new(area.Right - side - 24, area.Bottom - side - 24, side, side); TopMost = true;
+            Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, side, side, side / 5, side / 5));
+        }
+        else { TopMost = false; Region = null; Bounds = screen.Bounds; }
+        Show();
+    }
+    private void Flush() { while (_ready && _early.TryDequeue(out var m)) _web.CoreWebView2.PostWebMessageAsJson(m); }
+    private static async Task SuspendAsync(CoreWebView2 core) { try { core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low; await core.TrySuspendAsync(); } catch (Exception e) when (e is COMException or InvalidOperationException) { Log.Write("Tela não suspendeu: " + e.Message); } }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        // Alt+F4 esconde; sair de verdade é pelo ícone ao lado do relógio.
+        if (e.CloseReason == CloseReason.UserClosing && !_closing) { e.Cancel = true; Apply("hidden"); }
+        base.OnFormClosing(e);
+    }
+    public void Quit() { _closing = true; Close(); }
+
+    [LibraryImport("gdi32.dll")] private static partial nint CreateRoundRectRgn(int a, int b, int c, int d, int w, int h);
+}
+
+/// <summary>Ícone desenhado em código: um núcleo azul. Sem arquivo extra.</summary>
+public static partial class AuraIcon
+{
+    public static Icon Create(int size, bool muted = false)
+    {
+        using var image = new Bitmap(size, size); using var g = Graphics.FromImage(image);
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        var color = muted ? Color.FromArgb(120, 125, 140) : Color.FromArgb(70, 160, 255);
+        for (var i = 6; i >= 1; i--) { var r = size * .5f * i / 6; using var b = new SolidBrush(Color.FromArgb(i == 1 ? 255 : 46, i <= 2 ? Color.White : color)); g.FillEllipse(b, size / 2f - r, size / 2f - r, r * 2, r * 2); }
+        using var pen = new Pen(color, Math.Max(1, size / 14f)); g.DrawEllipse(pen, size * .12f, size * .12f, size * .76f, size * .76f);
+        var handle = image.GetHicon();
+        try { return (Icon)Icon.FromHandle(handle).Clone(); } finally { DestroyIcon(handle); }
+    }
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool DestroyIcon(nint handle);
+}

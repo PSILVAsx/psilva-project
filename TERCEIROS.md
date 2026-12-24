@@ -1,0 +1,23 @@
+# Componentes de terceiros
+
+| Componente | Uso | Licença |
+|---|---|---|
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8 | Fala para texto, texto para fala | Apache 2.0; embute espeak-ng (GPL 3.0) |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Executa os modelos | MIT |
+| [NVIDIA Parakeet TDT 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) | Entender inglês | CC BY 4.0 |
+| NVIDIA FastConformer Hybrid Large, português | Entender português | CC BY 4.0 nos modelos irmãos de outros idiomas; falta confirmar na página do modelo português |
+| Supertonic | Voz | Modelo OpenRAIL-M; código MIT |
+| [Silero VAD](https://github.com/snakers4/silero-vad) | Percebe se alguém fala | MIT |
+| Modelos de som do [openWakeWord](https://github.com/dscripka/openWakeWord) | Base do detector do nome | Tratados como CC BY-NC-SA 4.0: **uso não comercial** |
+| [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores | MPL 2.0 |
+| [NAudio](https://github.com/naudio/NAudio) | Microfone e alto-falante | MIT |
+| Microsoft Edge WebView2 | Janela | Licença Microsoft |
+| SQLite, Microsoft.Data.Sqlite | Banco local | Domínio público; MIT |
+| SharpZipLib | Extrai os modelos | MIT |
+| Geologica | Letra da interface | OFL 1.1 |
+| Google FLEURS (português) | Só para treinar e medir; não acompanha o aplicativo | CC BY 4.0 |
+| Vozes [Piper](https://github.com/rhasspy/piper) | Só para treinar; não acompanham o aplicativo | Variam por voz; algumas CC BY-NC-SA 4.0 |
+
+Pelas licenças acima, a AURA serve para **uso pessoal**. Vender ou distribuir comercialmente exige trocar a base do detector do nome e rever a parte GPL.
+
+Os sons de ativação e inicialização foram sintetizados por código próprio (`tools/Aura.SoundForge`), sem amostras de terceiros.

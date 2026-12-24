@@ -1,0 +1,215 @@
+[
+ {
+  "pergunta": "p0.mp3",
+  "resposta": "r0.mp3",
+  "mensagens": [
+   {
+    "type": "panel",
+    "panel": {
+     "id": "system",
+     "title": "Computador",
+     "blocks": [
+      {
+       "type": "gauges",
+       "items": [
+        {
+         "label": "Processador",
+         "percent": 23,
+         "text": "23%"
+        },
+        {
+         "label": "Memória",
+         "percent": 60.62499999999999,
+         "text": "61%"
+        },
+        {
+         "label": "Vídeo",
+         "percent": 34,
+         "text": "34%"
+        }
+       ]
+      },
+      {
+       "type": "rows",
+       "items": [
+        {
+         "label": "Memória em uso",
+         "value": "19,4 de 32 GB"
+        },
+        {
+         "label": "Memória de vídeo",
+         "value": "3,1 de 8 GB"
+        },
+        {
+         "label": "Temperatura da CPU",
+         "value": "62 °C"
+        },
+        {
+         "label": "Temperatura da GPU",
+         "value": "58 °C"
+        },
+        {
+         "label": "Processos",
+         "value": "214"
+        },
+        {
+         "label": "Ligado há",
+         "value": "3 h 12 min"
+        }
+       ]
+      }
+     ],
+     "source": "Sensores do Windows",
+     "updated": "21:14:08"
+    }
+   }
+  ]
+ },
+ {
+  "pergunta": "p1.mp3",
+  "resposta": "r1.mp3",
+  "mensagens": [
+   {
+    "type": "panel",
+    "panel": {
+     "id": "temperature",
+     "title": "Temperatura",
+     "blocks": [
+      {
+       "type": "rows",
+       "items": [
+        {
+         "label": "Ryzen 7 5700X3D",
+         "value": "62 °C",
+         "level": "ok"
+        },
+        {
+         "label": "RTX 3070",
+         "value": "58 °C",
+         "level": "ok"
+        },
+        {
+         "label": "Ventoinha 1",
+         "value": "980 rpm"
+        }
+       ]
+      }
+     ],
+     "source": "Sensores do Windows",
+     "updated": "21:14:08"
+    }
+   }
+  ]
+ },
+ {
+  "pergunta": "p2.mp3",
+  "resposta": "r2.mp3",
+  "mensagens": [
+   {
+    "type": "panel",
+    "panel": {
+     "id": "processes",
+     "title": "Quem usa a memória",
+     "blocks": [
+      {
+       "type": "rows",
+       "items": [
+        {
+         "label": "chrome (38)",
+         "value": "4,2 GB"
+        },
+        {
+         "label": "steamwebhelper (7)",
+         "value": "1,1 GB"
+        },
+        {
+         "label": "Discord (6)",
+         "value": "812 MB"
+        },
+        {
+         "label": "explorer",
+         "value": "304 MB"
+        }
+       ]
+      }
+     ],
+     "source": "Sensores do Windows",
+     "updated": "21:14:30"
+    }
+   }
+  ]
+ },
+ {
+  "pergunta": "p3.mp3",
+  "resposta": "r3.mp3",
+  "mensagens": [
+   {
+    "type": "panel",
+    "panel": {
+     "id": "disks",
+     "title": "Disks",
+     "blocks": [
+      {
+       "type": "rows",
+       "items": [
+        {
+         "label": "C:",
+         "value": "212 GB free"
+        }
+       ]
+      },
+      {
+       "type": "rows",
+       "items": [
+        {
+         "label": "SSD NVMe 1 TB",
+         "value": "healthy",
+         "level": "ok"
+        }
+       ]
+      }
+     ],
+     "source": "Windows sensors",
+     "updated": "9:14:08 PM"
+    }
+   }
+  ]
+ },
+ {
+  "pergunta": "p4.mp3",
+  "resposta": "r4.mp3",
+  "mensagens": [
+   {
+    "type": "panel",
+    "panel": {
+     "id": "diagnosis",
+     "title": "Diagnóstico",
+     "blocks": [
+      {
+       "type": "rows",
+       "items": [
+        {
+         "label": "Desligamento inesperado",
+         "value": "2 vezes, última em 15/1 01:14",
+         "detail": "Se não foi queda de luz nem botão, suspeite de fonte ou temperatura.",
+         "level": "critical"
+        }
+       ]
+      }
+     ],
+     "source": "Sensores do Windows",
+     "updated": "21:14:08"
+    }
+   }
+  ]
+ },
+ {
+  "pergunta": "p5.mp3",
+  "resposta": null,
+  "mensagens": [
+   {
+    "type": "clear"
+   }
+  ]
+ }
+]

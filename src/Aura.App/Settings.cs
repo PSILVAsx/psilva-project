@@ -1,0 +1,74 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Win32;
+
+namespace Aura.App;
+
+/// <summary>Preferências em %LOCALAPPDATA%\Aura\config.json. Nada disso sai do computador.</summary>
+public sealed record Settings
+{
+    /// <summary>Minutos sem uso até descarregar os modelos de fala da memória.</summary>
+    public double UnloadAfterMinutes { get; init; } = 3;
+    public int VoiceThreads { get; init; } = 4;
+    /// <summary>Como ela chama você na saudação. Vazio: não usa nome.</summary>
+    public string UserName { get; init; } = "";
+    /// <summary>Texto do que foi dito. Desligado: a conversa é só por voz. "Liga as legendas" mostra.</summary>
+    public bool Captions { get; init; }
+    /// <summary>Com a janela escondida, mostrar o núcleo no canto quando ela for chamada.</summary>
+    public bool ShowOnWake { get; init; } = true;
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip };
+    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aura");
+    private static string File_ => Path.Combine(Folder, "config.json");
+
+    public static Settings Load()
+    {
+        Directory.CreateDirectory(Folder);
+        try { if (File.Exists(File_)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_), Json) ?? new(); }
+        catch (JsonException e) { Log.Write("config.json inválido, usando o padrão: " + e.Message); return new(); }
+        var fresh = new Settings(); File.WriteAllText(File_, JsonSerializer.Serialize(fresh, Json)); return fresh;
+    }
+}
+
+/// <summary>Registro de diagnóstico limitado a 1 MB. Não grava o que foi dito.</summary>
+public static class Log
+{
+    private static readonly Lock Gate = new();
+    public static string Path { get; } = System.IO.Path.Combine(Settings.Folder, "aura.log");
+    public static void Write(string text)
+    {
+        lock (Gate)
+            try
+            {
+                Directory.CreateDirectory(Settings.Folder);
+                if (new FileInfo(Path) is { Exists: true, Length: > 1_000_000 }) File.Move(Path, Path + ".antigo", true);
+                File.AppendAllText(Path, $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss.fff}  {text}{Environment.NewLine}");
+            }
+            catch (IOException) { /* registro nunca derruba o aplicativo */ }
+    }
+}
+
+/// <summary>Início com o Windows, só para o usuário atual e sem privilégio de administrador.</summary>
+public static class Startup
+{
+    private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "Aura";
+    public static bool Enabled
+    {
+        get { using var k = Registry.CurrentUser.OpenSubKey(Key); return k?.GetValue(Name) is not null; }
+        set
+        {
+            using var k = Registry.CurrentUser.CreateSubKey(Key);
+            if (value) k.SetValue(Name, $"\"{Environment.ProcessPath}\" --background"); else k.DeleteValue(Name, false);
+        }
+    }
+}
+
+public static class WindowsVersion
+{
+    public static string Describe()
+    {
+        using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+        var build = Environment.OSVersion.Version.Build;       // o registro ainda diz "Windows 10" no 11
+        return $"Windows {(build >= 22000 ? "11" : "10")} {k?.GetValue("DisplayVersion")} (compilação {build}.{k?.GetValue("UBR")}), {k?.GetValue("EditionID")}";
+    }
+}

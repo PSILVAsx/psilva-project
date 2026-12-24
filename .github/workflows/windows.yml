@@ -1,0 +1,49 @@
+# Compila, testa e prova a AURA em um Windows de verdade. O aplicativo pronto fica em "Artifacts".
+name: Windows
+on:
+  push:
+    paths: ['src/**', 'ui/**', 'assets/**', 'tests/**', 'Directory.Build.props', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  aura:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Testes
+        run: |
+          dotnet test tests/Aura.Core.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/Aura.Voice.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Publicar
+        run: dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o AURA
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/Aura/modelos
+          key: modelos-${{ hashFiles('src/Aura.Voice/LanguagePacks.cs') }}
+      - name: Prova no Windows
+        run: |
+          $p = Start-Process AURA/Aura.exe -ArgumentList '--selftest','prova','--modelos' -PassThru -Wait
+          Get-Content prova/relatorio.txt -Encoding utf8 | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+          $mb = [math]::Round((Get-ChildItem AURA -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          "Tamanho do aplicativo: $mb MB" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prova
+          path: prova
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AURA
+          path: AURA
+          retention-days: 30

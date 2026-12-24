@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Aura</AssemblyName>
+    <RootNamespace>Aura.App</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <Product>AURA</Product>
+    <!-- Memória: coleta econômica e devolução agressiva ao sistema. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <DebugType>embedded</DebugType>
+    <!-- Disco: só o idioma neutro das bibliotecas e sem telemetria interna do .NET. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EventSourceSupport>false</EventSourceSupport>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.16" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
+    <ProjectReference Include="../Aura.Core/Aura.Core.csproj" />
+    <ProjectReference Include="../Aura.Voice/Aura.Voice.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../ui/**" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../assets/**" Link="assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- O pacote do WebView2 traz também a versão WPF, que não usamos. -->
+  <Target Name="RemoveWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup><Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" /></ItemGroup>
+  </Target>
+  <!-- Peças de depuração, de design e de Linux que o publish autocontido copia sem necessidade. -->
+  <Target Name="SlimPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <PropertyGroup>
+      <Unneeded>;System.Windows.Forms.Design;System.Windows.Forms.Design.Editors;System.Design;System.Drawing.Design;Microsoft.DiaSymReader.Native.amd64;mscordaccore;mscordbi;libMonoPosixHelper;MonoPosixHelper;Mono.Posix.NETStandard;Microsoft.VisualBasic;Microsoft.VisualBasic.Core;Microsoft.VisualBasic.Forms;createdump;System.Linq.AsyncEnumerable;System.DirectoryServices;Microsoft.CSharp;System.Threading.Tasks.Dataflow;System.Security.Cryptography.Xml;System.IO.Packaging;System.Diagnostics.EventLog.Messages;</Unneeded>
+    </PropertyGroup>
+    <ItemGroup>
+      <_Slim Include="@(ResolvedFileToPublish)" Condition="$(Unneeded.Contains(';%(Filename);')) or '%(Extension)' == '.xml' or $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore_'))" />
+      <ResolvedFileToPublish Remove="@(_Slim)" />
+    </ItemGroup>
+  </Target>
+</Project>

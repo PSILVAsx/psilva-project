@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <!-- Fixado na linha 1.x: a 2.0 removeu o fonemizador embutido. Ver docs/07-voz.md. -->
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="[1.13.8]" />
+    <!-- Só a parte gerenciada: usa a onnxruntime.dll que já vem com o sherpa-onnx (1.28). -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.28.0" />
+    <PackageReference Include="SharpZipLib" Version="1.4.2" />
+    <ProjectReference Include="../Aura.Core/Aura.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Aura.Voice.Tests" /></ItemGroup>
+</Project>

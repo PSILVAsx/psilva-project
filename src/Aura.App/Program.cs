@@ -1,0 +1,134 @@
+using Aura.Core;
+using Aura.Core.Assistant;
+using Aura.Core.Display;
+
+namespace Aura.App;
+
+internal static class Program
+{
+    private const string OpenSignal = @"Local\Aura.Abrir";
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (args.Contains("--selftest")) return SelfTest.Run(args);
+        using var single = new Mutex(true, @"Local\Aura.Unica", out var first);
+        using var open = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal);
+        if (!first) { open.Set(); return 0; }          // já está rodando: só traz a janela
+        ApplicationConfiguration.Initialize();
+        Application.ThreadException += (_, e) => Log.Write("Falha na janela: " + e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("Falha geral: " + e.ExceptionObject);
+        using var app = new AuraContext(args.Contains("--background"), open);
+        Application.Run(app);
+        return 0;
+    }
+}
+
+/// <summary>Vida do aplicativo: ícone ao lado do relógio, janela do núcleo e a conversa em segundo plano.</summary>
+internal sealed class AuraContext : ApplicationContext
+{
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Settings _settings = Settings.Load();
+    private readonly NotifyIcon _tray;
+    private readonly AuraWindow _window;
+    private readonly RegisteredWaitHandle _openRequests;
+    private Composition? _aura;
+
+    public AuraContext(bool background, WaitHandle open)
+    {
+        _window = new AuraWindow(background);
+        _tray = new NotifyIcon { Text = "AURA", Icon = AuraIcon.Create(32), Visible = true, ContextMenuStrip = Menu() };
+        _tray.DoubleClick += (_, _) => _window.Open();
+        _openRequests = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => _window.Open(), null, -1, false);
+        _ = StartAsync(background);
+    }
+
+    private ContextMenuStrip Menu()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Abrir", null, (_, _) => _window.Open());
+        menu.Items.Add("Esconder", null, (_, _) => _window.SetMode("hidden"));
+        menu.Items.Add(new ToolStripSeparator());
+        var mute = new ToolStripMenuItem("Desligar microfone") { CheckOnClick = true };
+        mute.CheckedChanged += (_, _) => { if (_aura is not null) _aura.Microphone.Muted = mute.Checked; _tray.Icon = AuraIcon.Create(32, mute.Checked); };
+        var startup = new ToolStripMenuItem("Iniciar com o Windows") { CheckOnClick = true, Checked = Startup.Enabled };
+        startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
+        menu.Items.AddRange([mute, startup, new ToolStripSeparator()]);
+        menu.Items.Add("Sair", null, (_, _) => ExitThread());
+        return menu;
+    }
+
+    private async Task StartAsync(bool background)
+    {
+        try
+        {
+            Log.Write($"AURA {typeof(Program).Assembly.GetName().Version} em {WindowsVersion.Describe()}");
+            await _window.LoadAsync(Path.Combine(Composition.Resources, "ui"));
+            _window.Send(new CaptionsMessage(_settings.Captions));
+            if (!await InstallModelsAsync()) { ExitThread(); return; }
+            var display = new WakeWatcher(_window, _settings.ShowOnWake);
+            _aura = new Composition(_settings, display, _window);
+            if (!background)
+            {
+                _aura.Mouth.Play(Cue.Startup);
+                display.Send(new StateMessage(AssistantState.Activating));
+                await Task.Delay(1900, _stop.Token);
+                var greeting = Composition.Greeting(_settings.UserName, DateTime.Now);
+                display.Send(new StateMessage(AssistantState.Speaking));
+                await _aura.Mouth.SpeakAsync(greeting, Lang.Portuguese, d => display.Send(new CaptionMessage("aura", greeting, (int)d.TotalMilliseconds)), _stop.Token);
+            }
+            _ = Task.Run(() => _aura.Session.RunAsync(_stop.Token));
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Log.Write("Não iniciou: " + e);
+            MessageBox.Show($"A AURA não conseguiu iniciar.\n\n{e.Message}\n\nDetalhes em:\n{Log.Path}", "AURA", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            ExitThread();
+        }
+    }
+
+    /// <summary>Só na primeira vez. Pergunta antes de baixar e diz quanto ocupa.</summary>
+    private async Task<bool> InstallModelsAsync()
+    {
+        var missing = Composition.Packs.Where(p => !Composition.Models.IsInstalled(p)).ToList();
+        if (missing.Count == 0) return true;
+        var size = missing.Sum(p => p.DownloadBytes) / 1_000_000;
+        var download = new TaskDialogButton("Baixar agora");
+        var answer = TaskDialog.ShowDialog(new TaskDialogPage
+        {
+            Caption = "AURA", Heading = "Falta baixar a escuta e a voz", Icon = TaskDialogIcon.Information, Buttons = { download, TaskDialogButton.Cancel },
+            Text = $"São {size} MB, uma única vez, direto da página oficial do projeto sherpa-onnx no GitHub. Depois disso ela funciona sem internet:\n\n" + string.Join("\n", missing.Select(p => $"•  {p.Purpose}: {p.DownloadBytes / 1_000_000} MB")),
+        });
+        if (answer != download) return false;
+        _window.Send(new StateMessage(AssistantState.Thinking));
+        foreach (var pack in missing)
+        {
+            var shown = -1;
+            await Task.Run(() => Composition.Models.InstallAsync(pack, f =>
+            {
+                var percent = (int)(f * 100); if (percent / 2 == shown / 2 && shown >= 0) return; shown = percent;
+                _window.Send(new CaptionMessage("notice", $"{pack.Purpose}: {percent}%", 1)); _window.Send(new LevelMessage(f * .5));
+            }, _stop.Token), _stop.Token);
+        }
+        _window.Send(new CaptionMessage("notice", ""));
+        return true;
+    }
+
+    protected override void ExitThreadCore()
+    {
+        _stop.Cancel(); _openRequests.Unregister(null); _tray.Visible = false; _tray.Dispose();
+        _window.Quit(); _aura?.Dispose();
+        base.ExitThreadCore();
+    }
+
+    /// <summary>Repassa tudo à tela e, se ela estiver escondida, mostra o núcleo quando alguém o chama.</summary>
+    private sealed class WakeWatcher(AuraWindow window, bool show) : IDisplay
+    {
+        public void Send(UiMessage message)
+        {
+            if (show && message is StateMessage { State: AssistantState.Activating }) window.Peek();
+            window.Send(message);
+        }
+    }
+}

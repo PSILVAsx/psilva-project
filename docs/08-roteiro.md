@@ -1,0 +1,28 @@
+# 8. Roteiro
+
+Uma fase só começa quando a anterior está testada no seu PC e com o consumo medido.
+
+| Fase | Entrega | Situação |
+|---|---|---|
+| **1. Núcleo, voz e guardião** | Nome "Aura", ouvir e falar em português e inglês, tela que nasce vazia, diagnóstico do PC, aprender expressões | Pronta para testar no seu PC |
+| **2. Controle do Windows** | Volume, mídia, abrir programas, janelas, procurar arquivos. Instalar pelo WinGet com nome, publicador e origem lidos em voz alta e confirmação | Próxima |
+| **3. Inteligência local** | Modelo de linguagem que cabe nos 8 GB da RTX 3070, carregado só para o que as regras não entendem. Escolhe ferramentas; não executa comandos | |
+| **4. Memória e idiomas** | Lembrar o que você autorizar. Aprender correções de pronúncia e palavras. Idiomas extras por pacote, só quando pedir | |
+| **5. Mundo** | Clima (Open-Meteo), notícias por RSS com data e link, pesquisa na web com fonte | |
+| **6. Finanças** | Selic, CDI, IPCA, Ibovespa, FIIs e carteira, somente leitura, com fonte e hora em cada número | |
+| **7. E-mail e agenda** | Leitura com permissão mínima. Enviar ou apagar exige confirmação a cada vez | |
+| **8. Proatividade** | Alertas que você liga, com horário de silêncio | |
+
+## O que esperar da fase 3
+
+Um modelo que cabe em 8 GB de vídeo ocupa alguns gigabytes em disco e conversa bem sobre o dia a dia, mas não chega ao nível das IAs que rodam em nuvem. Continua sendo a escolha certa aqui: é local e gratuito. O tamanho exato será medido antes de virar padrão, e baixar será opcional.
+
+"Autodidata" significa que ela guarda, no seu PC, o que você ensina e corrige. Ela não treina a si mesma nem baixa coisas sozinha.
+
+## Riscos conhecidos
+
+| Risco | O que foi feito | O que falta |
+|---|---|---|
+| O nome não ser ouvido, ou disparar à toa | Detector próprio treinado com centenas de vozes, com segunda checagem | Testar com a sua voz e o seu microfone |
+| Temperatura da CPU sem leitura | Avisa e segue | Você decidir sobre o driver PawnIO |
+| Eco: ela ouvir a própria voz | Descarta o áudio da própria fala; só o nome interrompe | Testar com caixas de som |
