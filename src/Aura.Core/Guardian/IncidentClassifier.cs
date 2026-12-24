@@ -33,6 +33,7 @@ public static class IncidentClassifier
     public static IReadOnlyList<Incident> Group(IEnumerable<RawEvent> events) =>
         [.. events.Select(e => (Event: e, Kind: KindOf(e))).Where(x => x.Kind is not null)
             .Select(x => (x.Event, Kind: x.Kind!.Value, Subject: SubjectOf(x.Event, x.Kind.Value)))
+            .Where(x => x.Kind != IncidentKind.DriverFailure || x.Subject.Length > 0)
             .GroupBy(x => (x.Kind, x.Subject))
             .Select(g => { var last = g.MaxBy(x => x.Event.At).Event; return new Incident(g.Key.Kind, last.Provider, last.Id, g.Key.Subject, g.Count(), last.At); })
             .OrderBy(i => i.Kind).ThenByDescending(i => i.Count)];
@@ -43,6 +44,9 @@ public static class IncidentClassifier
         return null;
     }
     // Nesses eventos o Windows põe o nome do programa, serviço ou driver no primeiro campo de dados.
-    private static string SubjectOf(RawEvent e, IncidentKind kind) => kind is IncidentKind.AppCrash or IncidentKind.AppHang or IncidentKind.ServiceFailure or IncidentKind.DriverFailure
+    private static string SubjectOf(RawEvent e, IncidentKind kind) => kind is IncidentKind.DriverFailure ? Drivers(e) : kind is IncidentKind.AppCrash or IncidentKind.AppHang or IncidentKind.ServiceFailure
         ? e.Data.FirstOrDefault(d => !string.IsNullOrWhiteSpace(d))?.Trim() is { } name ? name.Length > 60 ? name[..60] : name : e.Provider : "";
+
+    // "dam" (economia de energia de tablets) não carrega em quase nenhum PC de mesa. Não é defeito.
+    private static string Drivers(RawEvent e) => string.Join(", ", e.Data.SelectMany(d => d.Split(['\r', '\n', ' '], StringSplitOptions.RemoveEmptyEntries)).Where(d => d != "dam").Distinct().Take(3));
 }

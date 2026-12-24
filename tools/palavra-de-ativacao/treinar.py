@@ -17,10 +17,10 @@ a.add_argument("--fala", required=True, help="npz de fala sem o nome, para trein
 a.add_argument("--teste", required=True, help="npz de fala sem o nome, para contar falsos alarmes")
 a.add_argument("--fora", nargs="*", default=[], help="vozes que ficam só para o teste")
 a.add_argument("--janela", type=int, default=16)
-a.add_argument("--largura", type=int, default=128, help="neurônios da primeira camada")
-a.add_argument("--passos", type=int, default=2500)
-a.add_argument("--certeza", type=float, default=.5)
-a.add_argument("--talvez", type=float, default=.2)
+a.add_argument("--largura", type=int, default=64, help="neurônios da primeira camada")
+a.add_argument("--passos", type=int, default=1500)
+a.add_argument("--falsos-certeza", type=float, default=1, help="disparos à toa aceitos por hora de fala, no limite 'com certeza'")
+a.add_argument("--falsos-talvez", type=float, default=15, help="idem, no limite 'talvez'")
 a.add_argument("--palavra", default="aura")
 a.add_argument("--saida", required=True)
 o = a.parse_args()
@@ -114,9 +114,20 @@ for limiar in (.05, .1, .2, .3, .5, .7, .9):
             linha += f" | {rotulo} {np.mean(g):.1%}"
     print(linha, flush=True)
 
+
+def limite(alvo):                 # a escala das notas muda a cada treino; a taxa de disparos é que importa
+    a, b = 0., 1.
+    for _ in range(18):
+        m = (a + b) / 2
+        a, b = (m, b) if disparos(nt, m) / horas > alvo else (a, m)
+    return b
+
+
+certeza, talvez = limite(o.falsos_certeza), limite(o.falsos_talvez)
+print(f"com certeza: {certeza:.2f}; talvez: {talvez:.2f}")
 with open(o.saida, "wb") as f:
     p = o.palavra.encode()
-    f.write(b"AURK" + struct.pack("<i", 1) + bytes([len(p)]) + p + struct.pack("<iff", J, o.certeza, o.talvez))
+    f.write(b"AURK" + struct.pack("<i", 1) + bytes([len(p)]) + p + struct.pack("<iff", J, certeza, talvez))
     f.write(media.repeat(J).numpy().astype("<f4").tobytes() + (1 / desvio).repeat(J).numpy().astype("<f4").tobytes())
     camadas = [m for m in rede if isinstance(m, torch.nn.Linear)]
     f.write(struct.pack("<i", len(camadas)))

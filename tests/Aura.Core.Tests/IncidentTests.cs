@@ -21,6 +21,13 @@ public class IncidentTests
         Assert.Empty(IncidentClassifier.Group([E("Service Control Manager", 7036, 1, "Spooler"), E("Microsoft-Windows-WindowsUpdateClient", 19, 1), E("Desconhecido", 41, 1)]));
 
     [Fact]
+    public void HarmlessDriverNoticeIsNotAnAlarm()
+    {
+        Assert.Empty(IncidentClassifier.Group([E("Service Control Manager", 7026, 1, "\r\ndam")]));
+        Assert.Equal("vgk", IncidentClassifier.Group([E("Service Control Manager", 7026, 1, "\r\ndam\r\nvgk")]).Single().Subject);
+    }
+
+    [Fact]
     public void SameNumberFromDifferentSourcesIsNotConfused()
     {
         // 1001 só é tela azul quando vem do relator de erros do sistema.

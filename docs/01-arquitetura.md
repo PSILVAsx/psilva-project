@@ -38,6 +38,15 @@ Só `Aura.App` depende do Windows. Por isso quase tudo é testado sem um PC com 
 
 Ficam ativos só o microfone e o detector do nome. Fala, voz e sensores carregam no uso e saem da memória após minutos parados (`OnDemand`). Com a janela escondida, a tela é suspensa.
 
+## Memória
+
+| Situação | Memória | Onde foi medido |
+|---|---|---|
+| Só o detector do nome | 41 MB | Windows, máquina do GitHub |
+| Português, inglês e voz carregados ao mesmo tempo | 653 MB, liberados após 3 minutos parada | Idem |
+
+Falta medir com a janela aberta no seu PC. A tela usa o WebView2, que tem processos próprios.
+
 ## Tamanho em disco
 
 | Parte | Tamanho |

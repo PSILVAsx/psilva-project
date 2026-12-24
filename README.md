@@ -10,7 +10,7 @@ Primeira fase pronta para teste: ouvir o nome, conversar em português e inglês
 
 ## Instalar
 
-1. Baixe o `AURA.zip` e extraia em uma pasta sua, por exemplo `C:\Aura`.
+1. Entre no GitHub, abra a [verificação mais recente](https://github.com/PSILVAsx/psilva-project/actions/workflows/windows.yml) com sinal verde e baixe **AURA**, no fim da página, em *Artifacts* (55 MB). Extraia em uma pasta sua, por exemplo `C:\Aura`.
 2. Abra `Aura.exe`. O Windows pode avisar que o programa não é reconhecido, porque ele não tem assinatura digital paga.
 3. Aceite baixar a escuta e a voz (299 MB, uma única vez).
 

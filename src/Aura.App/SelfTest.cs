@@ -81,7 +81,24 @@ internal static class SelfTest
         }
         window.Shown += (_, _) => _ = Drive(); window.Show();
         Application.Run();
-        Step("Tela", () => failure is null ? "núcleo e painel desenhados" : throw failure);
+        Step("Tela", () =>
+        {
+            if (failure is not null) throw failure;
+            using var core = new Bitmap(Path.Combine(folder, "tela-nucleo.png")); using var panel = new Bitmap(Path.Combine(folder, "tela-painel.png"));
+            // Sozinho: claro no meio, vazio em volta. Com painel: a área dele (à direita; embaixo em tela estreita) ganha texto.
+            var narrow = core.Width <= 1080;
+            double Place(Bitmap b) => narrow ? Light(b, .3, .7, .66, .84) : Light(b, .74, .98, .3, .62);
+            double center = Light(core, .45, .55, .36, .56), side = Place(core), withPanel = Place(panel);
+            var seen = $"{core.Width}x{core.Height}, brilho no centro {center:0.00}, área do painel vazia {side:0.000}, com painel {withPanel:0.000}";
+            return center > side + .1 && withPanel > side + .015 ? seen : throw new InvalidDataException("a tela não saiu como esperado: " + seen);
+        });
+    }
+    private static double Light(Bitmap image, double left, double right, double top, double bottom)
+    {
+        double sum = 0; var n = 0;
+        for (var x = (int)(image.Width * left); x < image.Width * right; x += 3)
+            for (var y = (int)(image.Height * top); y < image.Height * bottom; y += 3) { sum += image.GetPixel(x, y).GetBrightness(); n++; }
+        return sum / n;
     }
 
     private static string Megabytes() { using var p = Process.GetCurrentProcess(); return $"{p.PrivateMemorySize64 / 1_000_000} MB de memória privada"; }

@@ -23,6 +23,6 @@ Um modelo que cabe em 8 GB de vídeo ocupa alguns gigabytes em disco e conversa 
 
 | Risco | O que foi feito | O que falta |
 |---|---|---|
-| O nome não ser ouvido, ou disparar à toa | Detector próprio treinado com centenas de vozes, com segunda checagem | Testar com a sua voz e o seu microfone |
+| O nome não ser ouvido, ou disparar à toa | Detector próprio treinado com 920 vozes sintéticas; na dúvida, ela escuta sem fazer barulho | Testar com a sua voz. Se falhar, ela aprende com algumas repetições suas, gravadas só no seu PC |
 | Temperatura da CPU sem leitura | Avisa e segue | Você decidir sobre o driver PawnIO |
 | Eco: ela ouvir a própria voz | Descarta o áudio da própria fala; só o nome interrompe | Testar com caixas de som |
