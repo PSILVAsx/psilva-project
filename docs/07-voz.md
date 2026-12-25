@@ -60,6 +60,8 @@ Medido com 1 linha de processamento em gravações humanas do FLEURS (português
 
 O escolhido erra metade do Whisper base, é quatro vezes mais rápido e ocupa menos. Whisper small e Parakeet v3 (375 e 672 MB) foram lentos ou grandes demais para o ganho.
 
+**Nomes de programas.** Nomes estrangeiros são o ponto fraco do modelo em português: "abre o Excel" saía "abriu o céu". Ao carregar, a escuta recebe os nomes do seu menu Iniciar como dica. Em 1.743 palavras de fala humana comum, o erro ficou em 8,4% com dicas e 8,1% sem, e nenhum nome foi inventado. Dica mais forte (2,0 e 2,5) inventou nomes e foi descartada. O resto é resolvido pelo comparador de nomes ([09](09-controle-do-windows.md)).
+
 **Dois idiomas sem modelo extra.** Cada idioma tem seu modelo compacto. A AURA tenta o idioma da conversa; se não virar um pedido conhecido, tenta o outro e fica com o que faz sentido.
 
 O modelo de inglês é o Parakeet TDT 110M (136 MB). Ida e volta com vozes sintéticas e um pouco de ruído, contando quantas frases viraram o pedido certo:
@@ -73,17 +75,29 @@ O modelo de inglês é o Parakeet TDT 110M (136 MB). Ida e volta com vozes sint�
 
 ## Texto para fala
 
-Escolhido o **Supertonic 2** (96 MB), voz 8, masculina. Fala português e inglês com a mesma voz. O reconhecedor transcreveu oito frases de cada voz; erro menor indica fala mais clara:
+Escolhido o **Supertonic 3** (146 MB). Fala português e inglês com a mesma voz, e o pacote conhece outros 29 idiomas para a fase 4.
 
-| Voz | Erro | Altura | Disco |
-|---|---|---|---|
-| Piper "dii" | 6,6% | 203 Hz | só português |
-| Supertonic 0 (feminina) | 8,8% | 183 Hz | 96 MB, dois idiomas |
-| Supertonic 2 | 8,8% | 176 Hz | |
-| **Supertonic 8 (masculina)** | **8,8%** | **122 Hz** | **mesmo pacote** |
-| Demais Supertonic | 11 a 15% | 95 a 244 Hz | |
+A versão 2, usada antes, engolia palavras em frases curtas ("Volume em quarenta por cento" virava "volume, por cento"), justamente as mais comuns aqui. Oito frases curtas ditas três vezes, transcritas de volta:
 
-Leva cerca de 0,25 s para gerar cada segundo de fala em 1 linha de processamento. As vozes vêm no mesmo pacote: trocar é mudar `Mouth.AuraVoice` e não ocupa mais espaço.
+| Voz | Frases emboladas | Erro de letras |
+|---|---|---|
+| Supertonic 2, voz 8 (anterior) | 4 de 24 | 7,9% |
+| **Supertonic 3, voz 8** | **0 de 24** | **0%** |
+| Supertonic 3, vozes novas | 0 de 24 | 0 a 0,4% |
+| Piper "cadu" (só português) | 0 de 24 | 1,0% |
+
+São usados 5 passos de cálculo: a mesma nota de naturalidade de 8 passos, em 0,19 s por segundo de fala em vez de 0,28 s (4 linhas de processamento, no servidor de desenvolvimento).
+
+### As vozes
+
+"Usa a voz dois" troca na hora e fica guardado. As novas são misturas dos timbres masculinos do pacote, com acabamento de som (`VoiceStyles.cs`): grave mais encorpado, consoantes nítidas, volume parelho e um leve som de ambiente. O clima é o de um assistente calmo e elegante, sem usar gravação de ninguém.
+
+| | Altura média | Ritmo |
+|---|---|---|
+| Original (voz 8) | 128 Hz | normal |
+| 1, equilibrada | 98 Hz | calmo |
+| 2, ágil | 100 Hz | mais rápido |
+| 3, mais grave | 97 Hz, a menos variada | mais lento |
 
 Números, datas e siglas são escritos por extenso antes de falar ("62 °C" vira "sessenta e dois graus"), em `Pronunciation`.
 

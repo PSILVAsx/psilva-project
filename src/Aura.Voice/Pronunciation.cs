@@ -9,6 +9,8 @@ internal static partial class Pronunciation
 {
     private static readonly (Regex Pattern, string Say)[] Portuguese =
     [
+        // Nomes de programas que saíam errados quando lidos como escritos.
+        (W(@"\bVLC\b"), "vê éle cê"), (W(@"\bOBS\b"), "ó bê ésse"), (W(@"\bSteam\b"), "Istím"), (W(@"\bNotepad\b"), "Nôutpéd"), (W(@"\bPowerPoint\b"), "Páuer Póint"), (W(@"\bVisual Studio Code\b"), "Vísual Stúdio Côud"), (W(@"\bWinGet\b"), "Uin Guét"),
         (W(@"\bWindows\b"), "Uíndous"), (W(@"\bPawnIO\b"), "Pón Ái Ôu"), (W(@"\bSSDs\b"), "ésse ésse dês"), (W(@"\bSSD\b"), "ésse ésse dê"), (W(@"\bHD\b"), "agá dê"),
         (W(@"\bCPU\b"), "cê pê ú"), (W(@"\bGPU\b"), "gê pê ú"), (W(@"\bRAM\b"), "rã"), (W(@"\bSMART\b"), "ismárt"), (W(@"\bXMP\b"), "xis ême pê"), (W(@"\bdriver(s?)\b"), "dráiver$1"), (W(@"\bbackup\b"), "becápe"),
         (W(@"(?<=\d) ?°C\b"), " graus"), (W(@"(?<=\d) ?%"), " por cento"), (W(@"(?<=\d) ?GB\b"), " gigabytes"), (W(@"\.exe\b"), ""),

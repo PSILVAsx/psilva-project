@@ -6,15 +6,15 @@ A tela começa vazia: só um rosto feito de luz, que pisca, olha em volta e fala
 
 ## Situação
 
-Primeira fase pronta para teste: ouvir o nome, conversar em português e inglês e cuidar do computador. O que vem depois está no [roteiro](docs/08-roteiro.md).
+Duas fases prontas para teste: ouvir o nome, conversar em português e inglês, cuidar do computador e controlar o Windows. O que vem depois está no [roteiro](docs/08-roteiro.md).
 
 ## Instalar
 
 1. Entre no GitHub, abra a [verificação mais recente](https://github.com/PSILVAsx/psilva-project/actions/workflows/windows.yml) com sinal verde e baixe **AURA**, no fim da página, em *Artifacts* (55 MB). Extraia em uma pasta sua, por exemplo `C:\Aura`.
 2. Abra `Aura.exe`. O Windows pode avisar que o programa não é reconhecido, porque ele não tem assinatura digital paga.
-3. Aceite baixar a escuta e a voz (299 MB, uma única vez).
+3. Aceite baixar a escuta e a voz (343 MB, uma única vez).
 
-Precisa de Windows 10 ou 11 de 64 bits, microfone e cerca de 500 MB livres.
+Precisa de Windows 10 ou 11 de 64 bits, microfone e cerca de 600 MB livres.
 
 Para ela abrir junto com o Windows: botão direito no ícone azul ao lado do relógio, "Iniciar com o Windows".
 
@@ -30,6 +30,15 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Como estão os discos?" | Espaço e saúde |
 | "Houve algum erro no Windows?" | Erros dos últimos sete dias |
 | "Faça um diagnóstico completo" | Junta tudo e aconselha |
+| "Abre o Spotify", "Abre a calculadora" | Abre programas do menu Iniciar |
+| "Volume em quarenta", "Abaixa um pouco", "Tira o som" | Volume do Windows |
+| "Pausa a música", "Próxima", "O que está tocando?" | Controla a reprodução |
+| "Minimiza o Chrome", "Volta para o Word", "Mostra a área de trabalho" | Arruma as janelas |
+| "Fecha o Chrome" | Fecha, depois de perguntar |
+| "Procura as fotos de ontem", "Cadê a planilha de gastos?" | Procura nas suas pastas; depois, "abre o primeiro" |
+| "Abre as configurações de som" | Abre a página do Windows |
+| "Instala o VLC" | Lê nome, publicador e origem, e só instala com o seu "sim" |
+| "Usa a voz dois" | Troca a voz: 1, 2, 3 ou original |
 | "Quando eu disser *raio x*, entenda *diagnóstico completo*" | Aprende a expressão |
 | "Fecha o painel de discos", "Limpa a tela" | Tira da tela |
 | "Fica pequena", "Tela cheia", "Se esconde" | Muda a janela |
@@ -40,7 +49,7 @@ Em inglês também: "Aura, how is my computer?"
 
 ## Privacidade
 
-O áudio nunca é gravado nem sai do computador. A internet só é usada para baixar os modelos na primeira vez. Tudo o que ela guarda fica em `%LOCALAPPDATA%\Aura`.
+O áudio nunca é gravado nem sai do computador. A internet só é usada para baixar os modelos na primeira vez e quando você pede para instalar um programa. A busca de arquivos lê só nomes e datas, nunca o conteúdo. Tudo o que ela guarda fica em `%LOCALAPPDATA%\Aura`.
 
 ## Para quem desenvolve
 
@@ -58,7 +67,7 @@ dotnet test tests/Aura.Voice.Tests
 dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 ```
 
-`Aura.exe --selftest pasta --modelos` verifica cada peça em um PC e grava um relatório.
+`Aura.exe --selftest pasta --modelos` verifica cada peça em um PC e grava um relatório. Com `--controle`, também abre e fecha o Bloco de Notas, mexe no volume e consulta o WinGet.
 
 | Documento | |
 |---|---|
@@ -66,5 +75,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Comunicação](docs/02-comunicacao.md) | [Monitoramento](docs/06-monitoramento.md) |
 | [Contratos](docs/03-contratos.md) | [Voz e nome](docs/07-voz.md) |
 | [Permissões](docs/04-permissoes.md) | [Roteiro](docs/08-roteiro.md) |
+| [Controle do Windows](docs/09-controle-do-windows.md) | |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).

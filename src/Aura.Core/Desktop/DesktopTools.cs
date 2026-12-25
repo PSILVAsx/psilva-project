@@ -19,14 +19,15 @@ public static class DesktopTools
             volume.Set(level); if (level > 0) volume.Mute(false);
             return Show(c, volume.Read());
         }
-        yield return new DelegateTool(new("volume.read", "dizer o volume", Risk.ReadOnly), c => Show(c, volume.Read()));
-        yield return new DelegateTool(new("volume.set", "definir o volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number) { Required = true, Min = 0, Max = 100 }] }, c => To(c, c.Number("percent")!.Value));
-        yield return new DelegateTool(new("volume.change", "aumentar ou abaixar o volume", Risk.Reversible) { Parameters = [new("by", "quanto", ParameterKind.Number) { Required = true, Min = -100, Max = 100 }] }, c => To(c, volume.Read().Percent + c.Number("by")!.Value));
-        yield return new DelegateTool(new("volume.mute", "tirar ou devolver o som", Risk.Reversible) { Parameters = [new("on", "sem som", ParameterKind.Flag) { Required = true }] }, c =>
+        static ToolResult Try(ToolContext c, Func<ToolResult> work) { try { return work(); } catch (NoSoundDeviceException) { return new(false, c.Say("Não encontrei nenhum aparelho de som ligado.", "I can't find a sound device.")); } }
+        yield return new DelegateTool(new("volume.read", "dizer o volume", Risk.ReadOnly), c => Try(c, () => Show(c, volume.Read())));
+        yield return new DelegateTool(new("volume.set", "definir o volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number) { Required = true, Min = 0, Max = 100 }] }, c => Try(c, () => To(c, c.Number("percent")!.Value)));
+        yield return new DelegateTool(new("volume.change", "aumentar ou abaixar o volume", Risk.Reversible) { Parameters = [new("by", "quanto", ParameterKind.Number) { Required = true, Min = -100, Max = 100 }] }, c => Try(c, () => To(c, volume.Read().Percent + c.Number("by")!.Value)));
+        yield return new DelegateTool(new("volume.mute", "tirar ou devolver o som", Risk.Reversible) { Parameters = [new("on", "sem som", ParameterKind.Flag) { Required = true }] }, c => Try(c, () =>
         {
             volume.Mute(c.Flag("on"));
-            return Show(c, volume.Read(), speak: !c.Flag("on")) with { Chime = false };       // sem som, falar não adiantaria
-        });
+            return Show(c, volume.Read(), speak: !c.Flag("on"));       // sem som, falar não adiantaria
+        }));
     }
 
     public static IEnumerable<ITool> Media(IMediaControl media)

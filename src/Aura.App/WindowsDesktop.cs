@@ -14,8 +14,12 @@ public sealed class WindowsVolume : IVolumeControl
     public void Mute(bool on) => With(v => v.Mute = on);
     private static T With<T>(Func<AudioEndpointVolume, T> work)
     {
-        using var devices = new MMDeviceEnumerator(); using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); using var volume = device.AudioEndpointVolume;
-        return work(volume);
+        try
+        {
+            using var devices = new MMDeviceEnumerator(); using var device = devices.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); using var volume = device.AudioEndpointVolume;
+            return work(volume);
+        }
+        catch (COMException e) { throw new NoSoundDeviceException(e); }
     }
 }
 

@@ -12,7 +12,7 @@ O `ToolExecutor` é a única porta de execução. Para cada chamada:
 
 1. a ferramenta existe?
 2. os parâmetros são exatamente os declarados e estão dentro dos limites?
-3. a permissão deixa? Se for sensível, pergunta por voz;
+3. a permissão deixa? Se for sensível, a ferramenta primeiro **prepara**: descobre qual janela, qual pacote, de onde vem. Só então pergunta por voz, e o "sim" executa exatamente o que foi lido, sem procurar de novo;
 4. executa com tempo máximo e possibilidade de cancelar;
 5. registra nome, origem, desfecho e duração. **O que foi dito não é registrado.**
 
@@ -33,6 +33,20 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `session.end` | Encerra a conversa | Só leitura |
 | `ui.clear`, `ui.remove`, `ui.mode`, `ui.captions` | Tela | Reversível |
 | `vocabulary.learn`, `vocabulary.forget` | Aprende e esquece expressões suas | Reversível |
+| `voice.choose` | Troca a voz dela | Reversível |
+| `volume.read` | Diz o volume | Só leitura |
+| `volume.set`, `volume.change`, `volume.mute` | Volume geral, de 0 a 100 | Reversível |
+| `media.now` | O que está tocando | Só leitura |
+| `media.play`, `media.pause`, `media.next`, `media.previous` | Controla a reprodução | Reversível |
+| `programs.open` | Abre um programa do menu Iniciar | Reversível |
+| `windows.list` | Janelas abertas | Só leitura |
+| `windows.focus`, `windows.minimize`, `windows.maximize`, `windows.desktop` | Arruma as janelas | Reversível |
+| `windows.close` | Fecha uma janela | **Sensível** |
+| `files.find`, `folders.open`, `list.open`, `list.reveal` | Procura e abre arquivos e pastas pessoais | Reversível |
+| `settings.open` | Abre uma página das Configurações | Reversível |
+| `programs.install` | Instala pelo WinGet | **Sensível** |
+
+O módulo de controle está descrito em [09](09-controle-do-windows.md).
 
 ## Painéis
 

@@ -7,7 +7,7 @@ Tudo em `%LOCALAPPDATA%\Aura`, só para o seu usuário do Windows. Apagar a past
 | `aura.db` | Expressões ensinadas e registro de ferramentas executadas | 5.000 linhas de registro |
 | `config.json` | Preferências | |
 | `aura.log` | Falhas técnicas | 1 MB, com uma cópia anterior |
-| `modelos\` | Escuta e voz baixadas | cerca de 367 MB |
+| `modelos\` | Escuta e voz baixadas | cerca de 417 MB. Inclui `nomes.txt`, a lista dos seus programas usada como dica pela escuta |
 
 - **Áudio nunca é gravado.** Os últimos segundos ficam só na memória e são sobrescritos.
 - **O que você disse não é gravado**, exceto as expressões que você mandar aprender.

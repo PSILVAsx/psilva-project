@@ -38,6 +38,13 @@ public sealed class DesktopToolTests : IDisposable
     }
 
     [Fact]
+    public async Task SaysWhenThereIsNoSoundDevice()
+    {
+        var r = await Run(DesktopTools.Sound(new NoVolume()), "volume.change", ("by", 10)); Assert.False(r.Ok); Assert.Contains("aparelho de som", r.Speech);
+    }
+    private sealed class NoVolume : IVolumeControl { public VolumeState Read() => throw new NoSoundDeviceException(); public void Set(int p) => throw new NoSoundDeviceException(); public void Mute(bool on) => throw new NoSoundDeviceException(); }
+
+    [Fact]
     public async Task RaisingTheVolumeAlsoUnmutes()
     {
         var volume = new FakeVolume { State = new(20, true) }; await Run(DesktopTools.Sound(volume), "volume.change", ("by", 10));

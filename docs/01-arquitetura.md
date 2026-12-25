@@ -8,7 +8,7 @@ flowchart LR
   ouvido --> sessao[Aura.Core<br/>conversa]
   sessao --> intencao[Intenções<br/>regras PT e EN]
   intencao --> executor[Executor<br/>valida, permite, registra]
-  executor --> ferramentas[Ferramentas<br/>computador, tela, vocabulário]
+  executor --> ferramentas[Ferramentas<br/>computador, programas, arquivos, tela]
   sessao --> voz[Aura.Voice<br/>texto → fala]
   sessao --> tela[Tela<br/>rosto e painéis]
 ```
@@ -54,7 +54,7 @@ Falta medir com a janela aberta no seu PC. A tela usa o WebView2, que tem proces
 | Aplicativo com o .NET incluído | 124 MB (eram 169 MB antes de retirar o que não é usado) |
 | Entender português | 135 MB |
 | Entender inglês | 136 MB |
-| Voz (os dois idiomas) | 96 MB |
-| **Total** | **cerca de 490 MB** |
+| Voz (os dois idiomas) | 146 MB (eram 96 MB; o pacote novo não embola frases curtas) |
+| **Total** | **cerca de 540 MB** |
 
-O aplicativo compactado para baixar tem cerca de 55 MB. Os modelos (299 MB de download) são baixados uma vez, na primeira abertura.
+O aplicativo compactado para baixar tem cerca de 55 MB. Os modelos (343 MB de download) são baixados uma vez, na primeira abertura.

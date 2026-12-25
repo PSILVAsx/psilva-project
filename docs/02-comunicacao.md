@@ -9,6 +9,9 @@ Dentro do processo, os módulos se falam por interfaces de C#: não há rede, po
 | `IIntentInterpreter` | Conversa | `IntentRouter`; no futuro, também o modelo local |
 | `ITool` | Executor | Cada ferramenta |
 | `ISystemProbe` | Ferramentas do computador | `WindowsProbe` |
+| `IVolumeControl`, `IMediaControl`, `IWindowControl`, `IOpener` | Ferramentas de controle | `WindowsVolume`, `WindowsMedia`, `WindowsWindows`, `Explorer` |
+| `IProgramCatalog` | Abrir programas; dicas da escuta | `StartMenu` |
+| `IPackageManager` | Instalação | `WinGet` |
 | `IDisplay`, `IShell` | Conversa e ferramentas | `AuraWindow` |
 | `IMicrophone`, `ISpeaker` | Voz | `WasapiMicrophone`, `WasapiSpeaker` |
 

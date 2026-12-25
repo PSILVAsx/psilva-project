@@ -31,6 +31,37 @@ internal sealed class ControlTest(Action<string, Func<string>, bool> step, bool 
     private static bool Until(Func<bool> done, int seconds = 12) { for (var w = Stopwatch.StartNew(); w.Elapsed.TotalSeconds < seconds; Thread.Sleep(100)) if (done()) return true; return done(); }
     private static void Must(bool ok, string what) { if (!ok) throw new InvalidOperationException(what); }
 
+    /// <summary>Abre uma página que toca um som gerado na hora e se anuncia ao Windows como um tocador de música.</summary>
+    private static string PlayingPage(Func<string> check)
+    {
+        const string page = """
+            <script>
+            const n = 8000 * 60, b = new DataView(new ArrayBuffer(44 + n)), t = (p, s) => [...s].forEach((c, i) => b.setUint8(p + i, c.charCodeAt(0)));
+            t(0, 'RIFF'); b.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true);
+            for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + 30 * Math.sin(i / 4));
+            const a = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))), m = navigator.mediaSession, nome = x => m.metadata = new MediaMetadata({ title: x, artist: 'Teste da Aura' });
+            a.loop = true; nome('Primeira'); m.setActionHandler('play', () => a.play()); m.setActionHandler('pause', () => a.pause()); m.setActionHandler('nexttrack', () => nome('Segunda')); m.setActionHandler('previoustrack', () => nome('Primeira')); a.play();
+            </script>
+            """;
+        return Sta.RunAsync(() =>
+        {
+            var folder = Directory.CreateTempSubdirectory("aura-midia-").FullName; Exception? failure = null; var said = "";
+            using var form = new Form { Text = "Teste de mídia", Width = 300, Height = 200 }; using var web = new Microsoft.Web.WebView2.WinForms.WebView2 { Dock = DockStyle.Fill }; form.Controls.Add(web);
+            form.Shown += async (_, _) =>
+            {
+                try
+                {
+                    var environment = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, folder, new("--autoplay-policy=no-user-gesture-required"));
+                    await web.EnsureCoreWebView2Async(environment); web.CoreWebView2.NavigateToString(page); said = await Task.Run(check);
+                }
+                catch (Exception e) { failure = e; }
+                finally { form.Close(); }
+            };
+            Application.Run(form);
+            return failure is null ? said : throw new InvalidOperationException(failure.Message, failure);
+        }).GetAwaiter().GetResult();
+    }
+
     public void Run()
     {
         step("Menu Iniciar", () =>
@@ -79,7 +110,16 @@ internal sealed class ControlTest(Action<string, Func<string>, bool> step, bool 
             finally { volume.Set(old.Percent); volume.Mute(old.Muted); }
         }, false);
 
-        step("Mídia", () => { var r = Ask("o que está tocando"); return r.Speech; }, false);
+        step("Mídia parada", () => Ask("o que está tocando").Speech, false);
+        step("Mídia", () => PlayingPage(() =>
+        {
+            ToolResult now = new(false, ""); Must(Until(() => (now = Ask("o que está tocando")).Ok, 20), "o Windows não viu a página tocando: " + now.Speech);
+            var media = new WindowsMedia(); bool Playing() => media.ReadAsync(default).GetAwaiter().GetResult() is { Playing: true };
+            Must(Until(Playing, 5), "não consta como tocando");
+            Ask("pausa a música"); Must(Until(() => !Playing(), 5), "não pausou"); Ask("pausa a música"); Must(!Playing(), "o segundo \"pausa\" voltou a tocar");
+            Ask("continua"); Must(Until(Playing, 5), "não continuou"); Ask("próxima música"); Must(Until(() => Ask("o que está tocando").Speech.Contains("Segunda", StringComparison.Ordinal), 5), "não passou para a próxima");
+            return $"\"{now.Speech}\"; pausou, continuou e passou para \"{Ask("o que está tocando").Speech}\"";
+        }), false);
 
         var packages = new WinGet();
         step("WinGet", () =>

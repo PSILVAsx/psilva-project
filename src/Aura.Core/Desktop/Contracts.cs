@@ -1,6 +1,9 @@
 namespace Aura.Core.Desktop;
 
 public sealed record VolumeState(int Percent, bool Muted);
+/// <summary>Não há caixa de som, fone ou monitor com som ligado ao computador.</summary>
+public sealed class NoSoundDeviceException(Exception? cause = null) : Exception("nenhum aparelho de som", cause);
+
 /// <summary>Volume geral do Windows, no aparelho de som padrão.</summary>
 public interface IVolumeControl
 {

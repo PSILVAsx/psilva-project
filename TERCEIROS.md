@@ -6,7 +6,7 @@
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | Executa os modelos | MIT |
 | [NVIDIA Parakeet TDT 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) | Entender inglês | CC BY 4.0 |
 | NVIDIA FastConformer Hybrid Large, português | Entender português | CC BY 4.0 nos modelos irmãos de outros idiomas; falta confirmar na página do modelo português |
-| Supertonic | Voz | Modelo OpenRAIL-M; código MIT |
+| Supertonic 3 | Voz | Modelo OpenRAIL-M; código MIT |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Percebe se alguém fala | MIT |
 | Modelos de som do [openWakeWord](https://github.com/dscripka/openWakeWord) | Base do detector do nome | Tratados como CC BY-NC-SA 4.0: **uso não comercial** |
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores | MPL 2.0 |
