@@ -65,6 +65,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
                 : await ExecuteAsync(call, heard.Language, cancellation);
 
             if (result.Panel is not null) display.Send(new PanelMessage(result.Panel));
+            if (result.Chime) voice.Play(Cue.Done);
             var interrupted = result.Speech.Length > 0 && await SpeakAsync(result.Speech, heard.Language, cancellation);
             if (result.EndsConversation && !interrupted) return;
             patience = interrupted ? _options.FirstSilence : _options.FollowUpSilence;
@@ -75,49 +76,60 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     {
         Enter(AssistantState.Executing);
         using var task = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var confirming = false;
-        var work = executor.RunAsync(call, language, async (question, ct) =>
+        // Só um ouve por vez: ou se espera um "Aura, cancela", ou se ouve a resposta de uma confirmação.
+        using var microphone = new SemaphoreSlim(1, 1);
+        var gate = new Lock(); CancellationTokenSource? waiting = null; var confirming = false;
+        var work = executor.RunAsync(call, language, async (proposal, ct) =>
         {
-            confirming = true;
-            try { return await ConfirmAsync(question, language, ct); }
-            finally { confirming = false; Enter(AssistantState.Executing); }
+            lock (gate) { confirming = true; waiting?.Cancel(); }
+            await microphone.WaitAsync(ct);
+            try { return await ConfirmAsync(proposal, language, ct); }
+            finally { lock (gate) confirming = false; microphone.Release(); Enter(AssistantState.Executing); }
         }, task.Token);
 
         // Tarefas rápidas terminam antes de valer a pena abrir a escuta de interrupção.
         await Task.WhenAny(work, Task.Delay(700, cancellation));
         while (!work.IsCompleted)
         {
-            if (confirming) { await Task.WhenAny(work, Task.Delay(100, cancellation)); continue; }
+            await microphone.WaitAsync(cancellation);
             using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            var wake = ears.WaitForWakeWordAsync(listening.Token);
-            var first = await Task.WhenAny(work, wake);
-            if (first == work) { await StopAsync(listening, wake); break; }
-            await wake;
-            Enter(AssistantState.Listening);
-            var heard = await ears.ListenAsync(_options.FirstSilence, cancellation);
-            if (heard is not null && interpreter.Interpret(heard.Text, heard.Language)?.Tool == "session.end")
+            try
             {
-                await task.CancelAsync();
-                break;
+                bool asking; lock (gate) { asking = confirming; waiting = listening; }
+                if (!asking)
+                {
+                    var wake = ears.WaitForWakeWordAsync(listening.Token);
+                    if (await Task.WhenAny(work, wake) == work) { await StopAsync(listening, wake); break; }
+                    try { await wake; }
+                    catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { continue; }      // chegou uma pergunta
+                    Enter(AssistantState.Listening);
+                    var heard = await ears.ListenAsync(_options.FirstSilence, cancellation);
+                    if (heard is not null && interpreter.Interpret(heard.Text, heard.Language)?.Tool == "session.end") { await task.CancelAsync(); break; }
+                    Enter(AssistantState.Executing);
+                }
             }
-            Enter(AssistantState.Executing);
+            finally { lock (gate) waiting = null; microphone.Release(); }
+            await Task.WhenAny(work, Task.Delay(50, cancellation));
         }
         try { return await work; }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         { return new(false, Lang.Pick(language, "Cancelado.", "Cancelled.")); }
     }
 
-    private async Task<bool> ConfirmAsync(string question, string language, CancellationToken cancellation)
+    private async Task<bool> ConfirmAsync(Proposal proposal, string language, CancellationToken cancellation)
     {
+        if (proposal.Panel is not null) display.Send(new PanelMessage(proposal.Panel));
         voice.Play(Cue.Warning);
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            await SpeakAsync(attempt == 0 ? question : Lang.Pick(language, "Preciso de um sim ou um não.", "I need a yes or a no."), language, cancellation, AssistantState.Confirming);
+            await SpeakAsync(attempt == 0 ? proposal.Question : Lang.Pick(language, "Preciso de um sim ou um não.", "I need a yes or a no."), language, cancellation, AssistantState.Confirming);
             Enter(AssistantState.Confirming);
             var heard = await ears.ListenAsync(_options.FirstSilence, cancellation);
             if (heard is null) return false;                      // silêncio nunca autoriza
             display.Send(new CaptionMessage("user", heard.Text));
-            if (IntentRouter.YesOrNo(heard.Text) is { } answer) return answer;
+            if (IntentRouter.YesOrNo(heard.Text) is not { } answer) continue;
+            if (answer && proposal.Started is { } started) await SpeakAsync(started, language, cancellation);
+            return answer;
         }
         return false;
     }

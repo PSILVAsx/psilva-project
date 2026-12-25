@@ -15,36 +15,44 @@ public interface IIntentInterpreter { ToolCall? Interpret(string text, string la
 /// </summary>
 public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IIntentInterpreter
 {
-    private sealed record Rule(string Tool, Regex Pattern, Func<Match, Dictionary<string, object>>? Arguments = null);
+    private sealed record Rule(string Tool, Regex Pattern, Func<Match, Dictionary<string, object>?>? Arguments = null);
+    // Uma regra cujos argumentos dão null não serve para a frase; a busca segue adiante.
 
     /// <summary>Nome falado do painel → identificador.</summary>
     private static readonly (string Pattern, string Id)[] Panels =
     [
         ("temperatura|temperature", "temperature"), ("processo|process|memoria|memory", "processes"),
         ("erro|error|alerta|alert|ocorrencia", "incidents"), ("disco|disk|ssd|armazenamento|storage|drive", "disks"),
-        ("diagnostico|diagnos", "diagnosis"), ("hora|relogio|clock|time|data|date", "clock"), ("ajuda|comandos|help|commands", "help"),
+        (@"diagnos\w*", "diagnosis"), ("hora|relogio|clock|time|data|date", "clock"), ("ajuda|comandos|help|commands", "help"),
         ("sistema|computador|pc|maquina|system|computer|machine", "system"),
     ];
 
-    private static readonly Rule[] Rules =
+    // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
+    private static Rule[]? _all;
+    private static Rule[] All => _all ??= [.. Own, .. Desktop, .. Computer];
+
+    private static readonly Rule[] Own =
     [
         R("session.end", @"^(cancela(r)?|cancele|para(r)?|pare|esquece|deixa (pra|para) la|nada( nao)?|cancel|stop|never ?mind|forget it)( (isso|tudo|agora|that|it|now))?$"),
-        R("session.end", @"^((muito )?obrigad[oa]|valeu|so isso|e so|era so isso|tchau|ate (logo|mais)|pode descansar|thanks?( you)?|that s all|goodbye|bye)( aura)?$"),
+        R("session.end", @"^((muito )?obrigad[oa]|valeu|so isso|e so|era so isso|tchau|ate (logo|mais)|pode descansar|encerr(a|e|ar) (a conversa|por aqui)|thanks?( you)?|that s all|goodbye|bye)( aura)?$"),
         R("vocabulary.learn", @"^(?:quando|se|sempre que) eu (?:disser|falar|dizer) (?<p>.+?) (?:quero dizer|significa|quer dizer|entenda|entende|faca|faz|e pra|e para) (?<m>.+)$", Phrase),
         R("vocabulary.learn", @"^(?:when|if|whenever) i say (?<p>.+?) (?:i mean|it means|that means|understand) (?<m>.+)$", Phrase),
         R("vocabulary.learn", @"^(?:aprenda|aprende|learn) que (?<p>.+?) (?:significa|quer dizer|e o mesmo que) (?<m>.+)$", Phrase),
         R("vocabulary.forget", @"^(?:esqueca|desaprenda|esquece|forget|unlearn) (?:o que e |a expressao |a palavra |the phrase |the word )(?<p>.+)$", m => new() { ["phrase"] = m.Groups["p"].Value }),
 
         R("ui.clear", @"\b(limp(a|e|ar)|esvazi(a|e)|clear|clean)\b.*\b(tela|tudo|paine(l|is)|screen|everything|all|panels)\b|\b(fech|tir|remov)\w*\b.* (tudo|todos)\b|\b(close|remove|hide) (everything|all)\b|\b(so|apenas|somente|deixa so) o (nucleo|rosto)\b|\b(just|only) the (core|face)\b"),
-        R("ui.mode", @"\b(modo compacto|fica(r)? pequena|compact mode|minimi[sz]\w*)\b", _ => Mode("compact")),
-        R("ui.mode", @"\b(modo completo|tela cheia|tela inteira|full ?screen|full mode|maximi[sz]\w*)\b", _ => Mode("full")),
+        R("ui.mode", @"\b(modo compacto|fica(r)? pequen[ao]|compact mode)\b|^minimi[sz]\w*( (a janela|a aura|the window))?$", _ => Mode("compact")),
+        R("ui.mode", @"^((fica|entra|modo|em|na|go) )*(completo|tela cheia|tela inteira|full ?screen|full mode)( mode)?$|^maximi[sz]\w*( (a janela|a aura|the window))?$", _ => Mode("full")),
         R("ui.mode", @"^(se )?(esconda|esconde|some da tela|hide)( (se|a janela|a tela|yourself|the window))?$", _ => Mode("hidden")),
         R("ui.mode", @"^(aparece|apareca|mostra(r)? a (tela|janela)|show (yourself|the window))$", _ => Mode("full")),
         R("ui.captions", @"\b(sem|desliga\w*|tira\w*|remov\w*|esconde\w*) (as |a )?legendas?\b|\b(no|hide|turn off|disable) (the )?(captions?|subtitles?)\b|\bcaptions? off\b", _ => new() { ["on"] = false }),
         R("ui.captions", @"\b(com|liga\w*|ativa\w*|mostra\w*) (as |a )?legendas?\b|\b(show|turn on|enable) (the )?(captions?|subtitles?)\b|\bcaptions? on\b", _ => new() { ["on"] = true }),
         R("ui.remove", @"^(?:pode )?(?:tir|remov|fech|escond|apag|close|remove|hide|dismiss)\w* (?:o |a |os |as |the )?(?:painel |paineis |panel )?(?:de |da |do |dos |das |of )?(?<x>.+)$",
-            m => PanelIn(m.Groups["x"].Value) is { } id ? new() { ["panel"] = id } : []),
+            m => PanelIn(m.Groups["x"].Value) is { } id ? new() { ["panel"] = id } : null),
+    ];
 
+    private static readonly Rule[] Computer =
+    [
         R("system.diagnose", @"\bdiagnos\w*|\b(checagem|verificacao|check ?up) (completa|geral)\b|\b(travando|lento|lenta|devagar|engasgando|lagado|lagando|freezing|slow|lagging|stuttering)\b|\bfull check\b"),
         R("system.temperature", @"\b(temperatura|temperature|esquent\w*|quente|superaquec\w*|overheat\w*|hot)\b"),
         R("system.incidents", @"\b(erros?|falhas?|problemas?|alertas?|ocorrencias?|tela azul|desligou sozinho|errors?|failures?|problems?|crash\w*|blue screen)\b"),
@@ -62,12 +70,11 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         if (clean.Length == 0) return null;
         // O vocabulário ensinado vale mais que as regras; um só nível, para não haver laço.
         if (vocabulary?.All.TryGetValue(clean, out var meaning) == true) clean = meaning;
-        foreach (var rule in Rules)
+        foreach (var rule in All)
             if (rule.Pattern.Match(clean) is { Success: true } m)
             {
-                var arguments = rule.Arguments?.Invoke(m) ?? [];
-                if (rule.Tool == "ui.remove" && arguments.Count == 0) continue;
-                return new ToolCall(rule.Tool, arguments);
+                if (rule.Arguments is null) return new ToolCall(rule.Tool);
+                if (rule.Arguments(m) is { } arguments) return new ToolCall(rule.Tool, arguments);
             }
         return null;
     }
@@ -87,7 +94,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     // A frase precisa ser só o nome do painel: "apaga os arquivos do disco" não é "fecha o painel de discos".
     public static string? PanelIn(string text) =>
-        Panels.FirstOrDefault(p => Regex.IsMatch(text, $@"^(janela (de |do )?)?({p.Pattern})\w*( panel| window)?$", RegexOptions.CultureInvariant)).Id;
+        Panels.FirstOrDefault(p => Regex.IsMatch(text, $@"^(janela (de |do )?)?({p.Pattern})(s|es)?( panel| window)?$", RegexOptions.CultureInvariant)).Id;
 
     /// <summary>true: confirmação clara. false: recusa. null: não deu para saber.</summary>
     public static bool? YesOrNo(string text)
@@ -97,8 +104,9 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         return Regex.IsMatch(s, @"^(sim|confirmo|confirmado|confirma|pode|isso|claro|com certeza|positivo|manda ver|yes|yeah|yep|sure|confirm|confirmed|go ahead|do it)\b") ? true : null;
     }
 
-    private static Rule R(string tool, string pattern, Func<Match, Dictionary<string, object>>? arguments = null) =>
-        new(tool, new Regex(pattern, RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(100)), arguments);
+    // Sem RegexOptions.Compiled de propósito: compilar custava 0,9 s na primeira frase e 17 MB; interpretada, uma frase leva 0,3 ms.
+    private static Rule R(string tool, string pattern, Func<Match, Dictionary<string, object>?>? arguments = null) =>
+        new(tool, new Regex(pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(500)), arguments);
     private static Dictionary<string, object> Mode(string mode) => new() { ["mode"] = mode };
     private static Dictionary<string, object> Phrase(Match m) => new() { ["phrase"] = m.Groups["p"].Value, ["meaning"] = m.Groups["m"].Value };
 

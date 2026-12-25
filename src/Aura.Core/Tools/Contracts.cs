@@ -31,6 +31,8 @@ public sealed record ToolDefinition(string Name, string Description, Risk Risk)
 {
     public IReadOnlyList<ToolParameter> Parameters { get; init; } = [];
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(15);
+    /// <summary>Prazo para descobrir o que vai ser confirmado.</summary>
+    public TimeSpan PrepareTimeout { get; init; } = TimeSpan.FromSeconds(15);
     /// <summary>Hosts que a ferramenta pode acessar. Vazio: nenhum.</summary>
     public IReadOnlyList<string> Hosts { get; init; } = [];
 }
@@ -56,8 +58,29 @@ public sealed record ToolContext(string Language, IReadOnlyDictionary<string, ob
 public sealed record ToolResult(bool Ok, string Speech)
 {
     public Display.Panel? Panel { get; init; }
+    /// <summary>Em vez de falar, toca o som de concluído. Falar por cima da música só atrapalha.</summary>
+    public bool Chime { get; init; }
     /// <summary>Encerra a conversa depois desta resposta (cancelar, esconder).</summary>
     public bool EndsConversation { get; init; }
+}
+
+/// <summary>
+/// Uma ação sensível já resolvida: qual janela, qual pacote, de onde vem. A pergunta descreve exatamente
+/// o que <paramref name="Run"/> fará; nada é procurado de novo depois do "sim".
+/// </summary>
+public sealed record Proposal(string Question, Func<CancellationToken, Task<ToolResult>> Run)
+{
+    /// <summary>Detalhes na tela enquanto pergunta.</summary>
+    public Display.Panel? Panel { get; init; }
+    /// <summary>Dita logo depois do "sim", quando a tarefa demora.</summary>
+    public string? Started { get; init; }
+}
+
+/// <summary>Ou há algo a confirmar, ou já há uma resposta ("não achei essa janela") e nada roda.</summary>
+public sealed record Prepared(ToolResult? Answer, Proposal? Proposal)
+{
+    public static Prepared Ask(Proposal proposal) => new(null, proposal);
+    public static Prepared Done(ToolResult answer) => new(answer, null);
 }
 
 public interface ITool
@@ -65,6 +88,15 @@ public interface ITool
     ToolDefinition Definition { get; }
     Task<ToolResult> ExecuteAsync(ToolContext context, CancellationToken cancellation);
 
-    /// <summary>Pergunta lida em voz alta antes de uma ação sensível. Deve dizer exatamente o que vai acontecer.</summary>
-    string Confirmation(ToolContext context) => context.Say($"Confirma: {Definition.Description}?", $"Do you confirm: {Definition.Description}?");
+    /// <summary>Chamado no lugar de <see cref="ExecuteAsync"/> quando a permissão exige confirmação. Só consulta; não muda nada.</summary>
+    Task<Prepared> PrepareAsync(ToolContext context, CancellationToken cancellation) =>
+        Task.FromResult(Prepared.Ask(new(context.Say($"Confirma: {Definition.Description}?", $"Do you confirm: {Definition.Description}?"), c => ExecuteAsync(context, c))));
+}
+
+/// <summary>Ferramenta que sempre pergunta antes. Sem confirmação não existe caminho para executar.</summary>
+public sealed class ConfirmedTool(ToolDefinition definition, Func<ToolContext, CancellationToken, Task<Prepared>> prepare) : ITool
+{
+    public ToolDefinition Definition { get; } = definition.Risk == Risk.Sensitive ? definition : throw new ArgumentException("Só para ferramentas sensíveis.", nameof(definition));
+    public Task<ToolResult> ExecuteAsync(ToolContext context, CancellationToken cancellation) => throw new InvalidOperationException("Esta ferramenta só roda depois de confirmada.");
+    public Task<Prepared> PrepareAsync(ToolContext context, CancellationToken cancellation) => prepare(context, cancellation);
 }

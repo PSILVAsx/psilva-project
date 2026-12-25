@@ -9,9 +9,9 @@ public class ExecutorTests
 {
     private readonly MemoryAudit _audit = new();
     private bool _ran;
-    private static Task<bool> Yes(string q, CancellationToken c) => Task.FromResult(true);
-    private static Task<bool> No(string q, CancellationToken c) => Task.FromResult(false);
-    private static Task<bool> MustNotAsk(string q, CancellationToken c) => throw new InvalidOperationException("não devia perguntar");
+    private static Task<bool> Yes(Proposal q, CancellationToken c) => Task.FromResult(true);
+    private static Task<bool> No(Proposal q, CancellationToken c) => Task.FromResult(false);
+    private static Task<bool> MustNotAsk(Proposal q, CancellationToken c) => throw new InvalidOperationException("não devia perguntar");
 
     private ToolExecutor With(Risk risk, Func<ToolContext, CancellationToken, Task<ToolResult>>? run = null, TimeSpan? timeout = null) =>
         new([new DelegateTool(new("t", "teste", risk)
@@ -51,7 +51,7 @@ public class ExecutorTests
     {
         await With(Risk.Sensitive).RunAsync(new("t"), "pt", No, default); Assert.False(_ran);
         await With(Risk.Sensitive).RunAsync(new("t"), "pt", Yes, default); Assert.True(_ran);
-        Assert.Equal(["not-confirmed", "ok"], _audit.Entries.Select(e => e.Outcome));
+        Assert.Equal(["prepared", "not-confirmed", "prepared", "ok"], _audit.Entries.Select(e => e.Outcome));
     }
 
     [Fact]

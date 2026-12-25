@@ -56,7 +56,7 @@ internal static partial class Pronunciation
     };
     private static string Join(long rest) => rest == 0 ? "" : (rest < 100 || rest % 100 == 0 ? " e " : " ") + Words(rest);
 
-    private static Regex W(string p) => new(p, RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static Regex W(string p) => new(p, RegexOptions.CultureInvariant);
     [GeneratedRegex(@"(em )?\b(?<d>\d{1,2})/(?<m>0?[1-9]|1[0-2]) (?<h>\d{1,2}):(?<min>\d{2})\b", RegexOptions.CultureInvariant)] private static partial Regex DateAndTime();
     [GeneratedRegex(@"(?<![\d,])(?<n>\d+(\.\d{3})*) (?<what>vez(es)?|horas?|ventoinhas?|notícias?|mensagens|mensagem|pessoas?|ações|cotas?)\b", RegexOptions.CultureInvariant)] private static partial Regex Feminine();
     [GeneratedRegex(@"\b(um|dois)$", RegexOptions.CultureInvariant)] private static partial Regex TrailingOne();

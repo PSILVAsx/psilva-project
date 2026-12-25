@@ -14,7 +14,7 @@ public sealed class ToolExecutor(IEnumerable<ITool> tools, PermissionPolicy poli
     public IEnumerable<ToolDefinition> Definitions => _tools.Values.Select(t => t.Definition);
 
     /// <param name="confirm">Faz a pergunta em voz alta; só devolve true com um "sim" claro.</param>
-    public async Task<ToolResult> RunAsync(ToolCall call, string language, Func<string, CancellationToken, Task<bool>> confirm, CancellationToken cancellation)
+    public async Task<ToolResult> RunAsync(ToolCall call, string language, Func<Proposal, CancellationToken, Task<bool>> confirm, CancellationToken cancellation)
     {
         if (!_tools.TryGetValue(call.Tool, out var tool))
             return Refuse(call, language, "unknown-tool", "Essa ferramenta não existe.", "That tool does not exist.");
@@ -25,35 +25,42 @@ public sealed class ToolExecutor(IEnumerable<ITool> tools, PermissionPolicy poli
         var context = new ToolContext(language, arguments);
         switch (policy.Evaluate(tool.Definition, call.Origin))
         {
-            case Permission.Deny:
+            case Permission.Allow:
+                return await RunAsync(call, language, c => tool.ExecuteAsync(context, c), tool.Definition.Timeout, cancellation);
+            case Permission.ConfirmByVoice:
+                Prepared? prepared = null;
+                var failure = await RunAsync(call, language, async c => { prepared = await tool.PrepareAsync(context, c); return prepared.Answer ?? new(true, ""); }, tool.Definition.PrepareTimeout, cancellation, "prepared");
+                if (prepared?.Proposal is not { } proposal) return failure;
+                if (!await confirm(proposal, cancellation))
+                    return Refuse(call, language, "not-confirmed", "Tudo bem, não fiz nada.", "All right, I did nothing.") with { Ok = true };
+                return await RunAsync(call, language, proposal.Run, tool.Definition.Timeout, cancellation);
+            default:
                 return Refuse(call, language, "denied", "Isso eu não tenho permissão para fazer.", "I'm not allowed to do that.");
-            case Permission.ConfirmByVoice when !await confirm(tool.Confirmation(context), cancellation):
-                return Refuse(call, language, "not-confirmed", "Tudo bem, não fiz nada.", "All right, I did nothing.") with { Ok = true };
         }
+    }
 
+    private async Task<ToolResult> RunAsync(ToolCall call, string language, Func<CancellationToken, Task<ToolResult>> work, TimeSpan timeout, CancellationToken cancellation, string done = "ok")
+    {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        limit.CancelAfter(tool.Definition.Timeout);
+        limit.CancelAfter(timeout);
         var watch = Stopwatch.StartNew();
+        void Audit(string outcome) => audit.Write(new(DateTimeOffset.Now, call.Tool, call.Origin, outcome, watch.ElapsedMilliseconds));
         try
         {
             // WaitAsync garante o limite mesmo que a ferramenta ignore o cancelamento.
-            var result = await Task.Run(() => tool.ExecuteAsync(context, limit.Token), limit.Token).WaitAsync(limit.Token);
-            audit.Write(new(DateTimeOffset.Now, call.Tool, call.Origin, result.Ok ? "ok" : "failed", watch.ElapsedMilliseconds));
+            var result = await Task.Run(() => work(limit.Token), limit.Token).WaitAsync(limit.Token);
+            Audit(result.Ok ? done : "failed");
             return result;
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-            audit.Write(new(DateTimeOffset.Now, call.Tool, call.Origin, "cancelled", watch.ElapsedMilliseconds));
-            throw;
-        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { Audit("cancelled"); throw; }
         catch (OperationCanceledException)
         {
-            audit.Write(new(DateTimeOffset.Now, call.Tool, call.Origin, "timeout", watch.ElapsedMilliseconds));
+            Audit("timeout");
             return new(false, Lang.Pick(language, "Demorou demais e eu interrompi.", "It took too long, so I stopped it."));
         }
         catch (Exception e)
         {
-            audit.Write(new(DateTimeOffset.Now, call.Tool, call.Origin, "error: " + e.GetType().Name + ": " + e.Message, watch.ElapsedMilliseconds));
+            Audit("error: " + e.GetType().Name + ": " + e.Message);
             return new(false, Lang.Pick(language, "Algo falhou ao executar. O detalhe está no registro.", "Something failed. The detail is in the log."));
         }
     }
