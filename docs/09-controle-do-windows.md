@@ -54,7 +54,23 @@ Os mais comuns (Chrome, Spotify, Word, Excel, WhatsApp, Discord, Steam) acertam.
 
 **Regras.** São interpretadas, não compiladas: a primeira frase caiu de 0,9 s para 1 ms, com 17 MB a menos de memória. Cada frase leva 0,3 ms.
 
-PROVA
+## Prova em Windows
+
+A cada envio, uma máquina com Windows Server 2025 do GitHub roda `Aura.exe --selftest prova --modelos --controle --instalar`. Cada passo parte da frase escrita, passa pelas mesmas regras e permissões da conversa e confere no Windows se aconteceu (`ControlTest.cs`).
+
+| Passo | Resultado |
+|---|---|
+| Ler o menu Iniciar | 126 programas em 97 ms |
+| Abrir, minimizar, trazer de volta e maximizar o Bloco de Notas | Conferido na janela |
+| Fechar o Bloco de Notas | Com "não" continuou aberto; com "sim" fechou |
+| Procurar um arquivo em Documentos | Achou em 128 ms |
+| Abrir as configurações de som | Abriu |
+| Consultar o WinGet e responder "não" | Leu nome, publicador e origem em 4,4 s; não instalou |
+| Consultar o WinGet e responder "sim" | Instalou em 6,0 s; o WinGet confirma |
+| Controlar uma página tocando som | Leu o título, pausou, continuou e passou para a próxima. Pedir "pausa" duas vezes não volta a tocar |
+| Mudar o volume | **Não provado**: a máquina não tem aparelho de som |
+
+Essa máquina também não tem microfone. Falta provar no seu PC: a sua voz dizendo os pedidos, o volume e a mídia dos programas que você usa.
 
 ## O que ainda não faz
 

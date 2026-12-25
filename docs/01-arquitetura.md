@@ -43,7 +43,7 @@ Ficam ativos só o microfone e o detector do nome. Fala, voz e sensores carregam
 | Situação | Memória | Onde foi medido |
 |---|---|---|
 | Só o detector do nome | 41 MB | Windows, máquina do GitHub |
-| Português, inglês e voz carregados ao mesmo tempo | 653 MB, liberados após 3 minutos parada | Idem |
+| Português, inglês e voz carregados ao mesmo tempo | 713 MB, liberados após 3 minutos parada | Idem |
 
 Falta medir com a janela aberta no seu PC. A tela usa o WebView2, que tem processos próprios.
 
