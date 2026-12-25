@@ -66,6 +66,7 @@ internal sealed class AuraContext : ApplicationContext
             await _window.LoadAsync(Path.Combine(Composition.Resources, "ui"));
             _window.Send(new CaptionsMessage(_settings.Captions));
             if (!await InstallModelsAsync()) { ExitThread(); return; }
+            Composition.Models.RemoveReplaced();
             var display = new WakeWatcher(_window, _settings.ShowOnWake);
             _aura = new Composition(_settings, display, _window);
             if (!background)

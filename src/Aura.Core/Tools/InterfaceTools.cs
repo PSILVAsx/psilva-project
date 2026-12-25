@@ -1,3 +1,4 @@
+using Aura.Core.Assistant;
 using Aura.Core.Display;
 using Aura.Core.Intents;
 using Aura.Core.Storage;
@@ -15,7 +16,7 @@ public sealed class DelegateTool(ToolDefinition definition, Func<ToolContext, Ca
 /// <summary>Comandos sobre a própria AURA: tela, conversa, relógio e vocabulário aprendido.</summary>
 public static class InterfaceTools
 {
-    public static IEnumerable<ITool> Create(IDisplay display, IShell shell, IVocabulary vocabulary, IIntentInterpreter interpreter, TimeProvider clock)
+    public static IEnumerable<ITool> Create(IDisplay display, IShell shell, IVocabulary vocabulary, IIntentInterpreter interpreter, IVoiceChoice voices, TimeProvider clock)
     {
         static ToolResult Quiet() => new(true, "");
 
@@ -41,6 +42,16 @@ public static class InterfaceTools
         { Parameters = [new("on", "ligadas", ParameterKind.Flag) { Required = true }] },
             c => { display.Send(new CaptionsMessage(c.Flag("on"))); return new(true, c.Flag("on") ? c.Say("Legendas ligadas.", "Captions on.") : c.Say("Legendas desligadas.", "Captions off.")); });
 
+        yield return new DelegateTool(new("voice.choose", "trocar a voz da AURA", Risk.Reversible)
+        { Parameters = [new("item", "número da voz; sem número, a seguinte", ParameterKind.Number) { Min = 0, Max = 20 }] }, c =>
+        {
+            var item = (int)(c.Number("item") ?? (voices.Current + 1) % voices.Count);
+            if (item >= voices.Count) return new(false, c.Say($"Tenho as vozes de um a {voices.Count - 1}, e a original.", $"I have voices one to {voices.Count - 1}, and the original."));
+            voices.Choose(item);
+            var name = voices.NameOf(item, c.Language);
+            return new(true, item == 0 ? c.Say("Voltei para a voz original.", "Back to the original voice.") : c.Say($"Esta é a voz {item}, {name}. Se preferir outra, é só pedir.", $"This is voice {item}, {name}. If you prefer another, just ask."));
+        });
+
         yield return new DelegateTool(new("clock.now", "dizer a hora e a data", Risk.ReadOnly), c =>
         {
             var now = clock.GetLocalNow(); var culture = Lang.Culture(c.Language);
@@ -65,12 +76,12 @@ public static class InterfaceTools
             c => vocabulary.Forget(c.Text("phrase")!) ? new(true, c.Say("Esquecido.", "Forgotten.")) : new(false, c.Say("Essa expressão eu não tinha aprendido.", "I hadn't learned that phrase.")));
 
         yield return new DelegateTool(new("aura.help", "dizer o que sabe fazer", Risk.ReadOnly), c =>
-            new(true, c.Say("Hoje eu cuido do seu computador: temperatura, processos, erros, discos e diagnóstico. Também digo as horas, mudo a tela e aprendo expressões suas.",
-                            "Right now I look after your computer: temperature, processes, errors, disks and diagnosis. I also tell the time, change the screen and learn your phrases."))
+            new(true, c.Say("Eu cuido do seu computador, abro programas, controlo o som, a música e as janelas, procuro seus arquivos e instalo programas, sempre perguntando antes.",
+                            "I look after your computer, open programs, control sound, music and windows, find your files and install programs, always asking first."))
             {
                 Panel = new("help", c.Say("Você pode pedir", "You can ask"), [new RowsBlock(c.Language == Lang.English
-                    ? [new("“How is my computer?”"), new("“Run a full diagnosis”"), new("“What's the temperature?”"), new("“Which processes use the most memory?”"), new("“Any Windows errors?”"), new("“Clear the screen”")]
-                    : [new("“Como está o computador?”"), new("“Faça um diagnóstico completo”"), new("“Como está a temperatura?”"), new("“Quais processos pesam mais?”"), new("“Houve algum erro no Windows?”"), new("“Limpa a tela”")])])
+                    ? [new("“How is my computer?”"), new("“Open Spotify”"), new("“Volume at forty”"), new("“Pause the music”"), new("“Find my latest photos”"), new("“Install VLC”"), new("“Close Chrome”"), new("“Clear the screen”")]
+                    : [new("“Como está o computador?”"), new("“Abre o Spotify”"), new("“Volume em quarenta”"), new("“Pausa a música”"), new("“Procura as fotos de ontem”"), new("“Instala o VLC”"), new("“Fecha o Chrome”"), new("“Limpa a tela”")])])
             });
     }
 

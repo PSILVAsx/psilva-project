@@ -20,8 +20,8 @@ public sealed class ModelStore(string folder, HttpClient? http = null)
         "870714949ac14c5a81a14e9f87f3e5e1bc81b127e23daff40c935de690a91bd2", 106541116, Transducer);
     public static readonly ModelPack HearEnglish = new("ouvir-en", "Entender inglês", Releases + "asr-models/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8.tar.bz2",
         "f628312e9fdf8686374cb01a69425c41732529d540860311f16f37cbc32cfe9b", 108035095, Transducer);
-    public static readonly ModelPack Voice = new("voz", "Falar português e inglês", Releases + "tts-models/sherpa-onnx-supertonic-tts-int8-2026-03-06.tar.bz2",
-        "8c74359f63edd5045d47747f65331f0f6dbcbc91d7e898dd756d631295fe3259", 84692981, ["duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx", "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin"]);
+    public static readonly ModelPack Voice = new("voz-3", "Falar português e inglês", Releases + "tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2",
+        "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427", 128774318, ["duration_predictor.int8.onnx", "text_encoder.int8.onnx", "vector_estimator.int8.onnx", "vocoder.int8.onnx", "tts.json", "unicode_indexer.bin", "voice.bin"]);
 
     public string PathOf(ModelPack pack) => Path.Combine(folder, pack.Id);
     public bool IsInstalled(ModelPack pack) => pack.Files.All(f => File.Exists(Path.Combine(PathOf(pack), f)));
@@ -81,6 +81,13 @@ public sealed class ModelStore(string folder, HttpClient? http = null)
                 entry.ExtractToFile(Path.Combine(target, name), overwrite: true);
         }
         if (!pack.Files.All(f => File.Exists(Path.Combine(target, f)))) throw new InvalidDataException($"O pacote '{pack.Purpose}' veio incompleto.");
+    }
+
+    /// <summary>Apaga pacotes que versões anteriores usavam. Só nomes desta lista.</summary>
+    public void RemoveReplaced()
+    {
+        foreach (var old in new[] { "voz" })
+            try { if (Directory.Exists(Path.Combine(folder, old))) Directory.Delete(Path.Combine(folder, old), true); } catch (IOException) { /* fica para a próxima vez */ }
     }
 
     public long InstalledBytes => Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;

@@ -30,6 +30,12 @@ public class DesktopIntentTests
     [InlineData("turn it up", "volume.change by=10")]
     [InlineData("set the volume to forty five", "volume.set percent=45")]
     [InlineData("mute", "volume.mute on=True")]
+    // Voz dela
+    [InlineData("usa a voz dois", "voice.choose item=2")]
+    [InlineData("troca para a voz 3", "voice.choose item=3")]
+    [InlineData("volta para a voz original", "voice.choose item=0")]
+    [InlineData("troca de voz", "voice.choose")]
+    [InlineData("use voice one", "voice.choose item=1")]
     // Mídia
     [InlineData("pausa a música", "media.pause")]
     [InlineData("para o vídeo", "media.pause")]

@@ -14,12 +14,17 @@ public sealed record Settings
     public string UserName { get; init; } = "";
     /// <summary>Texto do que foi dito. Desligado: a conversa é só por voz. "Liga as legendas" mostra.</summary>
     public bool Captions { get; init; }
+    /// <summary>Qual voz ela usa: 0 é a original; 1, 2 e 3 são as novas. "Usa a voz dois" muda e guarda aqui.</summary>
+    public int Voice { get; init; }
     /// <summary>Com a janela escondida, mostrar o rosto no canto quando ela for chamada.</summary>
     public bool ShowOnWake { get; init; } = true;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip };
     public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aura");
     private static string File_ => Path.Combine(Folder, "config.json");
+
+    /// <summary>Muda uma preferência no arquivo, preservando as outras.</summary>
+    public static void Change(Func<Settings, Settings> change) { var next = change(Load()); File.WriteAllText(File_, JsonSerializer.Serialize(next, Json)); }
 
     public static Settings Load()
     {

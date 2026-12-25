@@ -14,7 +14,13 @@ public class SessionTests
         private readonly Queue<string?> _lines = new(lines);
         public Channel<bool> Wake { get; } = Channel.CreateUnbounded<bool>();
         public int Listens { get; private set; }
-        public async Task<bool> WaitForWakeWordAsync(CancellationToken c) => await Wake.Reader.ReadAsync(c);
+        public int Waiting; private int _most;
+        /// <summary>O microfone é um só: duas esperas ao mesmo tempo seriam um defeito.</summary>
+        public async Task<bool> WaitForWakeWordAsync(CancellationToken c)
+        {
+            _most = Math.Max(_most, Interlocked.Increment(ref Waiting)); if (_most > 1) throw new InvalidOperationException("duas escutas ao mesmo tempo");
+            try { return await Wake.Reader.ReadAsync(c); } finally { Interlocked.Decrement(ref Waiting); }
+        }
         public Task<Utterance?> ListenAsync(TimeSpan limit, CancellationToken c) { Listens++; return Task.FromResult(_lines.TryDequeue(out var t) && t is not null ? new Utterance(t, "pt") : null); }
     }
     private sealed class FakeVoice(TimeSpan length = default) : IVoice
@@ -99,6 +105,36 @@ public class SessionTests
         var ran = false;
         await Session(new FakeEars("que horas são", answer, null), new FakeVoice(), Clock(Risk.Sensitive, _ => { ran = true; return Task.CompletedTask; })).ConverseAsync(true, default);
         Assert.Equal(runs, ran); Assert.Contains(AssistantState.Confirming, _screen.States);
+    }
+
+    [Fact]
+    public async Task SlowPreparationHandsTheMicrophoneToTheQuestion()
+    {
+        // Procurar o pacote passa do tempo em que ela começa a esperar "Aura, cancela"; a pergunta precisa tomar o microfone de volta.
+        var ears = new FakeEars("que horas são", "sim", null); var voice = new FakeVoice(); var ran = false;
+        var tool = new ConfirmedTool(new("clock.now", "teste", Risk.Sensitive), async (_, c) =>
+        {
+            await Task.Delay(1000, c);
+            return Prepared.Ask(new("Instalo?", _ => { ran = true; return Task.FromResult(new ToolResult(true, "Pronto.")); }) { Started = "Instalando.", Panel = new("install", "Confirmar", []) });
+        });
+        await Session(ears, voice, tool).ConverseAsync(true, default).WaitAsync(TimeSpan.FromSeconds(6));
+        Assert.True(ran); Assert.Equal(["Instalo?", "Instalando.", "Pronto."], voice.Finished); Assert.Equal("install", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id);
+        Assert.Equal(0, ears.Waiting);
+    }
+
+    [Fact]
+    public async Task FailureWhilePreparingNeverAsks()
+    {
+        var voice = new FakeVoice(); var tool = new ConfirmedTool(new("clock.now", "teste", Risk.Sensitive), (_, _) => throw new IOException("sem internet"));
+        await Session(new FakeEars("que horas são", "sim", null), voice, tool).ConverseAsync(true, default);
+        Assert.DoesNotContain(AssistantState.Confirming, _screen.States); Assert.Contains("IOException", _audit.Entries.Single().Outcome);
+    }
+
+    [Fact]
+    public async Task ChimeInsteadOfTalkingOverTheMusic()
+    {
+        var voice = new FakeVoice(); await Session(new FakeEars("que horas são", null), voice, new DelegateTool(new("clock.now", "x", Risk.Reversible), _ => new(true, "") { Chime = true })).ConverseAsync(true, default);
+        Assert.Empty(voice.Said); Assert.Equal([Cue.Wake, Cue.Done], voice.Played);
     }
 
     [Fact]

@@ -32,7 +32,7 @@ jobs:
           key: modelos-${{ hashFiles('src/Aura.Voice/LanguagePacks.cs') }}
       - name: Prova no Windows
         run: |
-          $p = Start-Process AURA/Aura.exe -ArgumentList '--selftest','prova','--modelos' -PassThru -Wait
+          $p = Start-Process AURA/Aura.exe -ArgumentList '--selftest','prova','--modelos','--controle','--instalar' -PassThru -Wait
           Get-Content prova/relatorio.txt -Encoding utf8 | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
           $mb = [math]::Round((Get-ChildItem AURA -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           "Tamanho do aplicativo: $mb MB" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append

@@ -12,6 +12,10 @@ public sealed partial class IntentRouter
 
     private static readonly Rule[] Desktop =
     [
+        // ---- A voz dela
+        R("voice.choose", @"^(?:(?:usa|use|usar|coloca|bota|poe|troca|muda|mude|volt|quero|switch|change|set)\w* )?(?:(?:pr[ao]|para|a|sua|de|com|to|the|your) )*(?:(?:voz|voice)(?: (?:numero|number))? (?<n>original|normal|um|uma|dois|duas|tres|quatro|one|two|three|four|\d)|(?<n>primeira|segunda|terceira|first|second|third|original) (?:voz|voice))$", m => new() { ["item"] = m.Groups["n"].Value is "original" or "normal" ? 0 : SpokenNumber.In(m.Groups["n"].Value) ?? 0 }),
+        R("voice.choose", @"^(?:troca|troque|muda|mude|outra|change|switch|another)(?: (?:a|de|sua|the|your))* (?:voz|voice)$", _ => []),
+
         // ---- Som
         R("volume.mute", $@"^(?:mut[ae]\w*|silenci\w+|mute|(?:tir|desl?ig|cort|turn off)\w* (?:o |the )?(?:som|audio|sound)|sem som|(?:coloca|bota|poe|deixa|fica)\w* (?:o {Sound} )?(?:no |em )?mudo)(?: (?:o |the )?(?:{Sound}|computador|pc|computer))?$", _ => Flag(true)),
         R("volume.mute", $@"^(?:desmut\w+|unmute|(?:volt|lig|devolv|ativ)\w* (?:com )?o (?:som|audio)|com som|tira do mudo|(?:turn on|restore) the sound|turn the sound (?:back )?on)(?: (?:o |the )?{Sound})?$", _ => Flag(false)),

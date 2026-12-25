@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Aura.Core;
 using Aura.Core.Assistant;
+using Aura.Core.Desktop;
 using Aura.Core.Display;
 using Aura.Core.Guardian;
 using Aura.Core.Tools;
@@ -11,7 +12,7 @@ using Aura.Voice;
 namespace Aura.App;
 
 /// <summary>
-/// `Aura.exe --selftest pasta [--modelos]`: prova cada peça neste computador e grava um relatório.
+/// `Aura.exe --selftest pasta [--modelos] [--controle] [--instalar]`: prova cada peça neste computador e grava um relatório.
 /// Usado na verificação automática em Windows e útil para diagnosticar um PC específico.
 /// </summary>
 internal static class SelfTest
@@ -40,6 +41,7 @@ internal static class SelfTest
         }
         if (args.Contains("--modelos"))
         {
+            Composition.Models.RemoveReplaced();
             foreach (var pack in Composition.Packs) Step("Pacote " + pack.Id, () => { Composition.Models.InstallAsync(pack, null, default).GetAwaiter().GetResult(); return "instalado"; });
             Say("Disco usado pelos modelos", $"{Composition.Models.InstalledBytes / 1_000_000} MB");
             Step("Falar e ouvir", () =>
@@ -54,7 +56,18 @@ internal static class SelfTest
                 }
                 return string.Join("; ", lines) + "; " + Megabytes();
             });
+            Step("Vozes", () =>
+            {
+                using var recognizers = new Recognizers(Composition.Models, TimeSpan.FromMinutes(1), 4, () => PopularPrograms.Names); using var speaker = new Recorder(); using var mouth = new Mouth(speaker, Composition.Models, Composition.Sounds, _ => { }, TimeSpan.FromMinutes(1), 4);
+                return string.Join("; ", VoiceStyle.All.Select((v, i) =>
+                {
+                    mouth.Style = i; mouth.SpeakAsync("Abrindo o Excel. Volume em 40%.", "pt", _ => { }, default).GetAwaiter().GetResult();
+                    var heard = recognizers.TranscribeAsync(speaker.Resampled(), "pt", default).GetAwaiter().GetResult();
+                    return heard.Contains("quarenta", StringComparison.OrdinalIgnoreCase) ? $"{i} {v.Portuguese}: \"{heard}\"" : throw new InvalidOperationException($"voz {i} saiu \"{heard}\"");
+                }));
+            });
         }
+        if (args.Contains("--controle")) new ControlTest(Step, args.Contains("--instalar")).Run();
         Step("Microfone", () => { using var m = new WasapiMicrophone(); using var limit = new CancellationTokenSource(4000); return $"bloco de {m.ReadAsync(limit.Token).AsTask().GetAwaiter().GetResult().Length} amostras"; }, required: false);
         Window(folder);
         File.WriteAllText(Path.Combine(folder, "relatorio.txt"), Report.ToString());

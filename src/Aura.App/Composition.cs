@@ -1,5 +1,6 @@
 using Aura.Core;
 using Aura.Core.Assistant;
+using Aura.Core.Desktop;
 using Aura.Core.Display;
 using Aura.Core.Guardian;
 using Aura.Core.Intents;
@@ -23,6 +24,14 @@ public sealed class Composition : IDisposable
     public AuraSession Session { get; }
     private readonly List<IDisposable> _owned = [];
 
+    private sealed class Voices(Func<Mouth> mouth) : IVoiceChoice
+    {
+        public int Count => VoiceStyle.All.Length;
+        public int Current => mouth().Style;
+        public string NameOf(int index, string language) => Lang.Pick(language, VoiceStyle.All[index].Portuguese, VoiceStyle.All[index].English);
+        public void Choose(int index) { mouth().Style = index; Settings.Change(s => s with { Voice = index }); }
+    }
+
     public Composition(Settings settings, IDisplay display, IShell shell)
     {
         T Own<T>(T x) where T : IDisposable { _owned.Add(x); return x; }
@@ -31,15 +40,25 @@ public sealed class Composition : IDisposable
 
         var database = Own(new AuraDatabase(Path.Combine(Settings.Folder, "aura.db")));
         var router = new IntentRouter(database);
-        var executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, TimeProvider.System), .. GuardianTools.Create(Own(new WindowsProbe()))], new PermissionPolicy(), database);
+        var programs = new StartMenu(); var clock = TimeProvider.System;
+        var executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. Control(programs, clock)], new PermissionPolicy(), database);
+        _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
         Own(Microphone);
-        var recognizers = Own(new Recognizers(Models, idle, threads));
+        var recognizers = Own(new Recognizers(Models, idle, threads, () => programs.Known.Select(p => p.Name).Concat(PopularPrograms.Names)));
         var detector = Own(new WakeWordDetector(Listening, Path.Combine(Listening, "aura.nome")));
         var ears = Own(new Ears(Microphone, detector, recognizers, Path.Combine(Listening, "silero_vad.onnx"),
             (text, language) => IntentRouter.Normalize(text).Length == 0 || router.Interpret(text, language) is not null || IntentRouter.YesOrNo(text) is not null, Level));
-        Mouth = Own(new Mouth(Own(new WasapiSpeaker()), Models, Sounds, Level, idle, threads));
+        Mouth = Own(new Mouth(Own(new WasapiSpeaker()), Models, Sounds, Level, idle, threads, settings.Voice));
         Session = new AuraSession(ears, Mouth, display, router, executor);
+    }
+
+    /// <summary>O controle do Windows: som, mídia, programas, janelas, arquivos, configurações e instalação.</summary>
+    public static IEnumerable<ITool> Control(IProgramCatalog programs, TimeProvider clock)
+    {
+        var folders = Explorer.PersonalFolders(); var opener = new Explorer(); var choices = new Choices(clock);
+        return [.. DesktopTools.Sound(new WindowsVolume()), .. DesktopTools.Media(new WindowsMedia()), .. DesktopTools.Programs(programs, choices), .. DesktopTools.Windows(new WindowsWindows()), .. DesktopTools.Settings(opener),
+            .. FileTools.Create(new FileFinder([.. folders.Select(f => f.Path)], clock), folders, opener, choices, clock), InstallTools.Create(new WinGet())];
     }
 
     public static string Greeting(string name, DateTime now)

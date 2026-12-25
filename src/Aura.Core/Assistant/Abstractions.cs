@@ -15,6 +15,15 @@ public interface IEars
     Task<Utterance?> ListenAsync(TimeSpan silenceLimit, CancellationToken cancellation);
 }
 
+/// <summary>As vozes que ela sabe usar. A posição é o número dito em "usa a voz dois".</summary>
+public interface IVoiceChoice
+{
+    int Count { get; }
+    int Current { get; }
+    string NameOf(int index, string language);
+    void Choose(int index);
+}
+
 public interface IVoice
 {
     /// <param name="started">Avisado quando o som começa, com a duração, para a legenda acompanhar.</param>

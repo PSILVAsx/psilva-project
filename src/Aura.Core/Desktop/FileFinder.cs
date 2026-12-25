@@ -35,8 +35,10 @@ public sealed class FileFinder(IReadOnlyList<string> roots, TimeProvider clock)
         var found = new List<(FoundFile File, double Score)>(); var seen = 0;
         var pending = new Queue<string>(roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase));
         var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
+        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);        // a Área de Trabalho pode estar dentro do OneDrive
         while (pending.TryDequeue(out var folder) && seen < MostEntries)
         {
+            if (!visited.Add(folder)) continue;
             cancellation.ThrowIfCancellationRequested();
             foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", options))
             {

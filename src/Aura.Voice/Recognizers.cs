@@ -9,10 +9,11 @@ public sealed partial class Recognizers : IDisposable
 {
     private readonly Dictionary<string, OnDemand<OfflineRecognizer>> _byLanguage = [];
 
-    public Recognizers(ModelStore store, TimeSpan idle, int threads)
+    /// <param name="hints">Nomes que valem a pena esperar (os programas instalados), lidos a cada vez que o modelo carrega.</param>
+    public Recognizers(ModelStore store, TimeSpan idle, int threads, Func<IEnumerable<string>>? hints = null)
     {
         foreach (var (lang, pack) in new[] { (Lang.Portuguese, ModelStore.HearPortuguese), (Lang.English, ModelStore.HearEnglish) })
-            if (store.IsInstalled(pack)) _byLanguage[lang] = new(() => Load(store.PathOf(pack), threads), idle);
+            if (store.IsInstalled(pack)) _byLanguage[lang] = new(() => Load(store.PathOf(pack), threads, lang == Lang.Portuguese ? hints?.Invoke() : null), idle);
         if (_byLanguage.Count == 0) throw new InvalidOperationException("Nenhum idioma instalado para reconhecer fala.");
     }
 
@@ -64,7 +65,7 @@ public sealed partial class Recognizers : IDisposable
     [GeneratedRegex(@"\b(mundo ?os|mundo dos|mundoos|u[ií]ndo[uw]?s|vindo[uw]s|windo[uw]?s)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Windows();
     [GeneratedRegex(@"\b(esse|s)[ -](esse|s)[ -](dê|de|d)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Ssd();
 
-    private static OfflineRecognizer Load(string folder, int threads)
+    private static OfflineRecognizer Load(string folder, int threads, IEnumerable<string>? hints)
     {
         var c = new OfflineRecognizerConfig();
         c.ModelConfig.Transducer.Encoder = Path.Combine(folder, "encoder.int8.onnx");
@@ -72,8 +73,29 @@ public sealed partial class Recognizers : IDisposable
         c.ModelConfig.Transducer.Joiner = Path.Combine(folder, "joiner.int8.onnx");
         c.ModelConfig.Tokens = Path.Combine(folder, "tokens.txt");
         c.ModelConfig.ModelType = "nemo_transducer"; c.ModelConfig.NumThreads = threads; c.ModelConfig.Debug = 0;
+        if (WriteHints(folder, hints) is { } files)
+        {
+            // Nomes estrangeiros são o ponto fraco do modelo: "Excel" vira "céu". A dica corrige sem piorar o resto (docs/07-voz.md).
+            c.DecodingMethod = "modified_beam_search"; c.MaxActivePaths = 4; c.HotwordsFile = files.Names; c.HotwordsScore = 1.5f; c.ModelConfig.ModelingUnit = "bpe"; c.ModelConfig.BpeVocab = files.Vocabulary;
+        }
         return new OfflineRecognizer(c);
     }
+
+    /// <summary>Dois arquivos pequenos ao lado do modelo: os nomes e o vocabulário no formato que a biblioteca pede.</summary>
+    internal static (string Names, string Vocabulary)? WriteHints(string folder, IEnumerable<string>? hints)
+    {
+        var names = (hints ?? []).Select(h => NotLetters().Replace(h, " ").Trim()).Where(h => h.Length is >= 3 and <= 40).Distinct(StringComparer.OrdinalIgnoreCase).Take(400).ToList();
+        if (names.Count == 0) return null;
+        string list = Path.Combine(folder, "nomes.txt"), vocabulary = Path.Combine(folder, "bpe.vocab");
+        try
+        {
+            File.WriteAllLines(list, names);
+            if (!File.Exists(vocabulary)) File.WriteAllLines(vocabulary, File.ReadLines(Path.Combine(folder, "tokens.txt")).Select((l, i) => (Token: l[..Math.Max(0, l.LastIndexOf(' '))], i)).Where(t => t.Token is not ("" or "<blk>")).Select(t => $"{t.Token}\t{-t.i}"));
+            return (list, vocabulary);
+        }
+        catch (IOException) { return null; }        // sem dicas ela ainda ouve
+    }
+    [GeneratedRegex(@"[^\p{L} ]+")] private static partial Regex NotLetters();
 
     public void Dispose() { foreach (var r in _byLanguage.Values) r.Dispose(); }
 }
