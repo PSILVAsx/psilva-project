@@ -61,10 +61,21 @@ public sealed partial class IntentRouter
     /// </summary>
     private static ToolCall Restore(ToolCall call, string said)
     {
+        if (call.Tool.StartsWith("map.", StringComparison.Ordinal) || call.Tool.StartsWith("weather.", StringComparison.Ordinal) || call.Tool == "web.lookup")
+            return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "place" or "what" or "to" or "from" or "query" ? Slice(said, (string)a.Value) : a.Value) };
         if (!call.Tool.StartsWith("memory.", StringComparison.Ordinal) && !call.Tool.StartsWith("project.", StringComparison.Ordinal)) return call;
         var exact = new Dictionary<string, object>(call.Arguments);
         foreach (var key in new[] { "text", "name", "about" }) if (exact.TryGetValue(key, out var v)) exact[key] = AsSaid(said, (string)v);
         return call with { Arguments = exact };
+    }
+
+    /// <summary>O mesmo trecho com os acentos e a pontuação de quem falou, e nada além dele.</summary>
+    internal static string Slice(string said, string plain)
+    {
+        var wanted = plain.Split(' '); var words = Regex.Matches(said, @"[\p{L}\p{M}\p{Nd}]+");
+        for (var i = words.Count - wanted.Length; i >= 0; i--)
+            if (wanted.Select((w, j) => Plain(words[i + j].Value) == w).All(x => x)) return said[words[i].Index..(words[i + wanted.Length - 1].Index + words[i + wanted.Length - 1].Length)];
+        return plain;
     }
 
     internal static string AsSaid(string said, string plain)

@@ -8,6 +8,7 @@ using Aura.Core.Desktop;
 using Aura.Core.Display;
 using Aura.Core.Guardian;
 using Aura.Core.Tools;
+using Aura.Core.World;
 using Aura.Voice;
 
 namespace Aura.App;
@@ -70,6 +71,15 @@ internal static class SelfTest
                 }));
             });
         }
+        if (args.Contains("--mundo"))
+        {
+            using var web = new WebReader(new HttpClientHandler { AllowAutoRedirect = false }, TimeProvider.System); var home = new Nowhere(); var maps = new Maps();
+            ITool[] world = [.. new WorldTools(new(web), maps, home, new(TimeProvider.System), TimeProvider.System).Create(), .. KnowledgeTools.Create(web, TimeProvider.System)];
+            // Serviço de terceiros fora do ar não reprova a AURA; por isso só avisa.
+            foreach (var (tool, given) in new (string, Dictionary<string, object>)[] { ("map.home", new() { ["place"] = "Praça da Sé, São Paulo" }), ("map.show", new() { ["place"] = "Cristo Redentor, Rio de Janeiro" }), ("map.near", new() { ["what"] = "farmácia", ["place"] = "casa" }), ("map.route", new() { ["to"] = "o primeiro" }), ("map.route", new() { ["to"] = "Campinas", ["from"] = "casa" }), ("weather.now", new() { ["place"] = "Recife" }), ("map.quakes", []), ("web.lookup", new() { ["query"] = "Marie Curie" }) })
+                Step("Mundo, " + tool, () => { var w = Stopwatch.StartNew(); var r = world.First(t => t.Definition.Name == tool).ExecuteAsync(new("pt", given), default).GetAwaiter().GetResult(); return r.Ok ? $"[{w.ElapsedMilliseconds} ms] {r.Speech}" : throw new InvalidOperationException(r.Speech); }, required: false);
+            Maps.Seen = maps.Sent;
+        }
         if (args.Contains("--controle")) new ControlTest(Step, args.Contains("--instalar")).Run();
         if (args.Contains("--cerebro"))
         {
@@ -109,6 +119,9 @@ internal static class SelfTest
         return _failures == 0 ? 0 : 1;
     }
 
+    private sealed class Nowhere : IHome { public Place? Current { get; private set; } public void Save(Place p) => Current = p; public void Forget() => Current = null; }
+    private sealed class Maps : IDisplay { public static List<MapMessage> Seen = []; public List<MapMessage> Sent { get; } = []; public void Send(UiMessage m) { if (m is MapMessage x) Sent.Add(x); } }
+
     private static void Window(string folder)
     {
         using var window = new AuraWindow(false); Exception? failure = null; var frames = 0; double[] place = [];
@@ -124,6 +137,14 @@ internal static class SelfTest
                 window.Send(new PanelMessage(new("system", "Computador", [new GaugesBlock([new("Processador", 23, "23%"), new("Memória", 54, "54%")])]) { Source = "Teste" }));
                 window.Send(new CaptionMessage("aura", "Processador em 23 por cento.", 400));
                 await Task.Delay(2500); await window.CaptureAsync(Path.Combine(folder, "tela-painel.png"));
+                var shot = 0;
+                foreach (var map in Maps.Seen.Skip(1))
+                {
+                    window.Send(map); await Task.Delay(2500); var state = "";
+                    for (var i = 0; i < 40; i++) { state = await window.AskAsync("JSON.stringify(aura.mapa())"); if (state.Contains("carregado\\\":true") && state.Contains("parado\\\":true")) break; await Task.Delay(500); }
+                    await Task.Delay(1800); await window.CaptureAsync(Path.Combine(folder, $"tela-mapa-{++shot}.png")); Say($"Mapa {shot}", state);
+                }
+                if (Maps.Seen.Count > 0) { window.Send(new MapMessage("close")); await Task.Delay(1500); }
                 frames = int.Parse(await window.AskAsync("aura.quadros()"));
                 place = JsonSerializer.Deserialize<double[]>(await window.AskAsync("(() => { const r = document.querySelector('.painel').getBoundingClientRect(); return [r.left/innerWidth, r.right/innerWidth, r.top/innerHeight, r.bottom/innerHeight]; })()"))!;
             }

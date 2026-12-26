@@ -34,7 +34,7 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
 
     public async Task LoadAsync(string uiFolder)
     {
-        var options = new CoreWebView2EnvironmentOptions("--disable-features=msSmartScreenProtection,Translate --disable-background-networking --disable-extensions --disk-cache-size=1048576");
+        var options = new CoreWebView2EnvironmentOptions("--disable-features=msSmartScreenProtection,Translate --disable-background-networking --disable-extensions --disk-cache-size=33554432");
         var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "tela"), options);
         await _web.EnsureCoreWebView2Async(environment);
         var core = _web.CoreWebView2; var s = core.Settings;

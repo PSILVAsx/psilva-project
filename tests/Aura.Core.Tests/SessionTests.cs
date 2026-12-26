@@ -224,4 +224,31 @@ public class SessionTests
         await Session(new FakeEars("desativa", answer, "que horas são"), voice, tool).ConverseAsync(true, default);
         Assert.Equal(off, shell.Off); Assert.Equal(off, voice.Finished.Contains("Até logo."));
     }
+
+    [Fact]
+    public async Task DoesSeveralThingsFromOneSentenceAndStopsAtTheFirstFailure()
+    {
+        var voice = new FakeVoice(); var done = new List<string>();
+        DelegateTool Tool(string name, bool ok, params ToolParameter[] p) => new(new(name, name, Risk.Reversible) { Parameters = p }, _ => { done.Add(name); return new(ok, name + "."); });
+        await Session(new FakeEars("abre o mapa, que horas são e fecha o mapa"), voice, Tool("map.show", true), Tool("clock.now", false), Tool("map.close", true)).ConverseAsync(true, default);
+        Assert.Equal(["map.show", "clock.now"], done); Assert.Equal(["map.show. clock.now."], voice.Finished);
+    }
+
+    private sealed class Reader(string? answer) : IMind
+    {
+        public string? Notes;
+        public Task<Thought> ThinkAsync(Utterance h, Action<string> n, CancellationToken c) => Task.FromResult(Thought.NotForMe);
+        public Task<ToolResult?> AnswerAsync(Utterance h, string notes, CancellationToken c) { Notes = notes; return Task.FromResult<ToolResult?>(answer is null ? null : new(true, answer)); }
+        public void Remember(string said, string answered) { }
+        public void ForgetTalk() { }
+    }
+
+    [Theory, InlineData("Ela descobriu o rádio.", "Ela descobriu o rádio."), InlineData(null, "Marie Curie foi uma física.")]
+    public async Task AnswersFromWhatWasReadOrReadsItAloudWithoutABrain(string? answer, string expected)
+    {
+        var voice = new FakeVoice(); var mind = new Reader(answer);
+        var look = new DelegateTool(new("web.lookup", "ler", Risk.Network) { Parameters = [new("query", "q") { Required = true }] }, c => new(true, "Marie Curie foi uma física.") { Notes = "texto de " + c.Text("query") });
+        await new AuraSession(new FakeEars("pesquisa sobre Marie Curie"), voice, _screen, new IntentRouter(), new ToolExecutor([look], new PermissionPolicy(), _audit), Fast, mind).ConverseAsync(true, default);
+        Assert.Equal("texto de Marie Curie", mind.Notes); Assert.Equal([expected], voice.Finished);
+    }
 }

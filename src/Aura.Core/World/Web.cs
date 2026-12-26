@@ -1,0 +1,50 @@
+using System.Text.Json;
+
+namespace Aura.Core.World;
+
+/// <summary>Leitura de dados abertos na internet. Só os endereços da lista, só leitura, só https.</summary>
+public interface IWeb { Task<JsonDocument> GetAsync(string host, string path, CancellationToken cancellation); }
+
+public static class Sites
+{
+    public const string Places = "photon.komoot.io", Routes = "router.project-osrm.org", Weather = "api.open-meteo.com", Quakes = "earthquake.usgs.gov", WikiPt = "pt.wikipedia.org", WikiEn = "en.wikipedia.org";
+    public static readonly string[] All = [Places, Routes, Weather, Quakes, WikiPt, WikiEn];
+}
+
+/// <summary>
+/// Um pedido por vez a cada serviço, com intervalo e memória das respostas: são serviços gratuitos,
+/// mantidos por voluntários, e o combinado é usar com moderação.
+/// </summary>
+public sealed class WebReader : IWeb, IDisposable
+{
+    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(1), Fresh = TimeSpan.FromMinutes(10);
+    private const int KeepAnswers = 40;
+    private readonly HttpClient _http; private readonly TimeProvider _clock; private readonly SemaphoreSlim _turn = new(1, 1);
+    private readonly Dictionary<string, DateTimeOffset> _last = []; private readonly Dictionary<string, (DateTimeOffset At, byte[] Body)> _kept = [];
+
+    public WebReader(HttpMessageHandler handler, TimeProvider clock)
+    {
+        _clock = clock; _http = new(handler) { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 4_000_000 };
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("AURA-Assistente/1.0 (assistente pessoal de codigo aberto)");
+    }
+
+    public async Task<JsonDocument> GetAsync(string host, string path, CancellationToken cancellation)
+    {
+        if (!Sites.All.Contains(host) || !path.StartsWith('/')) throw new InvalidOperationException("Endereço fora da lista: " + host);
+        var key = host + path;
+        await _turn.WaitAsync(cancellation);
+        try
+        {
+            if (_kept.TryGetValue(key, out var old) && _clock.GetUtcNow() - old.At < Fresh) return JsonDocument.Parse(old.Body);
+            if (_last.TryGetValue(host, out var last) && Pause - (_clock.GetUtcNow() - last) is var wait && wait > TimeSpan.Zero) await Task.Delay(wait, cancellation);
+            _last[host] = _clock.GetUtcNow();
+            using var answer = await _http.GetAsync(new Uri("https://" + key), cancellation); answer.EnsureSuccessStatusCode();
+            var body = await answer.Content.ReadAsByteArrayAsync(cancellation); var json = JsonDocument.Parse(body);
+            if (_kept.Count >= KeepAnswers) _kept.Remove(_kept.MinBy(k => k.Value.At).Key);
+            _kept[key] = (_clock.GetUtcNow(), body); return json;
+        }
+        finally { _turn.Release(); }
+    }
+
+    public void Dispose() { _http.Dispose(); _turn.Dispose(); }
+}

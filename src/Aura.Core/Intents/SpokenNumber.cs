@@ -18,6 +18,13 @@ internal static partial class SpokenNumber
         ["primeiro"] = 1, ["primeira"] = 1, ["segundo"] = 2, ["segunda"] = 2, ["terceiro"] = 3, ["terceira"] = 3, ["quarto"] = 4, ["quarta"] = 4, ["quinto"] = 5, ["quinta"] = 5, ["sexto"] = 6, ["sexta"] = 6,
         ["first"] = 1, ["second"] = 2, ["third"] = 3, ["fourth"] = 4, ["fifth"] = 5, ["sixth"] = 6, ["ultimo"] = -1, ["ultima"] = -1, ["last"] = -1,
     };
+    /// <summary>"o segundo", "a ultima", "numero 3": a posição, com -1 para o último. Nulo se a frase for outra coisa.</summary>
+    public static int? Ordinal(string text)
+    {
+        var s = text; foreach (var a in new[] { "o ", "a ", "the ", "numero ", "number " }) if (s.StartsWith(a, StringComparison.Ordinal)) s = s[a.Length..];
+        if (s.EndsWith(" one", StringComparison.Ordinal)) s = s[..^4];
+        return System.Text.RegularExpressions.Regex.IsMatch(s, $"^(?:{Ordinals})$") ? Values.TryGetValue(s, out var v) ? v : int.Parse(s, System.Globalization.CultureInfo.InvariantCulture) : null;
+    }
     public const string Ordinals = "primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|quint[oa]|sext[oa]|ultim[oa]|first|second|third|fourth|fifth|sixth|last|[1-8]";
 
     /// <summary>O primeiro número do texto já normalizado, ou null. Fora de 0 a 100 também é null.</summary>

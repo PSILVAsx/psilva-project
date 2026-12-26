@@ -39,6 +39,7 @@ public sealed record TextBlock(string Text) : Block;
 [JsonDerivedType(typeof(ClearMessage), "clear")]
 [JsonDerivedType(typeof(ModeMessage), "mode")]
 [JsonDerivedType(typeof(CaptionsMessage), "captions")]
+[JsonDerivedType(typeof(MapMessage), "map")]
 public abstract record UiMessage
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
@@ -54,6 +55,25 @@ public sealed record RemovePanelMessage(string Id) : UiMessage;
 public sealed record ClearMessage : UiMessage;
 public sealed record ModeMessage(string Mode) : UiMessage;
 public sealed record CaptionsMessage(bool On) : UiMessage;
+
+
+/// <param name="Action">show, view, zoom ou close.</param>
+public sealed record MapMessage(string Action) : UiMessage
+{
+    /// <summary>Longitude, latitude.</summary>
+    public double[]? Center { get; init; }
+    /// <summary>Oeste, sul, leste, norte.</summary>
+    public double[]? Bounds { get; init; }
+    /// <summary>satellite ou streets; nulo: a tela escolhe pela distância.</summary>
+    public string? View { get; init; }
+    public double? By { get; init; }
+    public IReadOnlyList<MapPin>? Pins { get; init; }
+    public IReadOnlyList<double[]>? Route { get; init; }
+    /// <summary>Longitude, latitude, magnitude.</summary>
+    public IReadOnlyList<double[]>? Quakes { get; init; }
+}
+/// <param name="Number">0: ponto de referência, sem número.</param>
+public sealed record MapPin(int Number, string Name, double Lon, double Lat);
 
 public interface IDisplay { void Send(UiMessage message); }
 

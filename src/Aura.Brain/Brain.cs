@@ -71,6 +71,14 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
         { _log("Cérebro falhou: " + e.Message); return Thought.Say(new(false, Say("Meu cérebro local não respondeu. O detalhe está no registro.", "My local brain didn't respond. The detail is in the log."))); }
     }
 
+    public async Task<ToolResult?> AnswerAsync(Utterance heard, string notes, CancellationToken cancellation)
+    {
+        if (!_store.Installed || _store.Progress is not null) return null;
+        _lastUse = _clock.GetUtcNow();
+        try { return await _mind.AnswerAsync(heard, notes, cancellation); }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao ler a consulta: " + e.Message); return null; }
+    }
+
     Task<string> ILanguageModel.CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation) =>
         _server.UseAsync(s => s.Alive ? s.CompleteAsync(request, partial, cancellation).GetAwaiter().GetResult() : throw new InvalidOperationException("O motor fechou sozinho. " + s.Tail()), cancellation);
 

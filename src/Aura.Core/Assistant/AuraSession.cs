@@ -55,12 +55,12 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             var heard = await ears.ListenAsync(patience, cancellation);
             if (heard is null) return;
             if (IntentRouter.Normalize(heard.Text).Length == 0) { Wake(); continue; }      // só repetiu o nome
-            var call = interpreter.Interpret(heard.Text, heard.Language);
-            if (!certain) { if (call is null) return; Wake(); }
+            var calls = interpreter.InterpretAll(heard.Text, heard.Language);
+            if (!certain) { if (calls.Count == 0) return; Wake(); }
             display.Send(new CaptionMessage("user", heard.Text));
 
             Enter(AssistantState.Thinking);
-            var result = call is not null ? await RunAsync((confirm, ct) => executor.RunAsync(call, heard.Language, confirm, ct)!, heard.Language, AssistantState.Executing, cancellation)
+            var result = calls.Count > 0 ? await RunAsync((confirm, ct) => ActAsync(calls, heard, confirm, ct), heard.Language, AssistantState.Executing, cancellation)
                 : mind is not null ? await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation)
                 : new(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."));
             if (result is { AskMind: true } && mind is not null) result = await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation);
@@ -80,6 +80,28 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         }
     }
 
+    /// <summary>Uma ação, ou várias em ordem. Para na primeira que falhar e conta o que já fez.</summary>
+    private async Task<ToolResult?> ActAsync(IReadOnlyList<ToolCall> calls, Utterance heard, Func<Proposal, CancellationToken, Task<bool>> confirm, CancellationToken cancellation)
+    {
+        var result = await executor.RunAsync(calls[0], heard.Language, confirm, cancellation);
+        if (calls.Count == 1)
+        {
+            if (result is not { Ok: true, Notes: { } notes } || mind is null) return result;
+            if (result.Panel is { } source) display.Send(new PanelMessage(source));                 // a fonte aparece enquanto ela lê
+            Enter(AssistantState.Thinking); return await mind.AnswerAsync(heard, notes, cancellation) ?? result;
+        }
+        var speech = new List<string>(); var chime = false; var ends = false; var forgets = false;
+        for (var i = 0; ; )
+        {
+            if (result.Speech.Length > 0) speech.Add(result.Speech);
+            if (result.Panel is { } panel) display.Send(new PanelMessage(panel));
+            chime |= result.Chime; ends |= result.EndsConversation; forgets |= result.ForgetsTalk;
+            if (!result.Ok || ++i == calls.Count) break;
+            result = await executor.RunAsync(calls[i], heard.Language, confirm, cancellation);
+        }
+        return new(result.Ok, string.Join(" ", speech)) { Chime = chime && speech.Count == 0, EndsConversation = ends, ForgetsTalk = forgets };
+    }
+
     /// <summary>O cérebro decide; ferramenta escolhida por ele passa pela mesma porta, com as mesmas perguntas.</summary>
     private async Task<ToolResult?> ThinkAsync(IMind mind, Utterance heard, Func<Proposal, CancellationToken, Task<bool>> confirm, CancellationToken cancellation)
     {
@@ -88,7 +110,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         await notice;                                             // não fala a resposta por cima do aviso
         if (thought.Call is not { } call) return thought.Answer;
         Enter(AssistantState.Executing);
-        return await executor.RunAsync(call, heard.Language, confirm, cancellation);
+        return await ActAsync([call, .. thought.Then], heard, confirm, cancellation);
 
         async Task After(Task before, string text) { await before; await voice.SpeakAsync(text, heard.Language, _ => { }, cancellation); }
     }

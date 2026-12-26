@@ -23,7 +23,7 @@ internal sealed class ControlTest(Action<string, Func<string>, bool> step, bool 
     private ToolResult Ask(string phrase)
     {
         var call = new IntentRouter().Interpret(phrase, Lang.Portuguese) ?? throw new InvalidOperationException($"não entendeu \"{phrase}\"");
-        _executor ??= new ToolExecutor(Composition.Control(_programs, TimeProvider.System), new PermissionPolicy(), this);
+        _executor ??= new ToolExecutor(Composition.Control(_programs, TimeProvider.System, new(TimeProvider.System)), new PermissionPolicy(), this);
         _questions.Clear();
         var result = _executor.RunAsync(call, Lang.Portuguese, (p, _) => { _questions.Add(p.Question); return Task.FromResult(_answer); }, default).GetAwaiter().GetResult();
         return _questions.FirstOrDefault(q => q.StartsWith("error", StringComparison.Ordinal)) is { } error ? throw new InvalidOperationException($"\"{phrase}\": {error}") : result;

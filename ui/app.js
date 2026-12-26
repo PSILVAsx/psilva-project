@@ -2,9 +2,11 @@
 // Contrato em docs/03-contratos.md. A tela só recebe dados; não executa nada no computador.
 import { Rosto } from './rosto.js';
 import { Paineis } from './paineis.js';
+import { Mapa } from './mapa.js';
 
 const rosto = new Rosto(document.getElementById('rosto'));
 const paineis = new Paineis(rosto);
+const mapa = new Mapa(() => paineis.arruma());
 const ouvi = document.getElementById('ouvi'), disse = document.getElementById('disse');
 let apaga, palavras;
 
@@ -27,11 +29,12 @@ const ACOES = {
   caption: legenda,
   panel: m => paineis.mostra(m.panel),
   removePanel: m => paineis.remove(m.id),
-  clear: () => paineis.limpa(),
+  clear: () => { paineis.limpa(); mapa.fecha(); },
+  map: m => mapa.recebe(m),
   mode: m => { document.body.classList.toggle('compacto', m.mode === 'compact'); paineis.arruma(); },
   captions: m => document.body.classList.toggle('sem-legenda', !m.on),
 };
-globalThis.aura = { quadros: () => rosto.quadros };   // conferido pela prova automática
+globalThis.aura = { quadros: () => rosto.quadros, mapa: () => ({ aberto: !!mapa.mapa, carregado: !!mapa.mapa?.areTilesLoaded(), zoom: mapa.mapa?.getZoom(), parado: !mapa.mapa?.isMoving(), erro: mapa.erro }) };   // conferido pela prova automática
 export function recebe(m) { ACOES[m?.type]?.(m); }
 
 rosto.estado('standby'); document.body.dataset.estado = 'standby';

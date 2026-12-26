@@ -7,6 +7,7 @@ using Aura.Core.Guardian;
 using Aura.Core.Intents;
 using Aura.Core.Storage;
 using Aura.Core.Tools;
+using Aura.Core.World;
 using Aura.Voice;
 
 namespace Aura.App;
@@ -38,6 +39,13 @@ public sealed class Composition : IDisposable
         public bool Available(int index) => !VoiceStyle.All[index].Online || online.Configured;
     }
 
+    private sealed class HomeSetting(Place? saved) : IHome
+    {
+        public Place? Current { get; private set; } = saved;
+        public void Save(Place place) { Current = place; Settings.Change(s => s with { Home = place }); }
+        public void Forget() { Current = null; Settings.Change(s => s with { Home = null }); }
+    }
+
     public Composition(Settings settings, IDisplay display, IShell shell)
     {
         T Own<T>(T x) where T : IDisposable { _owned.Add(x); return x; }
@@ -46,11 +54,12 @@ public sealed class Composition : IDisposable
 
         var database = Own(new AuraDatabase(Path.Combine(Settings.Folder, "aura.db")));
         var router = new IntentRouter(database);
-        var programs = new StartMenu(); var clock = TimeProvider.System;
+        var programs = new StartMenu(); var clock = TimeProvider.System; var choices = new Choices(clock);
+        var web = Own(new WebReader(new HttpClientHandler { AllowAutoRedirect = false }, clock));
         Online = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), SpeechKey.Load, new(Path.Combine(Settings.Folder, "voz-uso.txt"), OnlineVoice.FreeLetters, clock), clock, Log.Write);
         ToolExecutor? executor = null;
         var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions, clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
-        executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock), .. brain.Tools()], new PermissionPolicy(), database);
+        executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new WorldTools(new(web), display, new HomeSetting(settings.Home), choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. brain.Tools()], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
         Own(Microphone);
@@ -63,9 +72,9 @@ public sealed class Composition : IDisposable
     }
 
     /// <summary>O controle do Windows: som, mídia, programas, janelas, arquivos, configurações e instalação.</summary>
-    public static IEnumerable<ITool> Control(IProgramCatalog programs, TimeProvider clock)
+    public static IEnumerable<ITool> Control(IProgramCatalog programs, TimeProvider clock, Choices choices)
     {
-        var folders = Explorer.PersonalFolders(); var opener = new Explorer(); var choices = new Choices(clock);
+        var folders = Explorer.PersonalFolders(); var opener = new Explorer();
         return [.. DesktopTools.Sound(new WindowsVolume()), .. DesktopTools.Media(new WindowsMedia()), .. DesktopTools.Programs(programs, choices), .. DesktopTools.Windows(new WindowsWindows()), .. DesktopTools.Settings(opener),
             .. FileTools.Create(new FileFinder([.. folders.Select(f => f.Path)], clock), folders, opener, choices, clock), InstallTools.Create(new WinGet())];
     }

@@ -15,6 +15,8 @@ public sealed record Settings
     public int BrainLayers { get; init; } = Aura.Brain.Graphics.Automatic;
     /// <summary>Ao ser desativada, guarda se iniciava com o Windows, para voltar igual quando for aberta de novo.</summary>
     public bool RestoreStartup { get; init; }
+    /// <summary>Onde a pessoa mora, só se ela contar. Nunca vai para o cérebro nem para o registro.</summary>
+    public Aura.Core.World.Place? Home { get; init; }
     public int VoiceThreads { get; init; } = 4;
     /// <summary>Como ela chama você na saudação. Vazio: não usa nome.</summary>
     public string UserName { get; init; } = "";

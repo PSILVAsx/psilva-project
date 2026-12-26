@@ -7,7 +7,12 @@ using Aura.Core.Tools;
 namespace Aura.Core.Intents;
 
 /// <summary>Transforma fala em chamada de ferramenta. Null: não entendi.</summary>
-public interface IIntentInterpreter { ToolCall? Interpret(string text, string language); }
+public interface IIntentInterpreter
+{
+    ToolCall? Interpret(string text, string language);
+    /// <summary>"Abre o Chrome e abaixa o volume": as ações, na ordem. Vazio: não entendi.</summary>
+    IReadOnlyList<ToolCall> InterpretAll(string text, string language) => Interpret(text, language) is { } one ? [one] : [];
+}
 
 /// <summary>
 /// Regras determinísticas em português e inglês. Resolvem os pedidos conhecidos na hora,
@@ -30,7 +35,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Remembering, .. Own, .. Desktop, .. Computer];
+    private static Rule[] All => _all ??= [.. Remembering, .. Own, .. World, .. Desktop, .. Computer];
 
     private static readonly Rule[] Own =
     [
@@ -69,7 +74,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         R("system.disks", @"\b(ssds?|hds?|discos?|disks?|drives?|armazenamento|storage)\b|\bespaco\b.*\b(livre|sobr\w*|tenho|disponivel)\b|\bfree space\b"),
         R("system.overview", @"\b(como (esta|ta|vai|anda)|status|estado|saude|resumo|desempenho|how is|how s|health|performance)\b.*\b(computador|pc|maquina|sistema|computer|machine|system)\b|\b(uso|usage)\b.*\b(cpu|memoria|ram|gpu|memory)\b|\b(cpu|gpu|memoria|ram)\b|^(como |e |is )?(esse|este|meu|o|my|the) (computador|pc|computer)$"),
         R("clock.now", @"\bque horas?\b|\bhoras sao\b|\bque dia\b|\bdata de hoje\b|\bwhat time\b|\bwhat day\b|\btoday s date\b|\bwhat s the (time|date)\b"),
-        R("aura.help", @"\bo que (voce|vc|tu) (sabe|consegue|pode|faz)\b|\b(ajuda|quais comandos|help|what can you do)\b"),
+        R("aura.help", @"\bo que (voce|vc|tu) (sabe|consegue|pode|faz)\b|\bquais (?:sao )?(?:os |seus )*comandos\b|^(?:ajuda|me ajuda|help|help me)$|\bwhat can you do\b"),
     ];
 
     public ToolCall? Interpret(string text, string language)
@@ -86,6 +91,28 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
             }
         return null;
     }
+
+    public IReadOnlyList<ToolCall> InterpretAll(string text, string language)
+    {
+        IReadOnlyList<ToolCall> whole = Interpret(text, language) is { } one ? [one] : [];
+        if (whole.Count > 0 && Single(whole[0])) return whole;
+        var parts = Joints().Split(text).Where(p => Normalize(p).Length > 0).ToArray(); if (parts.Length is < 2 or > 4) return whole;
+        var calls = new List<ToolCall>();
+        foreach (var part in parts)
+        {
+            // "Abre o Chrome e o Discord": a segunda parte herda o verbo.
+            var call = Interpret(part, language) ?? (calls.Count > 0 && calls[^1].Tool is "programs.open" or "windows.close" && Bare().IsMatch(part) ? Interpret((calls[^1].Tool == "programs.open" ? "abre " : "fecha ") + part.Trim(), language) : null);
+            // Só separa quando entende todas as partes. "Fecha o Word e me ajuda com um texto" não é uma janela chamada assim: vai para o cérebro.
+            if (call is null && calls.Count > 0 && whole.Count > 0 && whole[0].Tool is "programs.open" or "windows.close" && Normalize(part).Split(' ').Length > 2) return [];
+            if (call is null || Single(call)) return whole;
+            calls.Add(call);
+        }
+        return calls;
+    }
+    // O que guarda ou apaga leva a frase inteira; o que encerra não combina com mais nada.
+    private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" || new[] { "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));
+    [GeneratedRegex(@"\s*[,;]\s*(?:e\s+|and\s+)?(?:depois\s+|também\s+|then\s+)?|\s+(?:e|and)\s+(?:depois\s+|também\s+|aí\s+|then\s+|also\s+)?|\s+depois\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Joints();
+    [GeneratedRegex(@"^\s*(?:o|a|the)\s+\S+(?:\s+\S+)?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bare();
 
     /// <summary>Minúsculas, sem acento nem pontuação, sem o nome da AURA no início e sem palavras de cortesia.</summary>
     public static string Normalize(string text)
