@@ -28,7 +28,7 @@ public sealed class LlamaServer : IDisposable
     public const int Context = 8192;
     /// <summary>A saída e 15 das 32 camadas na placa: tira 2,8 GB da memória comum, e o processador fica com as outras 17.</summary>
     public const int SharedLayers = 16;
-    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4);
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4), DeepPatience = TimeSpan.FromMinutes(8);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
     private const string State = "estado"; private readonly string _stateFolder; private readonly string _model; private string? _ready;
 
@@ -109,7 +109,7 @@ public sealed class LlamaServer : IDisposable
 
     public async Task<string> CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(Patience);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(request.Reason ? DeepPatience : Patience);
         try { await PrepareAsync(request.Messages[0].Content, limit.Token); return await StreamAsync(request, partial, limit.Token); }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
     }
@@ -120,7 +120,7 @@ public sealed class LlamaServer : IDisposable
         var body = new JsonObject
         {
             ["messages"] = new JsonArray([.. request.Messages.Select(Message)]),
-            ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 500 : 0,
+            ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 400 : 0,
             ["max_tokens"] = request.MaxTokens, ["temperature"] = request.Reason ? .4 : 0, ["top_p"] = .9, ["cache_prompt"] = true, ["id_slot"] = 0, ["stream"] = true,
         };
         // Quando pensa antes, o formato só vale depois do pensamento, e disso quem cuida é o motor.
