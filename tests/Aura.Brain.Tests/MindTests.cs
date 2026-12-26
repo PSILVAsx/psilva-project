@@ -9,7 +9,7 @@ public class MindTests
     private sealed class Model(params string[] answers) : ILanguageModel
     {
         private int _next; public List<ChatRequest> Seen { get; } = [];
-        public Task<string> CompleteAsync(ChatRequest r, CancellationToken c) { Seen.Add(r); return Task.FromResult(answers[_next++]); }
+        public Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c) { Seen.Add(r); return Task.FromResult(answers[_next++]); }
     }
     private sealed class Clock : TimeProvider { public DateTimeOffset Now = new(2026, 12, 26, 15, 0, 0, TimeSpan.Zero); public override DateTimeOffset GetUtcNow() => Now; }
     private static readonly ToolDefinition[] Tools =
@@ -67,5 +67,18 @@ public class MindTests
         var m = new Model([.. Enumerable.Repeat("""{"tool":"ignore"}""", 2)]); var mind = new LocalMind(m, () => Tools, Time, said => said.Contains("cachorro") ? "- o cachorro se chama Thor" : "");
         mind.Remember("segredo", "ok"); mind.ForgetTalk(); await Ask(mind, "qual o nome do cachorro"); await Ask(mind, "oi");
         Assert.Equal(2, m.Seen[0].Messages.Count); Assert.Contains("Thor", m.Seen[0].Messages[^1].Content); Assert.DoesNotContain("Thor", m.Seen[0].Messages[0].Content); Assert.DoesNotContain("guardou sobre a pessoa", m.Seen[1].Messages[^1].Content);
+    }
+
+    [Fact]
+    public void GrammarLeavesNoRoomForBlanksAndKeepsOptionalFieldsOptional()
+    {
+        var g = Grammar.From(LocalMind.Schema(Tools));
+        Assert.Contains("""
+            "{" "\"tool\": " "\"volume.set\"" ",\"percent\": " integer "}"
+            """.Trim(), g);
+        Assert.Contains("""
+            "{" "\"tool\": " "\"windows.close\"" (",\"name\": " "\"" char* "\"")? "}"
+            """.Trim(), g);
+        Assert.Contains("char{0,500}", g); Assert.DoesNotContain("space", g);
     }
 }

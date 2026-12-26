@@ -65,6 +65,11 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
                 : new(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."));
             if (result is { AskMind: true } && mind is not null) result = await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation);
             if (result is null) return;                           // o cérebro percebeu que a frase não era com ela
+            if (result.Flow is { } flow)
+            {
+                var (told, stopped) = await TellAsync(flow, heard.Language, cancellation);
+                mind?.Remember(heard.Text, told); patience = stopped ? _options.FirstSilence : _options.FollowUpSilence; continue;
+            }
             if (result.ForgetsTalk) mind?.ForgetTalk(); else mind?.Remember(heard.Text, result.Speech.Length > 0 ? result.Speech : "Feito.");
 
             if (result.Panel is not null) display.Send(new PanelMessage(result.Panel));
@@ -164,6 +169,36 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         await StopAsync(speaking, speech);
         await wake;
         return true;
+    }
+
+    /// <summary>Fala conforme a resposta chega. O painel aparece quando ficar pronto, sem prender a conversa.</summary>
+    private async Task<(string Told, bool Interrupted)> TellAsync(ISpeechFlow flow, string language, CancellationToken cancellation)
+    {
+        var told = ""; _ = ShowAsync();
+        try
+        {
+            while (true)
+            {
+                var next = flow.NextAsync(cancellation);
+                if (!next.IsCompleted)
+                {
+                    using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                    var wake = ears.WaitForWakeWordAsync(listening.Token);
+                    if (await Task.WhenAny(next, wake) == next) await StopAsync(listening, wake);
+                    else { await wake; flow.Cancel(); return (told, true); }
+                }
+                if (await next is not { } text) return (told, false);
+                told = told.Length == 0 ? text : told + " " + text;
+                if (await SpeakAsync(text, language, cancellation)) { flow.Cancel(); return (told, true); }
+            }
+        }
+        catch { flow.Cancel(); throw; }
+
+        async Task ShowAsync()
+        {
+            try { if (await flow.Panel is { } panel) display.Send(new PanelMessage(panel)); }
+            catch (Exception) { /* interrompida: não há painel para mostrar */ }
+        }
     }
 
     private static async Task StopAsync(CancellationTokenSource source, Task task)

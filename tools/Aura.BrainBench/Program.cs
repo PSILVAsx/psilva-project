@@ -42,24 +42,31 @@ using var store = new AuraDatabase(":memory:"); if (args.ElementAtOrDefault(2) =
     Keep("Prefere ser chamado de Rafa", MemoryKind.Preference); Keep("o cachorro se chama Thor", MemoryKind.Note); Keep("a entrega é dia 20 de janeiro", MemoryKind.Decision, app.Id); Keep("o login vai usar conta Google", MemoryKind.Decision, app.Id); Keep("o fornecedor de pagamento ainda não liberou o ambiente de teste", MemoryKind.Blocker, app.Id);
 }
 var part = args.ElementAtOrDefault(2) ?? "rota"; var watch = Stopwatch.StartNew();
-using var server = LlamaServer.Start(args[0], args[1], 4, 0, TimeSpan.FromMinutes(2)); Console.WriteLine($"{Path.GetFileName(args[1])}: abriu em {watch.Elapsed.TotalSeconds:0.0} s");
+using var server = LlamaServer.Start(args[0], args[1], 4, 0, TimeSpan.FromMinutes(2), stateFolder: Path.GetDirectoryName(Path.GetFullPath(args[1]))); Console.WriteLine($"{Path.GetFileName(args[1])}: abriu em {watch.Elapsed.TotalSeconds:0.0} s");
 var probe = new Probe(server); var mind = new LocalMind(probe, () => tools, TimeProvider.System, part == "memoria" ? store.Brief : null); var hits = 0;
-async Task<Thought> Ask(string said) { watch.Restart(); return await mind.ThinkAsync(new(said, "pt"), n => Console.WriteLine("   (" + n + ")"), default); }
+// Mede o que a pessoa sente: quando sai a primeira frase, e quando tudo termina.
+var first = 0d;
+async Task<Thought> Ask(string said)
+{
+    watch.Restart(); var t = await mind.ThinkAsync(new(said, "pt"), n => Console.WriteLine($"   ({n} {watch.Elapsed.TotalSeconds:0.0}s)"), default); first = watch.Elapsed.TotalSeconds;
+    if (t.Answer?.Flow is { } flow) await flow.Panel; return t;
+}
 var chosen = part switch { "rota" => routes, "novos" => fresh, _ => memory };
+if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
 if (part is "rota" or "novos" or "memoria")
 {
-    foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {watch.Elapsed.TotalSeconds,5:0.0}s {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
+    foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
 }
-else foreach (var said in part == "pensar" ? deep : talk) { await Ask(said); Console.WriteLine($"[{watch.Elapsed.TotalSeconds:0.0}s] {said}\n{string.Join("\n---\n", probe.All)}\n"); }
+else foreach (var said in part == "pensar" ? deep : talk) { await Ask(said); Console.WriteLine($"[{first:0.0}s, fim {watch.Elapsed.TotalSeconds:0.0}s] {said}\n{string.Join("\n---\n", probe.All)}\n"); }
 
 /// <summary>Repassa ao motor e guarda o texto cru. Em "rota" não segue para a segunda etapa.</summary>
 sealed class Probe(LlamaServer server) : ILanguageModel
 {
     public List<string> All { get; } = [];
-    public async Task<string> CompleteAsync(ChatRequest r, CancellationToken c)
+    public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
         if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "novos" or "memoria")) return """{"tool":"ignore"}""";
-        var text = await server.CompleteAsync(r, c); All.Add(text); return text;
+        var text = await server.CompleteAsync(r, partial, c); All.Add(text); return text;
     }
 }

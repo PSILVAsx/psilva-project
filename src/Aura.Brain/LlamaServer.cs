@@ -13,7 +13,11 @@ public sealed record ChatMessage(string Role, string Content);
 public sealed record ChatRequest(IReadOnlyList<ChatMessage> Messages, JsonNode Schema, bool Reason, int MaxTokens);
 
 /// <summary>Quem transforma mensagens em texto no formato pedido. Separado para os testes não precisarem do modelo.</summary>
-public interface ILanguageModel { Task<string> CompleteAsync(ChatRequest request, CancellationToken cancellation); }
+public interface ILanguageModel 
+{
+    /// <param name="partial">Recebe o texto acumulado a cada pedaço novo.</param>
+    Task<string> CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation);
+}
 
 /// <summary>
 /// O motor llama.cpp como processo à parte. Encerrar o processo devolve toda a memória de vídeo,
@@ -26,16 +30,17 @@ public sealed class LlamaServer : IDisposable
     public const int SharedLayers = 14;
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
+    private readonly string? _stateFolder; private readonly string _model; private string? _ready;
 
     /// <param name="gpuLayers">Quantas camadas do modelo moram na placa de vídeo. Zero: tudo na memória comum, com o processador pensando.</param>
     /// <param name="adopt">Amarra o processo ao aplicativo, para não sobrar se ele cair.</param>
-    public static LlamaServer Start(string program, string model, int threads, int gpuLayers, TimeSpan patience, Action<Process>? adopt = null)
+    public static LlamaServer Start(string program, string model, int threads, int gpuLayers, TimeSpan patience, Action<Process>? adopt = null, string? stateFolder = null)
     {
-        var server = new LlamaServer(program, model, threads, gpuLayers, adopt);
+        var server = new LlamaServer(program, model, threads, gpuLayers, adopt, stateFolder);
         try { server.WaitUntilReady(patience); return server; } catch { server.Dispose(); throw; }
     }
 
-    private LlamaServer(string program, string model, int threads, int gpuLayers, Action<Process>? adopt)
+    private LlamaServer(string program, string model, int threads, int gpuLayers, Action<Process>? adopt, string? stateFolder)
     {
         int port; using (var probe = new TcpListener(IPAddress.Loopback, 0)) { probe.Start(); port = ((IPEndPoint)probe.LocalEndpoint).Port; }
         var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
@@ -43,6 +48,8 @@ public sealed class LlamaServer : IDisposable
         // "-ctxcp 2": o padrão guarda 32 cópias do estado da conversa, 50 MB cada.
         // "-lm none": sem isso o arquivo do modelo e a cópia preparada para o processador ficam os dois na memória.
         foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "-lm", "none", "--cache-ram", "0", "-ctxcp", "2", "--offline", "--no-ui", "--no-slots", "-lv", "2" }) start.ArgumentList.Add(a);
+        if (stateFolder is not null) { start.ArgumentList.Add("--slot-save-path"); start.ArgumentList.Add(Path.TrimEndingDirectorySeparator(stateFolder) + Path.DirectorySeparatorChar); }
+        (_stateFolder, _model) = (stateFolder, Path.GetFileName(model));
         start.Environment["LLAMA_API_KEY"] = key;                     // por variável: argumentos aparecem no Gerenciador de Tarefas
         _process = Process.Start(start) ?? throw new InvalidOperationException("O motor do cérebro não abriu.");
         // Pensar ocupa vários núcleos: abaixo do normal, o jogo ou o trabalho aberto passa na frente.
@@ -67,24 +74,70 @@ public sealed class LlamaServer : IDisposable
     public bool Alive => !_process.HasExited;
     public string Tail() { lock (_tail) return string.Join(" | ", _tail); }
 
-    public async Task<string> CompleteAsync(ChatRequest request, CancellationToken cancellation)
+    /// <summary>
+    /// As instruções têm milhares de palavras e são sempre as mesmas. Lidas uma vez, o estado do motor vai para o disco
+    /// e as próximas aberturas partem dali. O arquivo só tem as instruções: nada do que a pessoa disse.
+    /// </summary>
+    public async Task PrepareAsync(string system, CancellationToken cancellation)
+    {
+        if (_ready == system || _stateFolder is null) return;
+        const string mark = "\u241E", turn = "<|im_start|>";
+        var template = await PostAsync("apply-template", new JsonObject { ["messages"] = new JsonArray(Message(new("system", system)), Message(new("user", mark))) }, cancellation);
+        var prefix = template.GetProperty("prompt").GetString()!; prefix = prefix[..prefix.IndexOf(mark, StringComparison.Ordinal)];
+        // Termina em um marcador do próprio modelo: ali a divisão em palavras não muda com o que vem depois.
+        if (prefix.LastIndexOf(turn, StringComparison.Ordinal) is > 0 and var at) prefix = prefix[..(at + turn.Length)];
+        var name = $"inicio-{Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(_model + prefix)))[..16]}.bin";
+        try { await PostAsync("slots/0?action=restore", new JsonObject { ["filename"] = name }, cancellation); _ready = system; return; }
+        catch (InvalidOperationException) { /* primeira vez, ou arquivo estragado */ }
+        await PostAsync("completion", new JsonObject { ["prompt"] = prefix, ["n_predict"] = 0, ["cache_prompt"] = true, ["id_slot"] = 0 }, cancellation); _ready = system;
+        try
+        {
+            foreach (var old in Directory.GetFiles(_stateFolder, "inicio-*.bin*")) File.Delete(old);
+            await PostAsync("slots/0?action=save", new JsonObject { ["filename"] = name }, cancellation);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException) { /* sem o arquivo, só demora mais na próxima abertura */ }
+    }
+
+    private static JsonNode Message(ChatMessage m) => new JsonObject { ["role"] = m.Role, ["content"] = m.Content };
+    private async Task<JsonElement> PostAsync(string path, JsonObject body, CancellationToken cancellation)
+    {
+        using var response = await _http.PostAsJsonAsync(path, body, cancellation);
+        if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"O motor do cérebro respondeu {(int)response.StatusCode} em {path}.");
+        return await response.Content.ReadFromJsonAsync<JsonElement>(cancellation);
+    }
+
+    public async Task<string> CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(Patience);
+        try { await PrepareAsync(request.Messages[0].Content, limit.Token); return await StreamAsync(request, partial, limit.Token); }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
+    }
+
+    private async Task<string> StreamAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)
     {
         // Temperatura zero na escolha: o mesmo pedido leva sempre à mesma ação.
         var body = new JsonObject
         {
-            ["messages"] = new JsonArray([.. request.Messages.Select(m => (JsonNode)new JsonObject { ["role"] = m.Role, ["content"] = m.Content })]),
-            ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "aura", ["schema"] = request.Schema.DeepClone() } },
-            ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 800 : 0,
-            ["max_tokens"] = request.MaxTokens, ["temperature"] = request.Reason ? .4 : 0, ["top_p"] = .9, ["cache_prompt"] = true,
+            ["messages"] = new JsonArray([.. request.Messages.Select(Message)]),
+            ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 500 : 0,
+            ["max_tokens"] = request.MaxTokens, ["temperature"] = request.Reason ? .4 : 0, ["top_p"] = .9, ["cache_prompt"] = true, ["id_slot"] = 0, ["stream"] = true,
         };
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(Patience);
-        HttpResponseMessage response; string text;
-        try { response = await _http.PostAsJsonAsync("v1/chat/completions", body, limit.Token); text = await response.Content.ReadAsStringAsync(limit.Token); }
-        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
-        using var _ = response;
+        // Quando pensa antes, o formato só vale depois do pensamento, e disso quem cuida é o motor.
+        if (request.Reason) body["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "aura", ["schema"] = request.Schema.DeepClone() } };
+        else body["grammar"] = Grammar.From(request.Schema);
+        using var message = new HttpRequestMessage(HttpMethod.Post, "v1/chat/completions") { Content = JsonContent.Create(body) };
+        using var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellation);
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"O motor do cérebro respondeu {(int)response.StatusCode}.");
-        using var json = JsonDocument.Parse(text);
-        return json.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
+        using var lines = new StreamReader(await response.Content.ReadAsStreamAsync(cancellation)); var text = new System.Text.StringBuilder();
+        while (await lines.ReadLineAsync(cancellation) is { } line)
+        {
+            if (!line.StartsWith("data: ", StringComparison.Ordinal)) continue;
+            if (line == "data: [DONE]") return text.ToString();
+            using var json = JsonDocument.Parse(line.AsMemory(6));
+            if (json.RootElement.TryGetProperty("error", out _)) throw new InvalidOperationException("O motor do cérebro interrompeu a resposta.");
+            if (json.RootElement.GetProperty("choices") is { } c && c.GetArrayLength() > 0 && c[0].GetProperty("delta").TryGetProperty("content", out var piece) && piece.GetString() is { Length: > 0 } added) { text.Append(added); partial?.Invoke(text.ToString()); }
+        }
+        throw new InvalidOperationException("O motor do cérebro parou no meio da resposta.");
     }
 
     public void Dispose()

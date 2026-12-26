@@ -10,6 +10,16 @@ public sealed record Thought(ToolCall? Call, ToolResult? Answer)
     public static Thought NotForMe { get; } = new(null, null);
 }
 
+/// <summary>Resposta que ainda está sendo escrita: dá para falar as primeiras frases sem esperar o fim.</summary>
+public interface ISpeechFlow
+{
+    /// <summary>As frases completas que chegaram desde a última vez, ou nulo quando a fala terminou.</summary>
+    Task<string?> NextAsync(CancellationToken cancellation);
+    /// <summary>O painel, que costuma ficar pronto depois da fala. Nulo se não houver.</summary>
+    Task<Display.Panel?> Panel { get; }
+    void Cancel();
+}
+
 /// <summary>
 /// O cérebro local. Só recebe o que as regras não entenderam e só devolve uma decisão:
 /// quem executa é o <see cref="ToolExecutor"/>, com as mesmas permissões e confirmações.

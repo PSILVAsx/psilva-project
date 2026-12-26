@@ -35,6 +35,9 @@ public class RecognizerTextTests
     [InlineData("o mundo é grande", "o mundo é grande")]
     public void FixesTechnicalTerms(string heard, string expected) => Assert.Equal(expected, Recognizers.Correct(heard));
 
+    [Theory, InlineData("qual é a temperatura do meu computador", true), InlineData("abre o Spotify", false), InlineData("ótis de temperatura of mai compiúter", false)]
+    public void ClearPortugueseDoesNotLoadTheOtherModel(string text, bool clear) => Assert.Equal(clear, Recognizers.Clear(text, Lang.Portuguese));
+
     [Fact]
     public void FamiliarityTellsLanguagesApart()
     {

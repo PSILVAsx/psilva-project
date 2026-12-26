@@ -9,10 +9,10 @@ public sealed record Settings
 {
     /// <summary>Minutos sem uso até descarregar os modelos de fala da memória.</summary>
     public double UnloadAfterMinutes { get; init; } = 3;
-    /// <summary>Minutos sem conversa até o cérebro sair da memória. A primeira resposta depois disso demora mais.</summary>
-    public double BrainUnloadAfterMinutes { get; init; } = 5;
+    /// <summary>Minutos sem conversa até o cérebro sair da memória. Abrir de novo leva poucos segundos.</summary>
+    public double BrainIdleMinutes { get; init; } = 2;
     /// <summary>Camadas do cérebro na placa de vídeo, de 32. 0: tudo no processador, mais memória comum; 99: tudo na placa, mais rápido.</summary>
-    public int BrainGpuLayers { get; init; } = Aura.Brain.LlamaServer.SharedLayers;
+    public int BrainSharedLayers { get; init; } = Aura.Brain.LlamaServer.SharedLayers;
     public int VoiceThreads { get; init; } = 4;
     /// <summary>Como ela chama você na saudação. Vazio: não usa nome.</summary>
     public string UserName { get; init; } = "";

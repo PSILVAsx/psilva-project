@@ -49,7 +49,7 @@ Por escolha sua (26/12/2026), o processador faz a maior parte e a placa de víde
 - Se não houver espaço na placa, por causa de um jogo, abre só no processador.
 - O modelo menor (Qwen3.5 4B) baixaria para 3,9 GB só no processador, medidos, mas foi recusado: disse "vou abrir as configurações" sem abrir.
 
-Para mudar, `BrainGpuLayers` em `config.json`: 0 deixa tudo no processador, 14 é o padrão, 99 põe tudo na placa.
+Para mudar, `BrainSharedLayers` em `config.json`: 0 deixa tudo no processador, 14 é o padrão, 99 põe tudo na placa.
 
 Tempos medidos em uma máquina de 4 núcleos **sem placa de vídeo**; o Ryzen 7 5700X3D tem 8 núcleos e a ajuda da RTX 3070:
 

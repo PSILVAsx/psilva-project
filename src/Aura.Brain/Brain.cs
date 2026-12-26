@@ -19,7 +19,7 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
     public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null)
     {
         (_store, _log) = (store, log); _mind = new(this, tools, clock, knowledge);
-        _server = new(() => { var watch = Stopwatch.StartNew(); var s = WithOrWithoutGpu(gpuLayers, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s"); return s; }, idle);
+        _server = new(() => { var watch = Stopwatch.StartNew(); var s = WithOrWithoutGpu(gpuLayers, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt, store.Folder), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s"); return s; }, idle);
     }
 
     /// <summary>Placa ocupada por um jogo ou sem driver: abre de novo, só com o processador.</summary>
@@ -48,8 +48,8 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
         { _log("Cérebro falhou: " + e.Message); return Thought.Say(new(false, Say("Meu cérebro local não respondeu. O detalhe está no registro.", "My local brain didn't respond. The detail is in the log."))); }
     }
 
-    Task<string> ILanguageModel.CompleteAsync(ChatRequest request, CancellationToken cancellation) =>
-        _server.UseAsync(s => s.Alive ? s.CompleteAsync(request, cancellation).GetAwaiter().GetResult() : throw new InvalidOperationException("O motor fechou sozinho. " + s.Tail()), cancellation);
+    Task<string> ILanguageModel.CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation) =>
+        _server.UseAsync(s => s.Alive ? s.CompleteAsync(request, partial, cancellation).GetAwaiter().GetResult() : throw new InvalidOperationException("O motor fechou sozinho. " + s.Tail()), cancellation);
 
     public IEnumerable<ITool> Tools()
     {
@@ -83,7 +83,9 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
             var work = _store.InstallAsync(_stop.Token);
             for (var shown = -1; !work.IsCompleted; await Task.WhenAny(work, Task.Delay(1000)))
                 if ((int)((_store.Progress ?? 0) * 100) is var percent && percent != shown) Notice?.Invoke($"Baixando o cérebro: {shown = percent}%");
-            await work; Notice?.Invoke("Cérebro pronto. Pode me chamar.");
+            await work; Notice?.Invoke("Cérebro baixado. Lendo as instruções pela primeira vez.");
+            await _server.UseAsync(s => { s.PrepareAsync(_mind.Opening, _stop.Token).GetAwaiter().GetResult(); return 0; }, _stop.Token);
+            Notice?.Invoke("Cérebro pronto. Pode me chamar.");
             await Task.Delay(8000, _stop.Token); Notice?.Invoke("");
         }
         catch (OperationCanceledException) { }

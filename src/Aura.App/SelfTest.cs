@@ -79,7 +79,10 @@ internal static class SelfTest
                 var w = Stopwatch.StartNew(); var use = brain.ThinkAsync(new("deixa o som pela metade", "pt"), _ => { }, default).GetAwaiter().GetResult(); var first = w.Elapsed.TotalSeconds;
                 if (use.Call?.Tool != "volume.set") throw new InvalidOperationException("não escolheu o volume: " + use.Answer?.Speech);
                 w.Restart(); var talk = brain.ThinkAsync(new("o que é uma sprint?", "pt"), _ => { }, default).GetAwaiter().GetResult();
-                return $"volume {use.Call.Arguments["percent"]} em {first:0} s; \"{talk.Answer?.Speech}\" em {w.Elapsed.TotalSeconds:0} s";
+                var begun = w.Elapsed.TotalSeconds; var said = talk.Answer?.Speech;
+                if (talk.Answer?.Flow is { } flow) while (flow.NextAsync(default).GetAwaiter().GetResult() is { } part) said += (said!.Length > 0 ? " " : "") + part;
+                if (said is not { Length: > 20 }) throw new InvalidOperationException("não respondeu");
+                return $"volume {use.Call.Arguments["percent"]} em {first:0} s; começou a responder em {begun:0} s e terminou em {w.Elapsed.TotalSeconds:0} s: \"{said}\"";
             });
             Step("Cérebro fora da memória", () => { var left = Process.GetProcessesByName("llama-server").Length; return left == 0 ? "nenhum processo sobrou" : throw new InvalidOperationException($"{left} processo(s) sobraram"); });
         }

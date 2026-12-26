@@ -1,0 +1,62 @@
+using System.Text;
+using System.Threading.Channels;
+using Aura.Core.Assistant;
+using Aura.Core.Display;
+
+namespace Aura.Brain;
+
+/// <summary>Tira as frases prontas de uma resposta em JSON que ainda está sendo escrita.</summary>
+internal sealed class SpeechFlow : ISpeechFlow
+{
+    private readonly Channel<string> _sentences = Channel.CreateUnbounded<string>(); private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<Panel?> _panel = new(TaskCreationOptions.RunContinuationsAsynchronously); private readonly CancellationTokenSource _stop = new(); private int _taken;
+
+    public CancellationToken Token => _stop.Token;
+    public Task Started => _started.Task;
+    public Task<Panel?> Panel => _panel.Task;
+    public void Cancel() => _stop.Cancel();
+
+    /// <param name="json">Tudo o que o modelo escreveu até agora.</param>
+    public void Feed(string json)
+    {
+        var (speech, closed) = Speech(json); if (_taken > speech.Length) return;
+        var end = closed ? speech.Length : LastSentence(speech, _taken);
+        if (end > _taken && LocalMind.Clean(speech[_taken..end]) is { Length: > 0 } text) { _sentences.Writer.TryWrite(text); _started.TrySetResult(); }
+        _taken = Math.Max(_taken, end);
+        if (closed) _sentences.Writer.TryComplete();
+    }
+
+    public void Finish(Panel? panel) { _sentences.Writer.TryComplete(); _panel.TrySetResult(panel); }
+
+    public async Task<string?> NextAsync(CancellationToken cancellation)
+    {
+        if (!await _sentences.Reader.WaitToReadAsync(cancellation)) return null;
+        var ready = new StringBuilder(); while (_sentences.Reader.TryRead(out var s)) ready.Append(ready.Length > 0 ? " " : "").Append(s);
+        return ready.ToString();
+    }
+
+    // Fim de frase é pontuação seguida de espaço: "2.5" e "R$ 1.000" não cortam no meio.
+    private static int LastSentence(string s, int from)
+    {
+        for (var i = s.Length - 1; i > from; i--) if (s[i] == ' ' && s[i - 1] is ('.' or '!' or '?') && i - from >= 12) return i;
+        return from;
+    }
+
+    /// <summary>O campo "speech" até onde já foi escrito, só quando a escolha foi responder.</summary>
+    internal static (string Text, bool Closed) Speech(string json)
+    {
+        var plain = json.IndexOf("\"answer\"", StringComparison.Ordinal); if (plain is < 0 or > 40) return ("", false);
+        var at = json.IndexOf("\"speech\"", plain, StringComparison.Ordinal); if (at < 0) return ("", false);
+        at = json.IndexOf('"', at + 8); if (at < 0) return ("", false);
+        var text = new StringBuilder();
+        for (var i = at + 1; i < json.Length; i++)
+        {
+            if (json[i] == '"') return (text.ToString(), true);
+            if (json[i] != '\\') { text.Append(json[i]); continue; }
+            if (++i >= json.Length) break;
+            if (json[i] == 'u') { if (i + 4 >= json.Length || !ushort.TryParse(json.AsSpan(i + 1, 4), System.Globalization.NumberStyles.HexNumber, null, out var code)) break; text.Append((char)code); i += 4; }
+            else text.Append(json[i] switch { 'n' or 'r' or 't' => ' ', 'b' or 'f' => ' ', var c => c });
+        }
+        return (text.ToString(), false);
+    }
+}

@@ -38,12 +38,15 @@ public sealed partial class Recognizers : IDisposable
     {
         if (!_byLanguage.ContainsKey(preferred)) preferred = _byLanguage.Keys.First();
         var first = await TranscribeAsync(audio, preferred, cancellation);
-        if (_byLanguage.Count == 1 || understands(first, preferred)) return (first, preferred);
+        if (_byLanguage.Count == 1 || understands(first, preferred) || Clear(first, preferred)) return (first, preferred);
         var other = _byLanguage.Keys.First(l => l != preferred);
         var second = await TranscribeAsync(audio, other, cancellation);
         if (understands(second, other)) return (second, other);
         return Familiarity(second, other) > Familiarity(first, preferred) + 0.15 ? (second, other) : (first, preferred);
     }
+
+    /// <summary>Frase longa e com cara do idioma: não vale carregar o outro modelo só para conferir.</summary>
+    internal static bool Clear(string text, string language) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 4 && Familiarity(text, language) >= 0.4;
 
     /// <summary>Proporção de palavras muito comuns do idioma: baixa quando o modelo ouviu outra língua.</summary>
     internal static double Familiarity(string text, string language)

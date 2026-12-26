@@ -187,4 +187,31 @@ public class SessionTests
         await Thinking(ears, voice, new FakeMind(async (_, c) => { await Task.Delay(Timeout.Infinite, c); return Thought.NotForMe; })).ConverseAsync(true, default); Assert.Equal(["Cancelado."], voice.Said);
         voice.Said.Clear(); await Thinking(new FakeEars("e aí ele falou pra ela"), voice, new FakeMind((_, _) => Task.FromResult(Thought.NotForMe))).ConverseAsync(true, default); Assert.Empty(voice.Said);
     }
+
+    private sealed class FakeFlow(Panel? panel, params string[] parts) : ISpeechFlow
+    {
+        private int _next; public bool Cancelled; public bool Endless;
+        public async Task<string?> NextAsync(CancellationToken c) { if (_next < parts.Length) { await Task.Yield(); return parts[_next++]; } if (Endless) await Task.Delay(Timeout.Infinite, c); return null; }
+        public Task<Panel?> Panel => Task.FromResult(panel);
+        public void Cancel() => Cancelled = true;
+    }
+
+    [Fact]
+    public async Task SpeaksWhileTheAnswerIsStillBeingWritten()
+    {
+        var voice = new FakeVoice(); var ears = new FakeEars("o que é um MVP", null); var flow = new FakeFlow(new("mind", "MVP", []), "É a menor versão útil.", "Serve para aprender cedo.");
+        var mind = new FakeMind((_, _) => Task.FromResult(Thought.Say(new(true, "") { Flow = flow })));
+        await Thinking(ears, voice, mind).ConverseAsync(true, default);
+        Assert.Equal(["É a menor versão útil.", "Serve para aprender cedo."], voice.Finished); Assert.Equal(["o que é um MVP > É a menor versão útil. Serve para aprender cedo."], mind.Kept);
+        Assert.Equal("mind", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id); Assert.Equal(0, ears.Waiting);
+    }
+
+    [Fact]
+    public async Task CallingHerNameStopsAnAnswerStillBeingWritten()
+    {
+        var voice = new FakeVoice(); var ears = new FakeEars("me explica o universo", null); var flow = new FakeFlow(null, "Começou há muito tempo.") { Endless = true };
+        voice.Speaking = () => _ = Task.Delay(100).ContinueWith(_ => ears.Wake.Writer.TryWrite(true));
+        await Thinking(ears, voice, new FakeMind((_, _) => Task.FromResult(Thought.Say(new(true, "") { Flow = flow })))).ConverseAsync(true, default).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(flow.Cancelled); Assert.Equal(["Começou há muito tempo."], voice.Finished); Assert.Equal(0, ears.Waiting);
+    }
 }

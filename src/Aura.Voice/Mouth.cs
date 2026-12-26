@@ -42,7 +42,7 @@ public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder
 
     public void Play(Cue cue)
     {
-        if (cue == Cue.Wake) _ = _tts.WarmAsync();         // a resposta vem a seguir: a voz já começa a carregar
+        if (cue == Cue.Wake && !(VoiceStyle.All[_style].Online && online is not null)) _ = _tts.WarmAsync();         // a resposta vem a seguir: a voz já começa a carregar
         var file = Path.Combine(soundFolder, cue.ToString().ToLowerInvariant() + ".wav");
         if (File.Exists(file)) speaker.PlayFile(file);
     }
