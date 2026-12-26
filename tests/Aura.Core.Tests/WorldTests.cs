@@ -43,7 +43,7 @@ public class WorldTests
     [Fact]
     public async Task ShowsAPlaceWithItsCountryInPortuguese()
     {
-        _web.Answer = (_, _) => """{"features":[{"geometry":{"coordinates":[139.76,35.68]},"properties":{"name":"Tokyo","type":"city","country":"Japan","countrycode":"JP","extent":[138.9,35.9,139.9,35.5]}}]}""";
+        _web.Answer = (_, path) => path.EndsWith("lang=default", StringComparison.Ordinal) ? """{"features":[{"geometry":{"coordinates":[139.76,35.68]},"properties":{"name":"東京都","countrycode":"JP"}}]}""" : """{"features":[{"geometry":{"coordinates":[139.76,35.68]},"properties":{"name":"Tokyo","type":"city","country":"Japan","countrycode":"JP","extent":[138.9,35.9,139.9,35.5]}}]}""";
         var r = await Run("map.show", ("place", "Tóquio"));
         Assert.Equal("Tokyo fica em Japão.", r.Speech); Assert.Contains("q=T%C3%B3quio", _web.Asked[0]);
         Assert.Equal([138.9, 35.5, 139.9, 35.9], _screen.Maps[0].Bounds!); Assert.Contains("\"type\":\"map\"", _screen.Maps[0].ToJson());
@@ -62,7 +62,7 @@ public class WorldTests
     {
         _home.Current = new("Moema", "São Paulo", -23.6, -46.66, "district");
         _web.Answer = (host, _) => host == Sites.Routes ? """{"routes":[{"distance":1530,"duration":320,"geometry":{"coordinates":[[-46.66,-23.6],[-46.65,-23.61]]}}]}""" : List(Point("Longe", -23.62, -46.66), Point("Perto", -23.601, -46.66), Point("Meio", -23.61, -46.66));
-        var r = await Run("map.near", ("what", "farmácias"));
+        var r = await Run("map.near", ("what", "farmácias"), ("place", "perto de casa"));
         Assert.Contains("osm_tag=amenity%3Apharmacy", _web.Asked[0]); Assert.StartsWith("Achei 3. O mais perto é Perto, a 110 m.", r.Speech);
         Assert.Equal([0, 1, 2, 3], _screen.Maps[0].Pins!.Select(p => p.Number)); Assert.Equal(3, _choices.Current.Count);
         var way = await Run("map.route", ("to", "o segundo"));

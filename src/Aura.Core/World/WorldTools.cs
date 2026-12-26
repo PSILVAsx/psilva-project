@@ -16,8 +16,8 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
     private Place? _here;                 // o último lugar mostrado: é o "aqui" e o "daí"
     private IReadOnlyList<Place> _listed = [];
 
-    private static readonly string[] Home = ["casa", "minha casa", "de casa", "mim", "de mim", "home", "my home", "my house", "me", "mi casa"];
-    private static readonly string[] Here = ["aqui", "daqui", "la", "de la", "dai", "ali", "esse lugar", "this place", "here", "there", "that place"];
+    private static readonly string[] Home = ["casa", "minha casa", "mim", "home", "my home", "my house", "me", "mi casa"];
+    private static readonly string[] Here = ["aqui", "daqui", "aqui perto", "la", "dai", "ali", "esse lugar", "this place", "here", "there", "that place"];
 
     public IEnumerable<ITool> Create()
     {
@@ -116,7 +116,7 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
 
     private async Task<Place?> Resolve(string said, ToolContext c, CancellationToken ct)
     {
-        var s = IntentRouter.Normalize(said);
+        var s = System.Text.RegularExpressions.Regex.Replace(IntentRouter.Normalize(said), "^(?:(?:perto|proximo) )?(?:de|da|do|near) (?=.)", "");
         if (Home.Contains(s)) return home.Current;
         if (Here.Contains(s)) return _here ?? home.Current;
         // "o segundo", só logo depois de uma lista na tela.

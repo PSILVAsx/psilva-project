@@ -61,6 +61,12 @@ Versões menores do modelo foram testadas e recusadas:
 | Qwen3.5 9B em 2 bits | 4,7 GB | 3 erros em 9 pedidos; mostrou a janela que era para fechar |
 | Qwen3.5 4B | 3,9 GB | Disse "vou abrir as configurações" sem abrir |
 
+### O que ele faz além de conversar
+
+- **Várias ações em uma frase:** "coloca o Spotify pra tocar e deixa o som em trinta por cento". Se cada parte for um comando conhecido, nem precisa do cérebro. Ela para na primeira ação que falhar.
+- **Fatos com fonte:** em vez de arriscar datas e nomes de cabeça, consulta a Wikipédia e responde com o que leu.
+- **Contas exatas:** quem calcula é o programa, não o modelo.
+
 ### Como a placa é usada
 
 No **modo automático**, o padrão, ela decide a cada abertura:

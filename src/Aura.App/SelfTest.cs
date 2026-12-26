@@ -142,7 +142,11 @@ internal static class SelfTest
                 {
                     window.Send(map); await Task.Delay(2500); var state = "";
                     for (var i = 0; i < 40; i++) { state = await window.AskAsync("JSON.stringify(aura.mapa())"); if (state.Contains("carregado\\\":true") && state.Contains("parado\\\":true")) break; await Task.Delay(500); }
-                    await Task.Delay(1800); await window.CaptureAsync(Path.Combine(folder, $"tela-mapa-{++shot}.png")); Say($"Mapa {shot}", state);
+                    await Task.Delay(1800); await window.CaptureAsync(Path.Combine(folder, $"tela-mapa-{++shot}.png")); Step($"Mapa {shot}", () =>
+                    {
+                        using var picture = new Bitmap(Path.Combine(folder, $"tela-mapa-{shot}.png")); var lit = Share(picture, .3, .7, .1, .6, 45);
+                        return lit > .03 ? $"{lit:P0} da área com imagem; {state}" : throw new InvalidDataException($"o mapa não apareceu ({lit:P1}); {state}");
+                    }, required: false);
                 }
                 if (Maps.Seen.Count > 0) { window.Send(new MapMessage("close")); await Task.Delay(1500); }
                 frames = int.Parse(await window.AskAsync("aura.quadros()"));

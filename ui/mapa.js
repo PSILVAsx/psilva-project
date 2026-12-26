@@ -37,6 +37,11 @@ export class Mapa {
     if (base.sources.openmaptiles) extra.push({ id: 'predios', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14, paint: {
       'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 5], 0, '#12305c', 60, '#2f7fd0', 200, '#9ad4ff'], 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 5], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .72 } });
     base.layers.splice(onde, 0, ...extra);
+    // Nomes claros, em português quando houver.
+    for (const l of base.layers) if (l.type === 'symbol' && l.layout?.['text-field']) {
+      if (JSON.stringify(l.layout['text-field']).includes('name')) l.layout['text-field'] = ['coalesce', ['get', 'name:pt'], ['get', 'name:latin'], ['get', 'name']];
+      l.paint = { ...l.paint, 'text-color': '#dbe8ff', 'text-halo-color': 'rgba(3,5,13,.85)', 'text-halo-width': 1.4, 'text-opacity': .9 };
+    }
     base.projection = { type: 'globe' }; base.sky = { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] };
     const mapa = this.mapa = new this.lib.Map({ container: this.caixa.firstElementChild, style: base, center: [-48, -14], zoom: 1.4, interactive: false, attributionControl: false, fadeDuration: 200, maxPitch: 60, pixelRatio: Math.min(devicePixelRatio || 1, 1.5), maxTileCacheSize: 60 });
     mapa.addControl(new this.lib.AttributionControl({ compact: false }), 'bottom-right');

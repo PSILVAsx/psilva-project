@@ -28,22 +28,34 @@ public sealed class Atlas(IWeb web)
     /// <summary>Procura pelo nome. Com um ponto de referência, prefere o que está por perto, sem esconder o que é famoso.</summary>
     public async Task<IReadOnlyList<Place>> FindAsync(string name, Place? around, string language, CancellationToken cancellation, double? within = null)
     {
-        var path = $"/api?q={Uri.EscapeDataString(name)}&limit=8&lang=en";
+        var path = $"/api?q={Uri.EscapeDataString(name)}&limit=8";
         if (around is not null) path += $"&lat={N(around.Lat)}&lon={N(around.Lon)}" + (within is null ? "&zoom=6&location_bias_scale=0.7" : "&zoom=14&location_bias_scale=0.1");
         if (around is not null && within is { } km)
         {
             var (y, x) = (km / 111, km / (111 * Math.Max(.1, Math.Cos(around.Lat * Math.PI / 180))));
             path += $"&bbox={N(around.Lon - x)},{N(around.Lat - y)},{N(around.Lon + x)},{N(around.Lat + y)}";
         }
-        using var json = await web.GetAsync(Sites.Places, path, cancellation); return Places(json, language);
+        return await AskAsync(path, language, cancellation);
     }
 
     /// <summary>O que há de um tipo (farmácia, posto) em volta de um ponto, do mais perto para o mais longe.</summary>
     public async Task<IReadOnlyList<Place>> NearAsync(string tag, Place around, string language, CancellationToken cancellation)
     {
-        using var json = await web.GetAsync(Sites.Places, $"/reverse?lat={N(around.Lat)}&lon={N(around.Lon)}&radius=10&limit=8&lang=en&osm_tag={Uri.EscapeDataString(tag)}", cancellation);
-        return Places(json, language);
+        return await AskAsync($"/reverse?lat={N(around.Lat)}&lon={N(around.Lon)}&radius=10&limit=8&osm_tag={Uri.EscapeDataString(tag)}", language, cancellation);
     }
+
+    // O serviço não fala português. Em português vale o nome do próprio lugar ("Cristo Redentor", "Lisboa");
+    // se ele vier em outro alfabeto, como o de Tóquio, a versão em inglês é a que dá para ler em voz alta.
+    private async Task<IReadOnlyList<Place>> AskAsync(string path, string language, CancellationToken cancellation)
+    {
+        if (language != Lang.English)
+        {
+            using var local = await web.GetAsync(Sites.Places, path + "&lang=default", cancellation);
+            if (Places(local, language) is var found && (found.Count == 0 || Readable(found[0].Full))) return found;
+        }
+        using var json = await web.GetAsync(Sites.Places, path + "&lang=en", cancellation); return Places(json, language);
+    }
+    private static bool Readable(string s) => !s.Any(c => char.IsLetter(c) && c > '\u024F' && c is not (>= '\u1E00' and <= '\u1EFF'));
 
     /// <summary>De carro. O serviço não conhece o trânsito.</summary>
     public async Task<Route?> RouteAsync(Place from, Place to, CancellationToken cancellation)

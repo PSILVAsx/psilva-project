@@ -14,9 +14,10 @@ body { background: radial-gradient(120% 90% at 50% 46%, #070d22 0%, #04071a 38%,
 /* Mapa: ocupa o vazio, atrás do rosto e dos painéis, e se desfaz nas bordas. */
 #mapa { position: fixed; inset: 0; opacity: 0; transform: scale(1.06); transition: opacity .6s, transform 1.4s cubic-bezier(.16,.9,.24,1); pointer-events: none; }
 #mapa.pronto { opacity: 1; transform: none; }
-#mapa > div { position: absolute; inset: 0; mask-image: radial-gradient(ellipse 72% 78% at 50% 47%, #000 62%, transparent 100%); }
+#mapa > div { position: absolute; inset: 0; background: none; }
+#mapa .maplibregl-canvas-container { width: 100%; height: 100%; mask-image: radial-gradient(ellipse 72% 78% at 50% 47%, #000 62%, transparent 100%); }
 #mapa .maplibregl-ctrl-attrib { background: none; color: var(--apagado); font: 300 11px Geologica, sans-serif; } #mapa .maplibregl-ctrl-attrib a { color: inherit; }
-#mapa .maplibregl-ctrl-bottom-right { right: 24vw; bottom: 6px; }
+#mapa .maplibregl-ctrl-bottom-right { right: 14px; bottom: 6px; }
 .pino { display: flex; align-items: center; gap: 8px; }
 .pino b { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 500; color: #03101f; background: #a9d6ff; box-shadow: 0 0 18px 4px rgba(88,180,255,.7); }
 .pino span { font-size: 15px; font-weight: 400; color: #fff; text-shadow: 0 0 6px #03050d, 0 0 12px #03050d, 0 1px 2px #03050d; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
