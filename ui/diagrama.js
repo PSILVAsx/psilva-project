@@ -38,7 +38,11 @@ export class Diagrama {
   }
 
   no(n) {
-    const { w, h } = n, meio = h/2, forma = n.form === 'question' ? sv('polygon', { points: `0,${meio} ${w/2},0 ${w},${meio} ${w/2},${h}` })
+    if (n.form === 'label' || n.form === 'tick') {
+      const c = n.form === 'tick', x = c ? n.w/2 : n.number ? 32 : 0, p = [sv('text', { class: 'solto', x, y: n.h/2 + 6, 'text-anchor': c ? 'middle' : 'start' }, n.lines[0])];
+      if (n.number) p.push(sv('circle', { class: 'bola', cx: 13, cy: n.h/2, r: 12 }), sv('text', { class: 'numero-no', x: 13, y: n.h/2 + 4.5 }, n.number)); return p;
+    }
+    const { w, h } = n, meio = h/2, forma = n.form === 'question' || n.form === 'milestone' ? sv('polygon', { points: `0,${meio} ${w/2},0 ${w},${meio} ${w/2},${h}` })
       : n.form === 'start' || n.form === 'end' ? sv('circle', { cx: w/2, cy: meio, r: w/2 - 2 }) : sv('rect', { width: w, height: h, rx: ['root', 'branch', 'item'].includes(n.form) ? Math.min(22, h/2) : 12 });
     const texto = sv('text', { class: 'letra' }); n.lines.forEach((l, i) => texto.append(sv('tspan', { x: w/2, y: meio + (i - (n.lines.length - 1)/2)*LINHA + 6 }, l)));
     const partes = [forma, texto];

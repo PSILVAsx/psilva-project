@@ -6,7 +6,7 @@ namespace Aura.Core.Diagrams;
 /// </summary>
 public static class Layout
 {
-    public static Scene Of(Diagram d, string language = Lang.Portuguese) => d.Kind switch { DiagramKind.Sequence => Sequence(d), DiagramKind.Mind => Mind(d), _ => Layered(d, language) };
+    public static Scene Of(Diagram d, string language = Lang.Portuguese) => d.Kind switch { DiagramKind.Sequence => Sequence(d), DiagramKind.Mind => Mind(d), DiagramKind.Stories => Stories(d), DiagramKind.Schedule => Gantt(d, language), _ => Layered(d, language) };
 
     private sealed class Spot
     {
@@ -177,6 +177,56 @@ public static class Layout
         return new(right, tall, shapes, wires, []);
     }
     private static Wire Straight(string key, (double X, double Y) a, (double X, double Y) b) => new(key, $"M{Scene.N(a.X)} {Scene.N(a.Y)}L{Scene.N(b.X)} {Scene.N(b.Y)}") { Points = [a, b] };
+
+    private static Scene Stories(Diagram d)
+    {
+        const double wide = 196, gap = 18, left = Scene.BandTitle + 18; var shapes = new List<Shape>(); var bands = new List<Band>();
+        var columns = d.Nodes.Where(n => n.Parent == 0).Select((n, i) => (Node: n, X: left + i * (wide + gap), Lines: Scene.Wrap(n.Text, wide - 30, 3))).ToArray(); var width = left + columns.Length * (wide + gap);
+        var head = columns.Select(c => c.Lines.Length).DefaultIfEmpty(1).Max() * Scene.Line + 26; foreach (var c in columns) shapes.Add(new($"n{c.Node.Id}", "activity", c.X, 0, wide, head, c.Lines, c.Node.Id));
+        var y = head + 20;
+        foreach (var release in d.Releases)
+        {
+            var top = y; var low = y + 14;
+            foreach (var c in columns)
+            {
+                var at = top + 14; foreach (var s in d.Nodes.Where(n => n.Parent == c.Node.Id && n.Who == release)) { var lines = Scene.Wrap(s.Text, wide - 34, 4); var tall = lines.Length * Scene.Line + 20; shapes.Add(new($"n{s.Id}", "story", c.X, at, wide, tall, lines, s.Id)); at += tall + 14; }
+                low = Math.Max(low, at);
+            }
+            y = Math.Max(low, top + Scene.Width(release) + 30); bands.Add(new(release, top, y - top)); y += 8;
+        }
+        return new(width, y, shapes, [], bands);
+    }
+
+    private static Scene Gantt(Diagram d, string language)
+    {
+        var plan = Schedule.Of(d); if (plan.Count == 0) return new(10, 10, [], [], []); const double names = 300, row = 46, bar = 30, top = 40, chart = 1080;
+        DateOnly from = plan.Min(p => p.From), to = plan.Max(p => p.To); var days = to.DayNumber - from.DayNumber + 1; var one = Math.Clamp(chart / days, 2, 46); double X(DateOnly day) => names + (day.DayNumber - from.DayNumber) * one;
+        var shapes = new List<Shape>(); var wires = new List<Wire>(); var tall = top + plan.Count * row;
+        // Uma marca por semana ou por mês, conforme o espaço; sempre com lugar para a data.
+        var last = double.MinValue; for (var day = from; day <= to; day = day.AddDays(1))
+        {
+            if (day != from && !(one * 7 < 58 ? day.Day == 1 : day.DayOfWeek == DayOfWeek.Monday) || X(day) - last < 58) continue; last = X(day); var name = $"d{day:yyyyMMdd}";
+            shapes.Add(new(name, "tick", last - 28, 0, 56, 24, [day.ToString(language == Lang.English ? "MMM d" : "dd/MM", System.Globalization.CultureInfo.InvariantCulture)])); wires.Add(Straight("g" + name, (last, 26), (last, tall)) with { Dashed = true, Arrow = false });
+        }
+        var right = 0d;
+        for (var i = 0; i < plan.Count; i++)
+        {
+            var (task, a, b, critical) = plan[i]; var y = top + i * row + (row - bar) / 2; var lines = Scene.Wrap(task.Text, names - 60, 1); if (lines.Length == 0) lines = [task.Text];
+            shapes.Add(new($"t{task.Id}", "label", 0, y, names - 20, bar, lines, task.Id)); var x = X(a); var w = Math.Max(8, (b.DayNumber - a.DayNumber + 1) * one);
+            shapes.Add(task.Days == 0 ? new($"n{task.Id}", "milestone", x + one - 13, y + 2, 26, 26, []) : new($"n{task.Id}", critical ? "critical" : "bar", x, y, w, bar, []));
+            var end = task.Days == 0 ? x + one + 13 : x + w; var about = task.Days == 0 ? b.ToString("dd/MM", System.Globalization.CultureInfo.InvariantCulture) : Lang.Pick(language, $"{task.Days} {(task.Days == 1 ? "dia" : "dias")}", $"{task.Days} {(task.Days == 1 ? "day" : "days")}") + (task.Who is { } who ? $", {who}" : "");
+            shapes.Add(new($"w{task.Id}", "label", end + 10, y, Scene.Width(about) + 14, bar, [about])); right = Math.Max(right, end + 24 + Scene.Width(about));
+        }
+        var by = shapes.ToDictionary(s => s.Key);
+        foreach (var l in d.Links)
+        {
+            Shape a = by[$"n{l.From}"], b = by[$"n{l.To}"]; var down = b.MiddleY > a.MiddleY; var x = a.Form == "milestone" ? a.MiddleX : a.Right - Math.Min(7, a.W / 2); 
+            // Quem começa logo depois recebe a seta de lado; um marco no mesmo dia, por cima (ou por baixo).
+            var into = b.Form == "milestone" && x > b.X - 2; if (into) x = b.MiddleX - 4; else x = Math.Min(x, Math.Max(a.X, b.X - 10));
+            var points = into ? Scene.Clean([(x, down ? a.Bottom : a.Y), (x, down ? b.Y + 4 : b.Bottom - 4)]) : Scene.Clean([(x, down ? a.Bottom : a.Y), (x, b.MiddleY), (b.X, b.MiddleY)]); wires.Add(new($"n{l.From}-n{l.To}", Scene.Bend(points)) { Points = points, From = a.Key, To = b.Key });
+        }
+        return new(Math.Max(right, names + days * one), tall, shapes, wires, []);
+    }
 
     private static Scene Mind(Diagram d)
     {

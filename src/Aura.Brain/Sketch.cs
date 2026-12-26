@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -28,20 +29,26 @@ internal static class Sketch
             DiagramKind.Sequence => Whole(k, "messages", List(24, Object(("from", Text(30)), ("to", Text(30)), ("text", Text(70)), ("reply", new JsonObject { ["type"] = "boolean" })))),
             DiagramKind.Mind => Whole(k, "branches", List(8, Object(("text", Text(40)), ("items", new JsonObject { ["type"] = "array", ["maxItems"] = 6, ["items"] = Text(60) })))),
             DiagramKind.Structure => Whole(k, "links", List(24, Object(("from", Text(40)), ("text", Text(30)), ("to", Text(40))))),
+            DiagramKind.Stories => Object(("kind", Only(k)), ("title", Text(60)), ("activities", List(7, Object(("text", Text(40)), ("stories", List(6, Object(("text", Text(70)), ("release", Number()))))))), ("note", Text(200))),
+            DiagramKind.Schedule => Object(("kind", Only(k)), ("title", Text(60)), ("start", Text(10)), ("tasks", List(24, Object(("n", Number()), ("text", Text(60)), ("who", Text(30)), ("days", Number()), ("after", new JsonObject { ["type"] = "array", ["maxItems"] = 5, ["items"] = Number() })))), ("note", Text(200))),
             _ => Whole(k, "steps", List(24, Either(Object(("n", Number()), ("type", Only("step")), ("who", Text(30)), ("text", Text(70)), ("next", Number())), Object(("n", Number()), ("type", Only("question")), ("who", Text(30)), ("text", Text(60)), ("yes", Number()), ("no", Number()))))),
         };
-        return Either([.. (kind is null ? DiagramKind.All : [kind]).Select(Of), Object(("kind", Only("none")), ("note", Text(200)))]);
+        return Either([.. (kind is null ? Guessed : [kind]).Select(Of), Object(("kind", Only("none")), ("note", Text(200)))]);
     }
+    // Mapa de histórias e cronograma são pedidos pelo nome; explicar os seis formatos sempre deixaria "desenha isso" mais lento.
+    private static readonly string[] Guessed = [DiagramKind.Flow, DiagramKind.Sequence, DiagramKind.Mind, DiagramKind.Structure];
     private static JsonObject Whole(string kind, string list, JsonObject items) => Object(("kind", Only(kind)), ("title", Text(60)), (list, items), ("note", Text(200)));
 
     public static string Instructions(string? kind, string language)
     {
         var s = new StringBuilder("\n\n[Desenhe agora. Em vez de escolher uma ação, descreva o diagrama neste formato:");
-        void Add(string k, string text) { if (kind is null || kind == k) s.Append("\n- ").Append(text); }
+        void Add(string k, string text) { if (kind is null ? Guessed.Contains(k) : kind == k) s.Append("\n- ").Append(text); }
         Add(DiagramKind.Flow, "\"flow\", processo: \"steps\" em ordem, numerados em \"n\" a partir de 1. Passo comum: \"next\" é o número do passo seguinte, ou 0 se o processo termina ali. Decisão: use \"question\", com uma pergunta de sim ou não curta em \"text\", e os números para onde vão \"yes\" e \"no\". Toda aprovação, conferência e condição (se, quando, acima de) vira uma question, nunca \"aprova ou rejeita\" em um passo só. O \"no\" leva a algo útil: corrigir, avisar, seguir sem aquela etapa ou encerrar; nunca de volta à mesma conferência. Cada passo começa com verbo no infinitivo e tem no máximo seis palavras. Em \"who\", quem faz o passo, sempre com o mesmo nome; deixe vazio se a pessoa não disse e não for evidente. Não crie passos chamados Início ou Fim.");
         Add(DiagramKind.Sequence, "\"sequence\", conversa entre pessoas ou sistemas: \"messages\" em ordem, de quem, para quem, e o que é dito, curto. \"reply\" é true só para a resposta a uma mensagem anterior.");
         Add(DiagramKind.Mind, "\"mind\", mapa mental: o tema em \"title\", de três a seis ramos em \"branches\", cada um com dois a quatro itens curtos e concretos.");
         Add(DiagramKind.Structure, "\"structure\", partes ligadas, como organograma, arquitetura ou entidades: cada ligação em \"links\" vai de uma parte para outra, com a relação em \"text\" (um verbo curto, ou vazio em organograma). Escreva o nome de cada parte sempre igual.");
+        Add(DiagramKind.Stories, "\"stories\", mapa de histórias de usuário: em \"activities\", de três a seis atividades que o usuário faz, na ordem em que faz, com nomes curtos. Em cada uma, de duas a quatro \"stories\": o que o usuário consegue fazer, com verbo no infinitivo, até oito palavras, sem \"como usuário, quero\". \"release\" é o número da entrega, a partir de 1. A entrega 1 é o mínimo que já funciona do começo ao fim: uma ou duas histórias essenciais por atividade. O resto (conforto, histórico, avaliação, relatórios) fica nas entregas 2 e 3, nunca tudo na 1.");
+        Add(DiagramKind.Schedule, "\"schedule\", cronograma: \"tasks\" em ordem, numeradas em \"n\" a partir de 1. \"who\" só se a pessoa disse quem faz; senão, vazio. \"days\" é a duração em dias úteis (uma semana são 5; um marco, como uma entrega, é 0). \"after\" traz os números das tarefas que precisam acabar antes; vazio se pode começar logo. O que pode andar junto não depende um do outro: \"A em paralelo com B\" tem o mesmo \"after\" de B. \"start\" é a data de início em AAAA-MM-DD, só se a pessoa disse; senão, vazio. Não calcule nem cite datas em \"note\": quem calcula é o programa. Duração que a pessoa não disse, estime, e diga em \"note\" quais estimou; se ela disse todas, \"note\" vazio.");
         return s.Append("\nInclua tudo o que a pessoa disse. Se ela só deu o tema, faça a versão mais comum e útil, sem inventar nomes de pessoas, valores ou prazos. \"title\" é o nome do processo ou tema, sem a palavra diagrama nem fluxo.")
             .Append(" Em \"note\", uma frase curta e falada, dirigida à pessoa: o ponto mais importante que você supôs ou que falta definir. Não descreva o que você fez. Se nada falta, deixe vazio.")
             .Append(" Só se o pedido não puder virar diagrama, como o desenho de um animal, use \"none\" e explique em \"note\".")
@@ -57,6 +64,8 @@ internal static class Sketch
             case DiagramKind.Sequence: whole["messages"] = new JsonArray([.. d.Links.Select(l => new JsonObject { ["from"] = d.Nodes[l.From - 1].Text, ["to"] = d.Nodes[l.To - 1].Text, ["text"] = l.Label ?? "", ["reply"] = l.Reply })]); break;
             case DiagramKind.Mind: whole["branches"] = new JsonArray([.. d.Nodes.Where(n => n.Parent == 0).Select(b => new JsonObject { ["text"] = b.Text, ["items"] = new JsonArray([.. d.Nodes.Where(n => n.Parent == b.Id).Select(n => (JsonNode)n.Text)]) })]); break;
             case DiagramKind.Structure: whole["links"] = new JsonArray([.. d.Links.Select(l => new JsonObject { ["from"] = d.Nodes[l.From - 1].Text, ["text"] = l.Label ?? "", ["to"] = d.Nodes[l.To - 1].Text })]); break;
+            case DiagramKind.Stories: whole["activities"] = new JsonArray([.. d.Nodes.Where(n => n.Parent == 0).Select(a => new JsonObject { ["text"] = a.Text, ["stories"] = new JsonArray([.. d.Nodes.Where(n => n.Parent == a.Id).Select(n => new JsonObject { ["text"] = n.Text, ["release"] = d.Releases.ToList().IndexOf(n.Who ?? "") + 1 })]) })]); break;
+            case DiagramKind.Schedule: whole["start"] = d.Start?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? ""; whole["tasks"] = new JsonArray([.. d.Nodes.Select(n => new JsonObject { ["n"] = n.Id, ["text"] = n.Text, ["who"] = n.Who ?? "", ["days"] = n.Days, ["after"] = new JsonArray([.. d.Links.Where(l => l.To == n.Id).Select(l => (JsonNode)l.From)]) })]); break;
             default:
                 whole["steps"] = new JsonArray([.. d.Nodes.Select(n =>
                 {
@@ -91,7 +100,7 @@ internal static class Sketch
             using var json = JsonDocument.Parse(text); var r = json.RootElement; var kind = r.GetProperty("kind").GetString(); var note = r.TryGetProperty("note", out var n) ? LocalMind.Clean(n.GetString()) : null;
             if (kind == "none") return new(null, note);
             var title = Diagram.Trim(LocalMind.Clean(r.GetProperty("title").GetString())); if (title.Length == 0) title = Lang.Pick(language, "Diagrama", "Diagram");
-            var d = kind switch { DiagramKind.Flow => Flow(r, title, language), DiagramKind.Sequence => Sequence(r, title), DiagramKind.Mind => Mind(r, title), DiagramKind.Structure => Structure(r, title), _ => null };
+            var d = kind switch { DiagramKind.Flow => Flow(r, title, language), DiagramKind.Sequence => Sequence(r, title), DiagramKind.Mind => Mind(r, title), DiagramKind.Structure => Structure(r, title), DiagramKind.Stories => Stories(r, title, language), DiagramKind.Schedule => Tasks(r, title), _ => null };
             return new(d is { Nodes.Count: > 0 } ? d : null, d is { Nodes.Count: > 0 } ? note : null);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return new(null, null); }
@@ -142,6 +151,30 @@ internal static class Sketch
             foreach (var i in b.GetProperty("items").EnumerateArray()) if (Diagram.Trim(LocalMind.Clean(i.GetString())) is { Length: > 0 } item && nodes.Count < Diagram.Most) nodes.Add(new(nodes.Count + 1, item, Parent: parent));
         }
         return new(DiagramKind.Mind, title, nodes, []);
+    }
+
+    private static Diagram Stories(JsonElement r, string title, string language)
+    {
+        // O modelo só diz o número da entrega; ao pedir os nomes, ele escrevia sinais soltos.
+        var asked = r.GetProperty("activities").EnumerateArray().SelectMany(a => a.GetProperty("stories").EnumerateArray()).Select(h => h.GetProperty("release").GetInt32()).DefaultIfEmpty(1).Max();
+        string[] releases = [.. Enumerable.Range(1, Math.Clamp(asked, 1, Diagram.MostReleases)).Select(n => Diagram.Release(n, language))]; var nodes = new List<Node>();
+        foreach (var a in r.GetProperty("activities").EnumerateArray())
+        {
+            if (Say(a, "text") is not { Length: > 0 } text || nodes.Count >= Diagram.Most - 1) continue; nodes.Add(new(nodes.Count + 1, text)); var parent = nodes.Count;
+            foreach (var h in a.GetProperty("stories").EnumerateArray()) if (Say(h, "text") is { Length: > 0 } story && nodes.Count < Diagram.Most) nodes.Add(new(nodes.Count + 1, story, releases[Math.Clamp(h.GetProperty("release").GetInt32(), 1, releases.Length) - 1], Parent: parent));
+        }
+        return new(DiagramKind.Stories, title, nodes, []) { Releases = releases };
+    }
+
+    private static Diagram Tasks(JsonElement r, string title)
+    {
+        var raw = r.GetProperty("tasks").EnumerateArray().Take(Diagram.Most).Select(t => (N: t.GetProperty("n").GetInt32(), Text: Say(t, "text"), Who: Say(t, "who"), Days: t.GetProperty("days").GetInt64(), After: t.GetProperty("after").EnumerateArray().Select(a => a.GetInt32()).ToArray())).Where(t => t.Text.Length > 0).DistinctBy(t => t.N).ToList();
+        var ids = raw.Select((t, i) => (t.N, Id: i + 1)).ToDictionary(t => t.N, t => t.Id); var links = new List<Link>();
+        // Uma tarefa não pode esperar por si mesma, nem dando a volta por outras.
+        bool Leads(int from, int to) => from == to || links.Any(l => l.From == from && Leads(l.To, to));
+        foreach (var t in raw) foreach (var a in t.After.Distinct()) if (ids.TryGetValue(a, out var before) && !Leads(ids[t.N], before)) links.Add(new(before, ids[t.N]));
+        var start = DateOnly.TryParseExact(r.GetProperty("start").GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) && day.Year is >= 2020 and <= 2100 ? day : (DateOnly?)null;
+        return new(DiagramKind.Schedule, title, [.. raw.Select((t, i) => new Node(i + 1, t.Text, t.Who.Length > 0 ? t.Who : null, Days: (int)Math.Clamp(t.Days, 0, Schedule.MostDays)))], links) { Start = start };
     }
 
     private static Diagram Structure(JsonElement r, string title)

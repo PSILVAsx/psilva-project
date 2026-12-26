@@ -22,19 +22,19 @@ public sealed class DiagramTools(Board board, IDrafter drafter, IDiagrams saved,
     {
         ToolParameter Name(bool must = false) => new("name", "nome do diagrama") { MaxLength = 120, Required = must };
 
-        yield return new DelegateTool(new("diagram.draw", "desenhar um diagrama novo na tela: processo ou fluxo, sequência, mapa mental, organograma, arquitetura", Risk.Reversible)
-        { Parameters = [new("kind", "flow: passos e decisões; sequence: mensagens entre partes; mind: ideias em volta de um tema; structure: partes ligadas") { Allowed = DiagramKind.All }], Timeout = Patience }, (c, ct) => DraftAsync(c, null, ct));
+        yield return new DelegateTool(new("diagram.draw", "desenhar um diagrama novo na tela: processo ou fluxo, sequência, mapa mental, organograma, arquitetura, mapa de histórias, cronograma", Risk.Reversible)
+        { Parameters = [new("kind", "flow: passos e decisões; sequence: mensagens entre partes; mind: ideias em volta de um tema; structure: partes ligadas; stories: mapa de histórias por entrega; schedule: cronograma de tarefas") { Allowed = DiagramKind.All }], Timeout = Patience }, (c, ct) => DraftAsync(c, null, ct));
 
         yield return new DelegateTool(new("diagram.change", "mudar o diagrama que está na tela, do jeito que a pessoa pediu", Risk.Reversible) { Timeout = Patience }, (c, ct) => ChangeAsync(c, ct));
 
         yield return new DelegateTool(new("diagram.edit", "mudar um passo do diagrama", Risk.Reversible)
-        { Parameters = [new("how", "o que fazer") { Required = true, Allowed = ["before", "after", "remove", "rename"] }, new("at", "qual passo") { Required = true }, new("text", "texto novo")], Timeout = Patience }, (c, ct) =>
+        { Parameters = [new("how", "o que fazer") { Required = true, Allowed = ["before", "after", "remove", "rename", "days", "start", "move"] }, new("at", "qual passo") { Required = true }, new("text", "texto novo")], Timeout = Patience }, (c, ct) =>
         {
             if (!board.Shown || board.Current is not { } d) return Task.FromResult(None(c));
-            string at = c.Text("at")!, text = c.Text("text") ?? ""; var changed = c.Text("how") switch { "before" => d.Insert(text, at, true), "after" => d.Insert(text, at, false), "remove" => d.Remove(at), _ => d.Rename(at, text) };
+            string at = c.Text("at")!, text = c.Text("text") ?? ""; var changed = c.Text("how") switch { "before" => d.Insert(text, at, true), "after" => d.Insert(text, at, false), "remove" => d.Remove(at), "days" => d.Last(at, text), "move" => d.Move(at, text, c.Language), "start" => d.Kind == DiagramKind.Schedule && SpokenDate.In(at, Today) is { } day ? d with { Start = Workdays.OnOrAfter(day) } : null, _ => d.Rename(at, text) };
             // Não achou o passo ou há mais de um jeito de fazer: o cérebro lê a frase inteira.
             if (changed is null) return ChangeAsync(c, ct);
-            board.Put(changed); return Task.FromResult(new ToolResult(true, "") { Chime = true });
+            board.Put(changed); return Task.FromResult(d.Kind == DiagramKind.Schedule && c.Text("how") != "rename" ? new ToolResult(true, Ends(c, changed)) : new(true, "") { Chime = true });
         });
 
         yield return new DelegateTool(new("diagram.undo", "desfazer a última mudança do diagrama", Risk.Reversible), c =>
@@ -61,6 +61,12 @@ public sealed class DiagramTools(Board board, IDrafter drafter, IDiagrams saved,
             : Prepared.Ask(new(c.Say($"Esqueço o diagrama {one.Diagram.Title}? Os arquivos na pasta Documentos continuam lá.", $"Forget the diagram {one.Diagram.Title}? The files in Documents stay there."), _ => { saved.DeleteDiagram(one.Id); return Task.FromResult(new ToolResult(true, c.Say("Apagado.", "Deleted."))); }))));
     }
 
+    private DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+    /// <summary>A data que a pessoa disse vale mais que a que o modelo escreveu, e a dele só vale se ela falou em alguma: sozinho, ele inventa. Sem nenhuma, o próximo dia útil.</summary>
+    private Diagram Dated(Diagram d, string said, Diagram? current) => d.Kind != DiagramKind.Schedule ? d : d with { Start = Workdays.OnOrAfter(SpokenDate.Start(said, Today) ?? (SpokenDate.In(said, Today) is null ? null : d.Start) ?? current?.Start ?? Today.AddDays(1)) };
+    private static string Spoken(ToolContext c, DateOnly d) => c.Language == Lang.English ? d.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture) : d.ToString(d.Day == 1 ? "'primeiro de' MMMM" : "d 'de' MMMM", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
+    private static string Ends(ToolContext c, Diagram d) => c.Say($"Agora termina em {Spoken(c, Schedule.End(d))}.", $"Now it ends on {Spoken(c, Schedule.End(d))}.");
+
     // Sem diagrama na tela a frase podia ser outra coisa: "coloca uma pausa depois dessa música".
     private static ToolResult None(ToolContext c) => new(false, c.Say("Não há diagrama na tela. Diga, por exemplo: desenha o fluxo de aprovação de compras.", "There's no diagram on screen. Say, for example: draw the purchase approval flow.")) { AskMind = true };
 
@@ -73,11 +79,11 @@ public sealed class DiagramTools(Board board, IDrafter drafter, IDiagrams saved,
         try
         {
             // Ao mudar, o atual fica na tela até o novo estar inteiro: ver tudo sumir e voltar confunde.
-            var draft = await drafter.DraftAsync(new(new(c.Said, c.Language), c.Text("kind") ?? current?.Kind, current), d => { if (current is null && !cancellation.IsCancellationRequested) board.Sketch(d); }, cancellation);
+            var draft = await drafter.DraftAsync(new(new(c.Said, c.Language), c.Text("kind") ?? current?.Kind, current), d => { if (current is null && !cancellation.IsCancellationRequested) board.Sketch(Dated(d, c.Said, null)); }, cancellation);
             if (draft.Diagram is not { } done)
             { board.Restore(); return new(false, draft.Note is { Length: > 0 } why ? why : c.Say("Não consegui montar esse diagrama. Conta os passos na ordem, que eu desenho.", "I couldn't build that diagram. Tell me the steps in order and I'll draw it.")); }
-            board.Put(done, fresh: current is null);
-            return new(true, (current is null ? Told(c, done) : c.Say("Mudei.", "Changed.")) + (draft.Note is { Length: > 0 } note ? " " + note : ""));
+            done = Dated(done, c.Said, current); board.Put(done, fresh: current is null);
+            return new(true, (current is null ? Told(c, done) : c.Say("Mudei.", "Changed.") + (done.Kind == DiagramKind.Schedule ? " " + Ends(c, done) : "")) + (draft.Note is { Length: > 0 } note ? " " + note : ""));
         }
         catch { board.Restore(); throw; }
         finally { board.Send(new CaptionMessage("notice", "")); }
@@ -90,21 +96,23 @@ public sealed class DiagramTools(Board board, IDrafter drafter, IDiagrams saved,
         {
             DiagramKind.Flow => asks == 0 ? c.Say($"Pronto, {S(d.Nodes.Count, "passo", "passos")}.", $"Done, {S(d.Nodes.Count, "step", "steps")}.")
                 : c.Say($"Pronto, {S(d.Nodes.Count - asks, "passo", "passos")} e {S(asks, "decisão", "decisões")}.", $"Done, {S(d.Nodes.Count - asks, "step", "steps")} and {S(asks, "decision", "decisions")}."),
-            DiagramKind.Sequence => c.Say($"Pronto, {S(d.Links.Count, "mensagem", "mensagens")} entre {d.Nodes.Count} partes.", $"Done, {S(d.Links.Count, "message", "messages")} between {d.Nodes.Count} parties."), _ => c.Say("Pronto.", "Done."),
+            DiagramKind.Sequence => c.Say($"Pronto, {S(d.Links.Count, "mensagem", "mensagens")} entre {d.Nodes.Count} partes.", $"Done, {S(d.Links.Count, "message", "messages")} between {d.Nodes.Count} parties."),
+            DiagramKind.Stories => c.Say($"Pronto, {S(d.Nodes.Count(n => n.Parent > 0), "história", "histórias")}, sendo {d.Nodes.Count(n => n.Parent > 0 && n.Who == d.Releases[0])} na primeira entrega.", $"Done, {S(d.Nodes.Count(n => n.Parent > 0), "story", "stories")}, {d.Nodes.Count(n => n.Parent > 0 && n.Who == d.Releases[0])} in the first release."),
+            DiagramKind.Schedule => c.Say($"Pronto, {S(d.Nodes.Count, "tarefa", "tarefas")}. Começa em {Spoken(c, d.Start!.Value)} e termina em {Spoken(c, Schedule.End(d))}.", $"Done, {S(d.Nodes.Count, "task", "tasks")}. It starts on {Spoken(c, d.Start!.Value)} and ends on {Spoken(c, Schedule.End(d))}."), _ => c.Say("Pronto.", "Done."),
         };
     }
 
     private ToolResult Save(ToolContext c)
     {
         if (board.Current is not { } d) return None(c);
-        var asked = c.Text("format"); if (asked == Export.Bpmn && d.Kind != DiagramKind.Flow) return new(false, c.Say("BPMN só serve para fluxo de processo. Posso salvar em draw.io ou como imagem.", "BPMN only works for process flows. I can save it as draw.io or as an image."));
-        string[] formats = asked is null ? [Export.DrawIo, Export.Image] : [asked]; Directory.CreateDirectory(folder); var name = FileName(d.Title);
+        var asked = c.Text("format"); if (asked is not null && !Export.Fits(d, asked)) return new(false, asked == Export.Sheet ? c.Say("Planilha só serve para mapa de histórias e cronograma. Posso salvar em draw.io ou como imagem.", "A spreadsheet only works for story maps and schedules. I can save it as draw.io or as an image.") : c.Say("BPMN só serve para fluxo de processo. Posso salvar em draw.io ou como imagem.", "BPMN only works for process flows. I can save it as draw.io or as an image."));
+        string[] formats = asked is not null ? [asked] : Export.Fits(d, Export.Sheet) ? [Export.DrawIo, Export.Image, Export.Sheet] : [Export.DrawIo, Export.Image]; Directory.CreateDirectory(folder); var name = FileName(d.Title);
         // Nunca escreve por cima: o arquivo antigo pode ter sido editado à mão.
         string At(int n, string format) => Path.Combine(folder, $"{name}{(n == 1 ? "" : $" ({n})")}.{Export.Extension(format)}"); var free = 1; while (formats.Any(f => File.Exists(At(free, f)))) free++;
-        foreach (var f in formats) { using var file = new StreamWriter(new FileStream(At(free, f), FileMode.CreateNew, FileAccess.Write)); file.Write(Export.Write(d, f, c.Language)); }
+        foreach (var f in formats) { using var file = new StreamWriter(new FileStream(At(free, f), FileMode.CreateNew, FileAccess.Write), new System.Text.UTF8Encoding(f == Export.Sheet)); file.Write(Export.Write(d, f, c.Language)); }
         saved.SaveDiagram(d, memory.Current?.Id, clock.GetLocalNow());
-        return new(true, c.Say($"Salvei em Documentos, AURA, Diagramas{(asked is null ? ": um arquivo do draw.io, para editar, e uma imagem" : "")}.", $"Saved in Documents, AURA, Diagramas{(asked is null ? ": a draw.io file to edit, and an image" : "")}."))
-        { Panel = new("diagrams", c.Say("Salvo", "Saved"), [new RowsBlock([.. formats.Select(f => new Row(Path.GetFileName(At(free, f)), Detail: f switch { Export.DrawIo => c.Say("Abre no draw.io, para editar", "Opens in draw.io, to edit"), Export.Image => c.Say("Imagem para documentos e apresentações", "Image for documents and slides"), Export.Bpmn => c.Say("Abre no Bizagi, Camunda e bpmn.io", "Opens in Bizagi, Camunda and bpmn.io"), _ => c.Say("Texto para GitHub, Notion e Azure DevOps", "Text for GitHub, Notion and Azure DevOps") }))])]) { Source = folder } };
+        return new(true, c.Say($"Salvei em Documentos, AURA, Diagramas{(asked is null ? (formats.Length == 3 ? ": um arquivo do draw.io, uma imagem e uma planilha" : ": um arquivo do draw.io, para editar, e uma imagem") : "")}.", $"Saved in Documents, AURA, Diagramas{(asked is null ? (formats.Length == 3 ? ": a draw.io file, an image and a spreadsheet" : ": a draw.io file to edit, and an image") : "")}."))
+        { Panel = new("diagrams", c.Say("Salvo", "Saved"), [new RowsBlock([.. formats.Select(f => new Row(Path.GetFileName(At(free, f)), Detail: f switch { Export.DrawIo => c.Say("Abre no draw.io, para editar", "Opens in draw.io, to edit"), Export.Image => c.Say("Imagem para documentos e apresentações", "Image for documents and slides"), Export.Sheet => c.Say("Abre no Excel", "Opens in Excel"), Export.Bpmn => c.Say("Abre no Bizagi, Camunda e bpmn.io", "Opens in Bizagi, Camunda and bpmn.io"), _ => c.Say("Texto para GitHub, Notion e Azure DevOps", "Text for GitHub, Notion and Azure DevOps") }))])]) { Source = folder } };
     }
 
     internal static string FileName(string title)

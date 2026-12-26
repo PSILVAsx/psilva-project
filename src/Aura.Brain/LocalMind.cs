@@ -144,7 +144,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
 
     /// <summary>Fala em desenho. Sem isso "escreve uma história de usuário" virava um fluxo.</summary>
     internal static bool Draws(string said) => Drawing().IsMatch(said);
-    [GeneratedRegex(@"\b(?:desenh|diagram|flux|mapas? menta|organogram|esquema|esboç|rabisc|visual|bpmn|draw|flow|sketch|mind ?map|chart)\w*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:desenh|diagram|flux|mapas? menta|organogram|cronogram|gantt|mapas? de hist|linhas? do tempo|story ?map|timeline|schedule|esquema|esboç|rabisc|visual|bpmn|draw|flow|sketch|mind ?map|chart)\w*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Drawing();
 
     /// <summary>Quem pergunta, pede conselho ou um texto quer resposta, mesmo contando um problema: aí as ações de memória saem das opções (o que está guardado já vai junto do pedido). Só pedir isso ao modelo não bastou.</summary>

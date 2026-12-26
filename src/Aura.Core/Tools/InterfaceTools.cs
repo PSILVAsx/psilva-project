@@ -88,7 +88,7 @@ public static class InterfaceTools
             {
                 Panel = new("help", c.Say("Você pode pedir", "You can ask"), [new RowsBlock(c.Language == Lang.English
                     ? [new("“How is my computer?”"), new("“Open Spotify”"), new("“Volume at forty”"), new("“Draw the flow of...”"), new("“Show the map”"), new("“Find my latest photos”"), new("“Install VLC”"), new("“Close Chrome”"), new("“Remember that...”"), new("“Clear the screen”")]
-                    : [new("“Como está o computador?”"), new("“Abre o Spotify”"), new("“Volume em quarenta”"), new("“Desenha o fluxo de...”"), new("“Olho de Deus”"), new("“Procura as fotos de ontem”"), new("“Instala o VLC”"), new("“Fecha o Chrome”"), new("“Lembra que...”"), new("“Cria o projeto...”"), new("“Limpa a tela”")])])
+                    : [new("“Como está o computador?”"), new("“Abre o Spotify”"), new("“Volume em quarenta”"), new("“Desenha o fluxo de...”"), new("“Monta o cronograma de...”"), new("“Olho de Deus”"), new("“Procura as fotos de ontem”"), new("“Instala o VLC”"), new("“Fecha o Chrome”"), new("“Lembra que...”"), new("“Cria o projeto...”"), new("“Limpa a tela”")])])
             });
     }
 

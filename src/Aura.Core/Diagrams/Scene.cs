@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Aura.Core.Diagrams;
 
-/// <param name="Form">start, end, step, question, box, person, root, branch, item.</param>
+/// <param name="Form">start, end, step, question, box, person, root, branch, item, activity, story, bar, critical, milestone; label e tick são só texto.</param>
 public sealed record Shape(string Key, string Form, double X, double Y, double W, double H, IReadOnlyList<string> Lines, int Number = 0)
 {
     [System.Text.Json.Serialization.JsonIgnore] public double Right => X + W;

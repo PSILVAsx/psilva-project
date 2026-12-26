@@ -101,8 +101,8 @@ public sealed class DiagramTests : IDisposable
     public void EveryFormatCarriesAnyTextAsData()
     {
         const string bad = "<script>alert(\"1\")</script> & ]]> `x`; end"; var evil = Purchase with { Title = bad, Nodes = [.. Purchase.Nodes.Select(n => n with { Text = bad, Who = n.Id < 3 ? bad : "Outro" })] };
-        foreach (var d in new[] { Purchase, Login, Launch, Shop, evil, evil with { Kind = DiagramKind.Mind, Links = [] }, evil with { Kind = DiagramKind.Sequence, Links = [new(1, 2, bad)] } })
-            foreach (var f in Export.All.Where(f => f != Export.Bpmn || d.Kind == DiagramKind.Flow))
+        foreach (var d in new[] { Purchase, Login, Launch, Shop, PlanTests.Map, PlanTests.Plan, PlanTests.Plan with { Title = bad, Nodes = [.. PlanTests.Plan.Nodes.Select(n => n with { Text = bad, Who = bad })] }, PlanTests.Map with { Releases = [bad], Nodes = [.. PlanTests.Map.Nodes.Select(n => n with { Text = bad, Who = bad })] }, evil, evil with { Kind = DiagramKind.Mind, Links = [] }, evil with { Kind = DiagramKind.Sequence, Links = [new(1, 2, bad)] } })
+            foreach (var f in Export.All.Where(f => f != Export.Sheet && Export.Fits(d, f)))
             {
                 var text = Export.Write(d, f, "pt"); if (f == Export.Mermaid) { Assert.DoesNotContain("<script", text[(text.IndexOf("---\n", 4, StringComparison.Ordinal) + 4)..]); continue; }
                 var xml = XDocument.Parse(text); Assert.DoesNotContain(xml.Descendants(), e => e.Name.LocalName == "script");
@@ -132,7 +132,7 @@ public sealed class DiagramTests : IDisposable
     public void WritesSamples()
     {
         if (Environment.GetEnvironmentVariable("AURA_AMOSTRAS") is not { Length: > 0 } folder) return; Directory.CreateDirectory(folder);
-        foreach (var (name, d) in new[] { ("fluxo", Purchase), ("sequencia", Login), ("mental", Launch), ("estrutura", Shop) })
-        { File.WriteAllText(Path.Combine(folder, name + ".json"), new DiagramMessage("show") { Title = d.Title, Scene = Layout.Of(d) }.ToJson()); foreach (var f in Export.All.Where(f => f != Export.Bpmn || d.Kind == DiagramKind.Flow)) File.WriteAllText(Path.Combine(folder, $"{name}.{Export.Extension(f)}"), Export.Write(d, f, "pt")); }
+        foreach (var (name, d) in new[] { ("fluxo", Purchase), ("sequencia", Login), ("mental", Launch), ("estrutura", Shop), ("historias", PlanTests.Map), ("cronograma", PlanTests.Plan) })
+        { File.WriteAllText(Path.Combine(folder, name + ".json"), new DiagramMessage("show") { Title = d.Title, Scene = Layout.Of(d) }.ToJson()); foreach (var f in Export.All.Where(f => Export.Fits(d, f))) File.WriteAllText(Path.Combine(folder, $"{name}.{Export.Extension(f)}"), Export.Write(d, f, "pt")); }
     }
 }

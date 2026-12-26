@@ -60,6 +60,16 @@ public class SketchTests
     }
 
     [Fact]
+    public void ReadsPlansAndNeverWaitsInCircles()
+    {
+        var d = Read("""{"kind":"schedule","title":"site","start":"2027-01-04","tasks":[{"n":1,"text":"desenhar","who":"Ana","days":5,"after":[3]},{"n":2,"text":"programar","who":"","days":9999,"after":[1,2,8]},{"n":3,"text":"publicar","who":"","days":0,"after":[2]}],"note":""}""");
+        Assert.Equal([new(3, 1), new(1, 2)], d.Links); Assert.Equal([5, Schedule.MostDays, 0], d.Nodes.Select(n => n.Days)); Assert.Equal(new(2027, 1, 4), d.Start); Assert.Equal(3, Schedule.Of(d).Count);
+        var m = Read("""{"kind":"stories","title":"loja","activities":[{"text":"buscar","stories":[{"text":"buscar por nome","release":1},{"text":"filtrar","release":2}]}],"note":""}""");
+        Assert.Equal(["MVP", "Entrega 2"], m.Releases); Assert.Equal([null, "MVP", "Entrega 2"], m.Nodes.Select(n => n.Who));
+        foreach (var x in new[] { d, m }) { var back = Read(Sketch.Write(x)); Assert.Equal(x.Nodes, back.Nodes); Assert.Equal(x.Links.OrderBy(l => l.To), back.Links.OrderBy(l => l.To)); Assert.Equal(x.Start, back.Start); Assert.Equal(x.Releases, back.Releases); }
+    }
+
+    [Fact]
     public void AStepLeftBehindReturnsToThePath()
     {
         var d = Read("""{"kind":"flow","title":"a","steps":[{"n":1,"type":"step","who":"","text":"liberar","next":3},{"n":2,"type":"step","who":"","text":"emitir nota","next":3},{"n":3,"type":"question","who":"","text":"acima de dez mil?","yes":4,"no":0},{"n":4,"type":"step","who":"","text":"conferir contrato","next":0}],"note":""}""");

@@ -6,13 +6,15 @@ namespace Aura.Core.Diagrams;
 /// <summary>Arquivos abertos, editáveis em outras ferramentas. O texto das caixas é sempre dado: passa pelo escritor de XML ou pelo escape do Mermaid.</summary>
 public static class Export
 {
-    public const string DrawIo = "drawio", Image = "svg", Mermaid = "mermaid", Bpmn = "bpmn";
-    public static readonly string[] All = [DrawIo, Image, Mermaid, Bpmn];
+    public const string DrawIo = "drawio", Image = "svg", Mermaid = "mermaid", Bpmn = "bpmn", Sheet = "csv";
+    public static readonly string[] All = [DrawIo, Image, Mermaid, Bpmn, Sheet];
+    /// <summary>BPMN só descreve processo; planilha só faz sentido para o que é lista.</summary>
+    public static bool Fits(Diagram d, string format) => format switch { Bpmn => d.Kind == DiagramKind.Flow, Sheet => d.Kind is DiagramKind.Stories or DiagramKind.Schedule, _ => true };
     public static string Extension(string format) => format == Mermaid ? "mmd" : format;
 
     public static string Write(Diagram d, string format, string language) => format switch
     {
-        DrawIo => ToDrawIo(d, Layout.Of(d, language)), Image => ToSvg(d, Layout.Of(d, language)), Bpmn => ToBpmn(d, Layout.Of(d, language)), Mermaid => ToMermaid(d, language), _ => throw new ArgumentException("Formato desconhecido.", nameof(format)),
+        DrawIo => ToDrawIo(d, Layout.Of(d, language)), Image => ToSvg(d, Layout.Of(d, language)), Bpmn => ToBpmn(d, Layout.Of(d, language)), Mermaid => ToMermaid(d, language), Sheet => ToSheet(d, language), _ => throw new ArgumentException("Formato desconhecido.", nameof(format)),
     };
 
     private static string N(double v) => Scene.N(v);
@@ -35,13 +37,14 @@ public static class Export
         }
         foreach (var p in s.Shapes)
         {
+            if (p.Form is "label" or "tick") { body.Add(E("text", A("x", p.Form == "tick" ? p.MiddleX : p.X), A("y", p.MiddleY + 6), A("text-anchor", p.Form == "tick" ? "middle" : "start"), A("fill", p.Key[0] == 't' ? "#152238" : "#4a6286"), p.Lines[0])); continue; }
             body.Add(p.Form switch
             {
-                "question" => E("polygon", A("points", $"{N(p.X)},{N(p.MiddleY)} {N(p.MiddleX)},{N(p.Y)} {N(p.Right)},{N(p.MiddleY)} {N(p.MiddleX)},{N(p.Bottom)}"), A("fill", "#fff3dc"), A("stroke", "#d9912b"), A("stroke-width", "1.6")),
+                "question" or "milestone" => E("polygon", A("points", $"{N(p.X)},{N(p.MiddleY)} {N(p.MiddleX)},{N(p.Y)} {N(p.Right)},{N(p.MiddleY)} {N(p.MiddleX)},{N(p.Bottom)}"), A("fill", "#fff3dc"), A("stroke", "#d9912b"), A("stroke-width", "1.6")),
                 "start" or "end" => E("circle", A("cx", p.MiddleX), A("cy", p.MiddleY), A("r", p.W / 2 - 2), A("fill", p.Form == "start" ? "#dff5e8" : "#fbe3e3"), A("stroke", p.Form == "start" ? "#2f9e63" : "#c94f4f"), A("stroke-width", p.Form == "start" ? "1.6" : "4")),
-                _ => E("rect", A("x", p.X), A("y", p.Y), A("width", p.W), A("height", p.H), A("rx", p.Form is "branch" or "item" or "root" ? "18" : "10"), A("fill", p.Form is "root" or "person" ? "#2563b8" : p.Form == "item" ? "#fff" : "#e8f1fd"), A("stroke", "#4a83cc"), A("stroke-width", "1.6")),
+                _ => E("rect", A("x", p.X), A("y", p.Y), A("width", p.W), A("height", p.H), A("rx", p.Form is "branch" or "item" or "root" ? "18" : "10"), A("fill", p.Form is "root" or "person" or "activity" ? "#2563b8" : p.Form is "item" or "story" ? "#fff" : p.Form == "critical" ? "#f0a94a" : p.Form == "bar" ? "#7fb0ec" : "#e8f1fd"), A("stroke", p.Form == "critical" ? "#c77f1c" : "#4a83cc"), A("stroke-width", "1.6")),
             });
-            if (p.Lines.Count > 0) body.Add(Words(p.Lines, p.MiddleX, p.MiddleY, p.Form is "root" or "person" ? "#fff" : "#152238", p.Form is "root" or "person" or "branch" ? "600" : "400"));
+            if (p.Lines.Count > 0) body.Add(Words(p.Lines, p.MiddleX, p.MiddleY, p.Form is "root" or "person" or "activity" ? "#fff" : "#152238", p.Form is "root" or "person" or "activity" or "branch" ? "600" : "400"));
         }
         double w0 = Math.Max(s.W, Scene.Width(d.Title) * 1.4) + 2 * pad, h0 = s.H + 2 * pad + title;
         return Text(E("svg", A("width", w0), A("height", h0), A("viewBox", $"0 0 {N(w0)} {N(h0)}"), A("font-family", "Segoe UI, Arial, sans-serif"), A("font-size", N(Scene.Font)),
@@ -61,8 +64,9 @@ public static class Export
         {
             var style = p.Form switch
             {
-                "question" => "rhombus;fillColor=#fff3dc;strokeColor=#d9912b;", "start" => "ellipse;fillColor=#dff5e8;strokeColor=#2f9e63;", "end" => "ellipse;fillColor=#fbe3e3;strokeColor=#c94f4f;strokeWidth=4;",
-                "root" or "person" => "rounded=1;fillColor=#2563b8;strokeColor=#2563b8;fontColor=#ffffff;fontStyle=1;", "item" => "rounded=1;arcSize=40;fillColor=#ffffff;strokeColor=#4a83cc;", "branch" => "rounded=1;arcSize=40;fillColor=#e8f1fd;strokeColor=#4a83cc;fontStyle=1;", _ => "rounded=1;fillColor=#e8f1fd;strokeColor=#4a83cc;",
+                "label" => "text;align=left;verticalAlign=middle;", "tick" => "text;align=center;", "critical" => "rounded=1;fillColor=#f0a94a;strokeColor=#c77f1c;", "bar" => "rounded=1;fillColor=#7fb0ec;strokeColor=#4a83cc;", "story" => "rounded=1;fillColor=#ffffff;strokeColor=#4a83cc;",
+                "question" or "milestone" => "rhombus;fillColor=#fff3dc;strokeColor=#d9912b;", "start" => "ellipse;fillColor=#dff5e8;strokeColor=#2f9e63;", "end" => "ellipse;fillColor=#fbe3e3;strokeColor=#c94f4f;strokeWidth=4;",
+                "root" or "person" or "activity" => "rounded=1;fillColor=#2563b8;strokeColor=#2563b8;fontColor=#ffffff;fontStyle=1;", "item" => "rounded=1;arcSize=40;fillColor=#ffffff;strokeColor=#4a83cc;", "branch" => "rounded=1;arcSize=40;fillColor=#e8f1fd;strokeColor=#4a83cc;fontStyle=1;", _ => "rounded=1;fillColor=#e8f1fd;strokeColor=#4a83cc;",
             };
             var lane = s.Bands.ToList().FindIndex(b => p.MiddleY >= b.Y && p.MiddleY <= b.Y + b.H); var top = lane < 0 ? 0 : s.Bands[lane].Y;
             root.Add(new XElement("mxCell", new XAttribute("id", p.Key), new XAttribute("value", FullText(d, p)), new XAttribute("style", style + "whiteSpace=wrap;html=0;fontSize=14;"), new XAttribute("vertex", "1"), new XAttribute("parent", lane < 0 ? "1" : $"lane{lane}"),
@@ -78,7 +82,7 @@ public static class Export
         return Text(new("mxfile", new XAttribute("host", "AURA"), new XElement("diagram", new XAttribute("id", "aura"), new XAttribute("name", d.Title), new XElement("mxGraphModel", new XAttribute("grid", "1"), new XAttribute("gridSize", "10"), new XAttribute("page", "0"), root))));
     }
     // Sem o corte de linhas feito para a tela: lá a caixa pode crescer.
-    private static string FullText(Diagram d, Shape p) => p.Key == "root" ? d.Title : p.Key[0] == 'n' && int.TryParse(p.Key[1..], out var id) ? d.Nodes[id - 1].Text : "";
+    private static string FullText(Diagram d, Shape p) => p.Key == "root" ? d.Title : d.Kind == DiagramKind.Schedule ? p.Key[0] == 't' ? d.Nodes[int.Parse(p.Key[1..]) - 1].Text : string.Join(' ', p.Lines) : p.Key[0] == 'n' && int.TryParse(p.Key[1..], out var id) ? d.Nodes[id - 1].Text : "";
 
     private static string ToBpmn(Diagram d, Scene s)
     {
@@ -113,6 +117,16 @@ public static class Export
             s.Bands.Count > 0 ? new XElement(b + "collaboration", new XAttribute("id", "colaboracao"), new XElement(b + "participant", new XAttribute("id", "piscina"), new XAttribute("name", d.Title), new XAttribute("processRef", "processo"))) : null, process, new XElement(di + "BPMNDiagram", new XAttribute("id", "diagrama"), plane)));
     }
 
+    private static string ToSheet(Diagram d, string language)
+    {
+        // Ponto e vírgula é o que o Excel em português espera. Célula que começa como fórmula ganha um apóstrofo: vira texto.
+        static string Cell(string s) { s = s.Length > 0 && s[0] is '=' or '+' or '-' or '@' or '\t' ? "'" + s : s; return s.IndexOfAny([';', '"', '\n', ',']) >= 0 ? $"\"{s.Replace("\"", "\"\"")}\"" : s; }
+        static string Row(params string[] cells) => string.Join(';', cells.Select(Cell)) + "\r\n"; string Day(DateOnly x) => x.ToString(language == Lang.English ? "yyyy-MM-dd" : "dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture); string Say(string pt, string en) => Lang.Pick(language, pt, en);
+        if (d.Kind == DiagramKind.Stories) return Row(Say("História", "Summary"), Say("Atividade", "Activity"), Say("Entrega", "Release")) + string.Concat(d.Nodes.Where(n => n.Parent > 0).OrderBy(n => d.Releases.ToList().IndexOf(n.Who ?? "")).Select(n => Row(n.Text, d.Nodes[n.Parent - 1].Text, n.Who ?? "")));
+        return Row("N", Say("Tarefa", "Task"), Say("Responsável", "Owner"), Say("Dias úteis", "Workdays"), Say("Início", "Start"), Say("Fim", "End"), Say("Depende de", "Depends on"), Say("Atrasa o fim", "Critical"))
+            + string.Concat(Schedule.Of(d).Select(p => Row($"{p.Task.Id}", p.Task.Text, p.Task.Who ?? "", $"{p.Task.Days}", Day(p.From), Day(p.To), string.Join(" ", d.Links.Where(l => l.To == p.Task.Id).Select(l => l.From)), p.Critical ? Say("sim", "yes") : Say("não", "no"))));
+    }
+
     private static string ToMermaid(Diagram d, string language)
     {
         // Entre aspas, só estes sinais ainda teriam sentido para o Mermaid.
@@ -127,6 +141,17 @@ public static class Export
         if (d.Kind == DiagramKind.Mind)
         {
             s.Append($"mindmap\n  c((\"{Q(d.Title)}\"))\n"); foreach (var n in d.Nodes.Where(n => n.Parent == 0)) { s.Append($"    n{n.Id}[\"{Q(n.Text)}\"]\n"); foreach (var i in d.Nodes.Where(i => i.Parent == n.Id)) s.Append($"      n{i.Id}[\"{Q(i.Text)}\"]\n"); } return s.ToString();
+        }
+        if (d.Kind == DiagramKind.Stories)
+        {
+            s.Append($"mindmap\n  c((\"{Q(d.Title)}\"))\n"); foreach (var a in d.Nodes.Where(n => n.Parent == 0)) { s.Append($"    n{a.Id}[\"{Q(a.Text)}\"]\n"); foreach (var h in d.Nodes.Where(h => h.Parent == a.Id)) s.Append($"      n{h.Id}[\"{Q(h.Who ?? "")}: {Q(h.Text)}\"]\n"); } return s.ToString();
+        }
+        if (d.Kind == DiagramKind.Schedule)
+        {
+            // Aqui o Mermaid não tem aspas: os sinais que ele usa saem do nome.
+            static string Plainly(string t) => string.Concat(t.Select(c => c is ':' or ';' or '#' or ',' or '<' or '>' or '%' or '`' ? ' ' : c)).Trim();
+            s.Append("gantt\n    dateFormat YYYY-MM-DD\n    axisFormat %d/%m\n    section ").Append(Lang.Pick(language, "Tarefas", "Tasks")).Append('\n');
+            foreach (var p in Schedule.Of(d)) s.Append($"    T{p.Task.Id} {Plainly(p.Task.Text)} :{(p.Task.Days == 0 ? "milestone, " : p.Critical ? "crit, " : "")}t{p.Task.Id}, {p.From:yyyy-MM-dd}, {(p.Task.Days == 0 ? "0d" : p.To.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))}\n"); return s.ToString();
         }
         s.Append("flowchart LR\n"); string Shape(Node n) => n.Question ? $"n{n.Id}{{\"{Q(n.Text)}\"}}" : $"n{n.Id}[\"{Q(n.Text)}\"]"; string[] people = [.. d.Nodes.Select(n => n.Who).OfType<string>().Distinct()]; if (people.Length < 2) people = [];
         for (var i = 0; i < people.Length; i++) { s.Append($"    subgraph r{i}[\"{Q(people[i])}\"]\n"); foreach (var n in d.Nodes.Where(n => n.Who == people[i])) s.Append("        ").Append(Shape(n)).Append('\n'); s.Append("    end\n"); }

@@ -81,7 +81,10 @@ if (part == "diagramas")
         ("flow", "desenha o fluxo de aprovação de compras", false), (null, "agora coloca o jurídico conferindo o contrato quando passar de dez mil reais", true),
         ("flow", "desenha o processo: o cliente abre o chamado, o suporte analisa, se for erro manda pro desenvolvimento corrigir e o QA testa, se o teste falhar volta pro desenvolvimento, senão publica e avisa o cliente. Se não for erro o suporte responde e encerra", false),
         ("sequence", "faz um diagrama de sequência do login com conta Google no nosso portal", false), ("mind", "monta um mapa mental sobre riscos de lançar um aplicativo de delivery", false),
-        ("structure", "desenha o organograma: a Ana é a diretora, abaixo dela o Bruno de produto e a Carla de tecnologia, e a Carla tem dois desenvolvedores, Davi e Eva", false), (null, "desenha um cachorro", false), (null, "desenha como funciona uma sprint do scrum", false),
+        ("structure", "desenha o organograma: a Ana é a diretora, abaixo dela o Bruno de produto e a Carla de tecnologia, e a Carla tem dois desenvolvedores, Davi e Eva", false), ("stories", "cria um mapa de histórias de um aplicativo de agendamento para barbearia", false), (null, "inclui avaliação do barbeiro na segunda entrega", true),
+        ("schedule", "monta o cronograma do lançamento de um site: levantamento uma semana, desenho das telas oito dias, depois programação três semanas, textos em paralelo com a programação, testes uma semana e publicação", false), (null, "coloca uma etapa de treinamento do cliente de dois dias antes de publicar", true),
+        ("schedule", "faz um cronograma para organizar um treinamento interno de scrum", false),
+        (null, "desenha um cachorro", false), (null, "desenha como funciona uma sprint do scrum", false),
     ];
     foreach (var (kind, said, change) in orders.Where(o => args[3] == "." || args[3].Split('|').Any(o.Said.Contains)))
     {

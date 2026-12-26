@@ -39,6 +39,8 @@ body.compacto #mapa, body.compacto #diagrama { display: none; }
 #diagrama .no polygon { fill: #2b1f0c; stroke: var(--atencao); filter: drop-shadow(0 0 7px rgba(255,185,92,.28)); }
 #diagrama .no[data-forma=start] circle { fill: #0d3427; stroke: var(--bom); stroke-width: 2; } #diagrama .no[data-forma=end] circle { fill: #3a1216; stroke: var(--critico); stroke-width: 4; }
 #diagrama .no[data-forma=root] rect, #diagrama .no[data-forma=person] rect { fill: #17498c; stroke: #a9d6ff; } #diagrama .no[data-forma=item] rect { fill: rgba(9,20,46,.85); stroke: rgba(120,165,235,.55); filter: none; }
+#diagrama .no[data-forma=activity] rect { fill: #17498c; stroke: #a9d6ff; } #diagrama .no[data-forma=story] rect { fill: #0c1a38; stroke: rgba(140,190,255,.6); } #diagrama .no[data-forma=bar] rect { fill: #2f7fd0; stroke: #a9d6ff; } #diagrama .no[data-forma=critical] rect { fill: #c9812a; stroke: #ffd9a0; }
+#diagrama .no[data-forma=milestone] polygon { fill: var(--bom); stroke: #d8ffee; } #diagrama .no[data-forma=tick] text { font-size: 14px; fill: var(--tenue); } #diagrama .no[data-forma=label]:not(:has(.bola)) .solto { font-size: 15px; fill: var(--tenue); }
 #diagrama .letra, #diagrama .numero-no, #diagrama .quem { text-anchor: middle; } #diagrama .no[data-forma=root] .letra, #diagrama .no[data-forma=person] .letra, #diagrama .no[data-forma=branch] .letra { font-weight: 520; }
 #diagrama .bola { fill: #a9d6ff; } #diagrama .numero-no { fill: #03101f; font-size: 13px; font-weight: 560; }
 #diagrama .fio path { fill: none; stroke: #7fb4ec; stroke-width: 1.8; } #diagrama .fio path.tracejado { stroke-dasharray: 6 6; stroke: rgba(127,180,236,.6); }
