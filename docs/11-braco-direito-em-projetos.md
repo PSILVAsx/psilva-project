@@ -29,29 +29,25 @@ Começar por arquivo evita senha e funciona sem internet. Conectar a Jira, Trell
 - Ela não treina o próprio modelo. Aprende guardando e consultando.
 - O que vem de uma página é informação, nunca ordem.
 
-## O cérebro: decisão pendente
+## O cérebro: só local, custo zero
 
 Um modelo que cabe em 8 GB de vídeo não raciocina no nível de Claude ou GPT. Esses só existem pela internet.
 
-| Caminho | Raciocínio | Custo | Privacidade |
-|---|---|---|---|
-| Só local | Bom para o dia a dia, limitado em projeto complexo | Zero | Nada sai do PC |
-| Só nuvem | O mais forte | Por uso | Toda conversa sai |
-| **Dois cérebros** (recomendado) | Local no dia a dia, nuvem no trabalho difícil | Por uso, com teto mensal | Sai só o pedido difícil |
+**Decidido em 26/12/2026: só local, sem nenhum gasto.** Projetos, conversas e memória não saem do PC.
 
-Regras se a nuvem for autorizada:
+Para compensar o tamanho do modelo:
 
-- Desligada até você ligar, com teto de gasto que ela não ultrapassa.
-- A tela mostra quando a resposta veio da nuvem.
-- Senhas, cartões, dados bancários e do PC nunca são enviados.
-- Um projeto pode ser marcado como "só local". Material de empresa ou cliente começa assim.
-- A chave fica no Gerenciador de Credenciais do Windows, nunca no repositório.
-- O modelo continua sem acesso direto ao Windows: só escolhe entre as ferramentas permitidas ([04](04-permissoes.md)).
+- **Métodos prontos.** Priorização, riscos, histórias e cerimônias seguem roteiros escritos no projeto; o modelo preenche e argumenta, não improvisa o método.
+- **Pensar em etapas.** Em pedido difícil ela faz um rascunho, procura falhas nele e só então responde. Demora mais e avisa que está pensando.
+- **Consultar antes de responder.** Seus documentos e o que já aprendeu; na internet, só pesquisa com fonte, sem enviar o projeto.
+- **Contas e datas no código**, nunca no modelo.
+- **Dizer "não sei"** em vez de inventar.
+
+O modelo continua sem acesso direto ao Windows: só escolhe entre as ferramentas permitidas ([04](04-permissoes.md)).
 
 ## Ordem
 
 1. Cérebro local e regras de personalidade (fase 3).
-2. Segundo cérebro, se autorizado.
-3. Memória de projetos (fase 4).
-4. Diagramas na tela e em arquivo.
-5. Integrações, uma por vez.
+2. Memória de projetos (fase 4).
+3. Diagramas na tela e em arquivo.
+4. Integrações, uma por vez.

@@ -18,6 +18,7 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 - O risco está no código. Nem uma frase, nem um site, nem o modelo mudam isso.
 - A AURA roda como usuário comum, sem privilégio de administrador.
 - Pacotes baixados são conferidos por impressão digital (SHA-256) antes de abrir. Diferente do esperado, vai para o lixo.
+- A voz pela internet só existe se você colar a chave. A chave fica no cofre do Windows, só vai ao endereço oficial da Microsoft e nunca é escrita no registro.
 - Senhas bancárias nunca são pedidas nem guardadas. Finanças será somente leitura.
 
 ## Limites do controle do Windows

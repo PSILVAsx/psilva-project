@@ -12,6 +12,7 @@
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores | MPL 2.0 |
 | [NAudio](https://github.com/naudio/NAudio) | Microfone e alto-falante | MIT |
 | Microsoft Edge WebView2 | Janela | Licença Microsoft |
+| [Azure Speech](https://azure.microsoft.com/pricing/details/speech/), voz William | Fala pela internet, opcional, com a conta da pessoa | Termos da Microsoft |
 | SQLite, Microsoft.Data.Sqlite | Banco local | Domínio público; MIT |
 | SharpZipLib | Extrai os modelos | MIT |
 | Malha de cabeça do [MakeHuman](https://static.makehumancommunity.org/) e "Face Units" de Mika Suominen | O rosto da tela, com ajustes próprios | CC0 (domínio público) |

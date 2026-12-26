@@ -35,6 +35,8 @@ public class DesktopIntentTests
     [InlineData("troca para a voz 3", "voice.choose item=3")]
     [InlineData("volta para a voz original", "voice.choose item=0")]
     [InlineData("troca de voz", "voice.choose")]
+    [InlineData("usa a voz William", "voice.choose item=4")]
+    [InlineData("volta para a voz do William", "voice.choose item=4")]
     [InlineData("use voice one", "voice.choose item=1")]
     // Mídia
     [InlineData("pausa a música", "media.pause")]

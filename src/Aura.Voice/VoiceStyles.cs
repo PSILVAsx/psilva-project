@@ -16,7 +16,11 @@ public sealed record VoiceStyle(string Portuguese, string English, int Slot, flo
         new("equilibrada", "balanced", 0, 1.10f, true, (9, .6f), (7, .4f)),
         new("ágil", "brisk", 2, 1.14f, true, (7, .5f), (6, .5f)),
         new("mais grave", "deeper", 1, 1.04f, true, (9, .5f), (6, .5f)),
+        new("William", "William", 8, 1.08f, false) { Online = true },
     ];
+    /// <summary>Vem da internet, se a pessoa ativou. Sem resposta, fala com os valores locais ao lado.</summary>
+    public bool Online { get; init; }
+    public static int William { get; } = Array.FindIndex(All, v => v.Online);
 
     private const int Voices = 10, Header = 48, Timbre = 50 * 256, Rhythm = 8 * 16;
 

@@ -5,8 +5,8 @@ using SherpaOnnx;
 
 namespace Aura.Voice;
 
-/// <summary>Fala e efeitos sonoros. Uma só voz, a mesma em todos os idiomas.</summary>
-public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder, Action<double> level, TimeSpan idle, int threads, int style = 0) : IVoice, IDisposable
+/// <summary>Fala e efeitos sonoros. Uma só voz por vez, a mesma em todos os idiomas. Se a da internet falhar, a local assume.</summary>
+public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder, Action<double> level, TimeSpan idle, int threads, int style = 0, OnlineVoice? online = null) : IVoice, IDisposable
 {
     private volatile int _style = Math.Clamp(style, 0, VoiceStyle.All.Length - 1);
     /// <summary>Qual das vozes de <see cref="VoiceStyle.All"/>. Vale a partir da próxima fala.</summary>
@@ -22,7 +22,13 @@ public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder
         finally { level(0); }
     }
 
-    internal Task<(float[] Samples, int Rate)> SynthesizeAsync(string text, string language, CancellationToken cancellation) =>
+    internal async Task<(float[] Samples, int Rate)> SynthesizeAsync(string text, string language, CancellationToken cancellation)
+    {
+        if (VoiceStyle.All[_style].Online && online is not null && await online.SynthesizeAsync(Pronunciation.Prepare(text, language), language, cancellation) is { } remote) return (remote, OnlineVoice.Rate);
+        return await LocalAsync(text, language, cancellation);
+    }
+
+    private Task<(float[] Samples, int Rate)> LocalAsync(string text, string language, CancellationToken cancellation) =>
         _tts.UseAsync(tts =>
         {
             var voice = VoiceStyle.All[_style];

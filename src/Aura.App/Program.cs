@@ -1,6 +1,7 @@
 using Aura.Core;
 using Aura.Core.Assistant;
 using Aura.Core.Display;
+using Aura.Voice;
 
 namespace Aura.App;
 
@@ -53,9 +54,26 @@ internal sealed class AuraContext : ApplicationContext
         mute.CheckedChanged += (_, _) => { if (_aura is not null) _aura.Microphone.Muted = mute.Checked; _tray.Icon = AuraIcon.Create(32, mute.Checked); };
         var startup = new ToolStripMenuItem("Iniciar com o Windows") { CheckOnClick = true, Checked = Startup.Enabled };
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
-        menu.Items.AddRange([mute, startup, new ToolStripSeparator()]);
+        var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam());
+        menu.Items.AddRange([mute, startup, william, new ToolStripSeparator()]);
         menu.Items.Add("Sair", null, (_, _) => ExitThread());
         return menu;
+    }
+
+    /// <summary>Única coisa digitada na AURA: a chave da voz, que não se diz em voz alta.</summary>
+    private void ActivateWilliam()
+    {
+        using var form = new SpeechKeyForm(); var answer = form.ShowDialog();
+        if (answer is not (DialogResult.OK or DialogResult.Abort)) return;
+        try
+        {
+            var voice = answer == DialogResult.OK ? VoiceStyle.William : 0;
+            if (answer == DialogResult.OK) SpeechKey.Save(form.Account); else SpeechKey.Delete();
+            Settings.Change(s => s with { Voice = voice });
+            if (_aura is null) return;
+            _aura.Online.Retry(); _aura.Mouth.Style = voice;
+        }
+        catch (Exception e) { Log.Write("Chave da voz não foi alterada: " + e.Message); MessageBox.Show("O Windows não deixou alterar a chave. " + e.Message, "AURA", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
     }
 
     private async Task StartAsync(bool background)

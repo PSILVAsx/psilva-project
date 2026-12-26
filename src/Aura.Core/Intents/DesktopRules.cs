@@ -13,7 +13,7 @@ public sealed partial class IntentRouter
     private static readonly Rule[] Desktop =
     [
         // ---- A voz dela
-        R("voice.choose", @"^(?:(?:usa|use|usar|coloca|bota|poe|troca|muda|mude|volt|quero|switch|change|set)\w* )?(?:(?:pr[ao]|para|a|sua|de|com|to|the|your) )*(?:(?:voz|voice)(?: (?:numero|number))? (?<n>original|normal|um|uma|dois|duas|tres|quatro|one|two|three|four|\d)|(?<n>primeira|segunda|terceira|first|second|third|original) (?:voz|voice))$", m => new() { ["item"] = m.Groups["n"].Value is "original" or "normal" ? 0 : SpokenNumber.In(m.Groups["n"].Value) ?? 0 }),
+        R("voice.choose", @"^(?:(?:usa|use|usar|coloca|bota|poe|troca|muda|mude|volt|quero|switch|change|set)\w* )?(?:(?:pr[ao]|para|a|sua|de|com|to|the|your) )*(?:(?:voz|voice)(?: (?:numero|number|do))? (?<n>original|normal|um|uma|dois|duas|tres|quatro|one|two|three|four|william|\d)|(?<n>primeira|segunda|terceira|first|second|third|original) (?:voz|voice))$", m => new() { ["item"] = m.Groups["n"].Value switch { "original" or "normal" => 0, "william" => 4, var n => SpokenNumber.In(n) ?? 0 } }),
         R("voice.choose", @"^(?:troca|troque|muda|mude|outra|change|switch|another)(?: (?:a|de|sua|the|your))* (?:voz|voice)$", _ => []),
 
         // ---- Som

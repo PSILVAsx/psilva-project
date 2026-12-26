@@ -45,10 +45,12 @@ public static class InterfaceTools
         yield return new DelegateTool(new("voice.choose", "trocar a voz da AURA", Risk.Reversible)
         { Parameters = [new("item", "número da voz; sem número, a seguinte", ParameterKind.Number) { Min = 0, Max = 20 }] }, c =>
         {
-            var item = (int)(c.Number("item") ?? (voices.Current + 1) % voices.Count);
+            var next = (voices.Current + 1) % voices.Count; while (!voices.Available(next)) next = (next + 1) % voices.Count;
+            var item = (int)(c.Number("item") ?? next);
             if (item >= voices.Count) return new(false, c.Say($"Tenho as vozes de um a {voices.Count - 1}, e a original.", $"I have voices one to {voices.Count - 1}, and the original."));
-            voices.Choose(item);
             var name = voices.NameOf(item, c.Language);
+            if (!voices.Available(item)) return new(false, c.Say($"A voz {name} ainda não foi ativada. Clique com o botão direito no meu ícone, ao lado do relógio, e escolha voz {name}.", $"The {name} voice isn't activated yet. Right-click my icon, next to the clock, and choose it."));
+            voices.Choose(item);
             return new(true, item == 0 ? c.Say("Voltei para a voz original.", "Back to the original voice.") : c.Say($"Esta é a voz {item}, {name}. Se preferir outra, é só pedir.", $"This is voice {item}, {name}. If you prefer another, just ask."));
         });
 

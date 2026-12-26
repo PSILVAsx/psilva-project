@@ -21,15 +21,17 @@ public sealed class Composition : IDisposable
 
     public WasapiMicrophone Microphone { get; } = new();
     public Mouth Mouth { get; }
+    public OnlineVoice Online { get; }
     public AuraSession Session { get; }
     private readonly List<IDisposable> _owned = [];
 
-    private sealed class Voices(Func<Mouth> mouth) : IVoiceChoice
+    private sealed class Voices(Func<Mouth> mouth, OnlineVoice online) : IVoiceChoice
     {
         public int Count => VoiceStyle.All.Length;
         public int Current => mouth().Style;
         public string NameOf(int index, string language) => Lang.Pick(language, VoiceStyle.All[index].Portuguese, VoiceStyle.All[index].English);
         public void Choose(int index) { mouth().Style = index; Settings.Change(s => s with { Voice = index }); }
+        public bool Available(int index) => !VoiceStyle.All[index].Online || online.Configured;
     }
 
     public Composition(Settings settings, IDisplay display, IShell shell)
@@ -41,7 +43,8 @@ public sealed class Composition : IDisposable
         var database = Own(new AuraDatabase(Path.Combine(Settings.Folder, "aura.db")));
         var router = new IntentRouter(database);
         var programs = new StartMenu(); var clock = TimeProvider.System;
-        var executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. Control(programs, clock)], new PermissionPolicy(), database);
+        Online = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), SpeechKey.Load, new(Path.Combine(Settings.Folder, "voz-uso.txt"), OnlineVoice.FreeLetters, clock), clock, Log.Write);
+        var executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. Control(programs, clock)], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
         Own(Microphone);
@@ -49,7 +52,7 @@ public sealed class Composition : IDisposable
         var detector = Own(new WakeWordDetector(Listening, Path.Combine(Listening, "aura.nome")));
         var ears = Own(new Ears(Microphone, detector, recognizers, Path.Combine(Listening, "silero_vad.onnx"),
             (text, language) => IntentRouter.Normalize(text).Length == 0 || router.Interpret(text, language) is not null || IntentRouter.YesOrNo(text) is not null, Level));
-        Mouth = Own(new Mouth(Own(new WasapiSpeaker()), Models, Sounds, Level, idle, threads, settings.Voice));
+        Mouth = Own(new Mouth(Own(new WasapiSpeaker()), Models, Sounds, Level, idle, threads, settings.Voice, Online));
         Session = new AuraSession(ears, Mouth, display, router, executor);
     }
 

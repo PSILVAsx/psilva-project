@@ -1,6 +1,6 @@
 # AURA
 
-Assistente pessoal por voz para Windows. Roda no seu computador, sem nuvem e sem custo.
+Assistente pessoal por voz para Windows. Roda no seu computador e sem custo. A única parte que pode usar a internet para falar é a voz William, opcional: envia só o texto da resposta, nunca o microfone.
 
 A tela começa vazia: só um rosto feito de luz, que pisca, olha em volta e fala mexendo a boca. Conforme você pergunta, os painéis nascem ao lado dele. Tudo por voz.
 

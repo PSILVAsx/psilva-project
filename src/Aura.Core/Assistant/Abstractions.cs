@@ -22,6 +22,8 @@ public interface IVoiceChoice
     int Current { get; }
     string NameOf(int index, string language);
     void Choose(int index);
+    /// <summary>Falso enquanto a voz depender de algo que a pessoa ainda não ativou.</summary>
+    bool Available(int index) => true;
 }
 
 public interface IVoice

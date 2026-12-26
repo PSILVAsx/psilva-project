@@ -53,7 +53,9 @@ public class VoiceStyleTests
     public void EveryStyleCanBeAskedByNumber()
     {
         Assert.Equal((0, 8), (Array.FindIndex(VoiceStyle.All, s => !s.Finished), VoiceStyle.All[0].Slot));
-        Assert.All(VoiceStyle.All.Skip(1), s => { Assert.InRange(s.Slot, 0, 2); Assert.Equal(1f, s.Mix.Sum(m => m.Share), 3); });
-        Assert.Equal(VoiceStyle.All.Length, VoiceStyle.All.Select(s => s.Slot).Distinct().Count());
+        var local = VoiceStyle.All.Where(s => !s.Online).ToArray();
+        Assert.All(local.Skip(1), s => { Assert.InRange(s.Slot, 0, 2); Assert.Equal(1f, s.Mix.Sum(m => m.Share), 3); });
+        Assert.Equal(local.Length, local.Select(s => s.Slot).Distinct().Count());
+        Assert.Equal(4, VoiceStyle.William); Assert.Equal(VoiceStyle.All[0].Slot, VoiceStyle.All[4].Slot);   // "voz William" é a 4; sem internet, fala a original
     }
 }

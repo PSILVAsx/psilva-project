@@ -1,6 +1,6 @@
 # 7. Voz e palavra de ativação
 
-Tudo roda no seu computador. O áudio não é gravado nem enviado.
+A escuta roda toda no seu computador: o áudio do microfone não é gravado nem enviado. A fala também é local, a não ser que você ative a voz William.
 
 ```mermaid
 flowchart LR
@@ -87,6 +87,21 @@ A versão 2, usada antes, engolia palavras em frases curtas ("Volume em quarenta
 | Piper "cadu" (só português) | 0 de 24 | 1,0% |
 
 São usados 5 passos de cálculo: a mesma nota de naturalidade de 8 passos, em 0,19 s por segundo de fala em vez de 0,28 s (4 linhas de processamento, no servidor de desenvolvimento).
+
+### A voz William, pela internet
+
+Escolhida por você em 26/12/2026, depois de recusar as vozes locais testadas. É a `en-AU-WilliamMultilingualNeural`, da Microsoft, 15% mais rápida e com pausas de no máximo 0,18 s.
+
+| Pergunta | Resposta |
+|---|---|
+| O que sai do PC? | Só o texto que ela vai falar. O microfone, nunca |
+| Quanto custa? | Zero no plano F0 (500 mil letras por mês). A AURA para em 450 mil e volta no mês seguinte |
+| E sem internet? | Se não responder em 4 s, a voz local fala, e ela só tenta de novo depois de 2 min |
+| Como ativa? | Ícone ao lado do relógio, botão direito, "Voz William...", colar chave e região |
+
+**Por que com conta.** O serviço de leitura do navegador Edge toca a mesma voz sem conta, mas só aceita o próprio Edge: usá-lo exigiria fingir ser o navegador e gerar a chave de proteção dele. Descartado. Pelo caminho normal de aplicativos (WebView2), um Windows de teste ofereceu 3 vozes, todas antigas e nenhuma William.
+
+**O que falta provar:** a fala com uma chave de verdade e o tempo de resposta no seu PC. Os testes usam um servidor simulado.
 
 ### As vozes
 

@@ -67,6 +67,13 @@ internal static class SelfTest
                 }));
             });
         }
+        Step("Cofre da chave da voz", () =>
+        {
+            using (var form = new SpeechKeyForm()) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-chave.png")); form.Hide(); }
+            if (SpeechKey.Load() is not null) return "já existe uma chave; não mexi nela";
+            var sample = new SpeechAccount(new string('x', 32), "brazilsouth"); SpeechKey.Save(sample); var read = SpeechKey.Load(); SpeechKey.Delete();
+            return read == sample && SpeechKey.Load() is null ? "guarda, lê e apaga" : throw new InvalidOperationException("a chave lida não é a guardada");
+        });
         if (args.Contains("--controle")) new ControlTest(Step, args.Contains("--instalar")).Run();
         Step("Microfone", () => { using var m = new WasapiMicrophone(); using var limit = new CancellationTokenSource(4000); return $"bloco de {m.ReadAsync(limit.Token).AsTask().GetAwaiter().GetResult().Length} amostras"; }, required: false);
         Window(folder);
