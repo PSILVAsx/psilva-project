@@ -30,26 +30,26 @@ public sealed class LlamaServer : IDisposable
     public const int SharedLayers = 14;
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
-    private readonly string? _stateFolder; private readonly string _model; private string? _ready;
+    private const string State = "estado"; private readonly string _stateFolder; private readonly string _model; private string? _ready;
 
     /// <param name="gpuLayers">Quantas camadas do modelo moram na placa de vídeo. Zero: tudo na memória comum, com o processador pensando.</param>
     /// <param name="adopt">Amarra o processo ao aplicativo, para não sobrar se ele cair.</param>
-    public static LlamaServer Start(string program, string model, int threads, int gpuLayers, TimeSpan patience, Action<Process>? adopt = null, string? stateFolder = null)
+    public static LlamaServer Start(string program, string model, int threads, int gpuLayers, TimeSpan patience, Action<Process>? adopt = null)
     {
-        var server = new LlamaServer(program, model, threads, gpuLayers, adopt, stateFolder);
+        var server = new LlamaServer(program, model, threads, gpuLayers, adopt);
         try { server.WaitUntilReady(patience); return server; } catch { server.Dispose(); throw; }
     }
 
-    private LlamaServer(string program, string model, int threads, int gpuLayers, Action<Process>? adopt, string? stateFolder)
+    private LlamaServer(string program, string model, int threads, int gpuLayers, Action<Process>? adopt)
     {
         int port; using (var probe = new TcpListener(IPAddress.Loopback, 0)) { probe.Start(); port = ((IPEndPoint)probe.LocalEndpoint).Port; }
         var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
         var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(program)! };
         // "-ctxcp 2": o padrão guarda 32 cópias do estado da conversa, 50 MB cada.
         // "-lm none": sem isso o arquivo do modelo e a cópia preparada para o processador ficam os dois na memória.
-        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "-lm", "none", "--cache-ram", "0", "-ctxcp", "2", "--offline", "--no-ui", "--no-slots", "-lv", "2" }) start.ArgumentList.Add(a);
-        if (stateFolder is not null) { start.ArgumentList.Add("--slot-save-path"); start.ArgumentList.Add(Path.TrimEndingDirectorySeparator(stateFolder) + Path.DirectorySeparatorChar); }
-        (_stateFolder, _model) = (stateFolder, Path.GetFileName(model));
+        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "-lm", "none", "--cache-ram", "0", "-ctxcp", "2", "--offline", "--no-ui", "--no-slots", "-lv", "2", "--slot-save-path", State }) start.ArgumentList.Add(a);
+        // O caminho é relativo à pasta do motor: ele não abre pastas com acento, e o nome do usuário pode ter.
+        _stateFolder = Directory.CreateDirectory(Path.Combine(start.WorkingDirectory, State)).FullName; _model = Path.GetFileName(model);
         start.Environment["LLAMA_API_KEY"] = key;                     // por variável: argumentos aparecem no Gerenciador de Tarefas
         _process = Process.Start(start) ?? throw new InvalidOperationException("O motor do cérebro não abriu.");
         // Pensar ocupa vários núcleos: abaixo do normal, o jogo ou o trabalho aberto passa na frente.
@@ -80,7 +80,7 @@ public sealed class LlamaServer : IDisposable
     /// </summary>
     public async Task PrepareAsync(string system, CancellationToken cancellation)
     {
-        if (_ready == system || _stateFolder is null) return;
+        if (_ready == system) return;
         const string mark = "\u241E", turn = "<|im_start|>";
         var template = await PostAsync("apply-template", new JsonObject { ["messages"] = new JsonArray(Message(new("system", system)), Message(new("user", mark))) }, cancellation);
         var prefix = template.GetProperty("prompt").GetString()!; prefix = prefix[..prefix.IndexOf(mark, StringComparison.Ordinal)];

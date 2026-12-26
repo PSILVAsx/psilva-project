@@ -12,7 +12,6 @@ public sealed record BrainPart(string File, string Url, string Sha256, long Byte
 public sealed class BrainStore(string folder, BrainPart engine, BrainPart model, HttpClient? http = null)
 {
     public const string Program = "llama-server.exe";
-    public string Folder => folder;
     private const long Spare = 5_000_000_000;                                   // o Windows precisa de folga em disco
     private string Engine => Path.Combine(folder, "motor-" + engine.Sha256[..8]);
     public string ProgramPath => Path.Combine(Engine, Program);
@@ -93,7 +92,6 @@ public sealed class BrainStore(string folder, BrainPart engine, BrainPart model,
     public void Remove()
     {
         foreach (var file in new[] { ModelPath, ModelPath + ".parcial", Path.Combine(folder, engine.File), Path.Combine(folder, engine.File + ".parcial") }) File.Delete(file);
-        foreach (var state in Directory.Exists(folder) ? Directory.GetFiles(folder, "inicio-*.bin*") : []) File.Delete(state);
         foreach (var old in Directory.Exists(folder) ? Directory.GetDirectories(folder, "motor-*") : []) Directory.Delete(old, true);
     }
 }

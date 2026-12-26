@@ -42,7 +42,7 @@ using var store = new AuraDatabase(":memory:"); if (args.ElementAtOrDefault(2) =
     Keep("Prefere ser chamado de Rafa", MemoryKind.Preference); Keep("o cachorro se chama Thor", MemoryKind.Note); Keep("a entrega é dia 20 de janeiro", MemoryKind.Decision, app.Id); Keep("o login vai usar conta Google", MemoryKind.Decision, app.Id); Keep("o fornecedor de pagamento ainda não liberou o ambiente de teste", MemoryKind.Blocker, app.Id);
 }
 var part = args.ElementAtOrDefault(2) ?? "rota"; var watch = Stopwatch.StartNew();
-using var server = LlamaServer.Start(args[0], args[1], 4, 0, TimeSpan.FromMinutes(2), stateFolder: Path.GetDirectoryName(Path.GetFullPath(args[1]))); Console.WriteLine($"{Path.GetFileName(args[1])}: abriu em {watch.Elapsed.TotalSeconds:0.0} s");
+using var server = LlamaServer.Start(args[0], args[1], 4, 0, TimeSpan.FromMinutes(2)); Console.WriteLine($"{Path.GetFileName(args[1])}: abriu em {watch.Elapsed.TotalSeconds:0.0} s");
 var probe = new Probe(server); var mind = new LocalMind(probe, () => tools, TimeProvider.System, part == "memoria" ? store.Brief : null); var hits = 0;
 // Mede o que a pessoa sente: quando sai a primeira frase, e quando tudo termina.
 var first = 0d;

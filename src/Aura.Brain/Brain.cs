@@ -19,7 +19,7 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
     public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null)
     {
         (_store, _log) = (store, log); _mind = new(this, tools, clock, knowledge);
-        _server = new(() => { var watch = Stopwatch.StartNew(); var s = WithOrWithoutGpu(gpuLayers, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt, store.Folder), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s"); return s; }, idle);
+        _server = new(() => { var watch = Stopwatch.StartNew(); var s = WithOrWithoutGpu(gpuLayers, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s"); return s; }, idle);
     }
 
     /// <summary>Placa ocupada por um jogo ou sem driver: abre de novo, só com o processador.</summary>
