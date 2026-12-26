@@ -75,7 +75,7 @@ internal static class SelfTest
             Step("Pensar", () =>
             {
                 ToolDefinition[] known = [new("volume.set", "definir o volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number) { Required = true, Min = 0, Max = 100 }] }];
-                using var brain = new LocalBrain(Composition.BrainFiles, () => known, TimeProvider.System, TimeSpan.FromMinutes(5), Environment.ProcessorCount, 0, t => Say("Registro", t), ChildProcesses.Adopt);
+                using var brain = new LocalBrain(Composition.BrainFiles, () => known, TimeProvider.System, TimeSpan.FromMinutes(5), Environment.ProcessorCount, LlamaServer.SharedLayers, t => Say("Registro", t), ChildProcesses.Adopt);
                 var w = Stopwatch.StartNew(); var use = brain.ThinkAsync(new("deixa o som pela metade", "pt"), _ => { }, default).GetAwaiter().GetResult(); var first = w.Elapsed.TotalSeconds;
                 if (use.Call?.Tool != "volume.set") throw new InvalidOperationException("não escolheu o volume: " + use.Answer?.Speech);
                 w.Restart(); var talk = brain.ThinkAsync(new("o que é uma sprint?", "pt"), _ => { }, default).GetAwaiter().GetResult();

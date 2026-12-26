@@ -22,6 +22,8 @@ public interface ILanguageModel { Task<string> CompleteAsync(ChatRequest request
 public sealed class LlamaServer : IDisposable
 {
     public const int Context = 8192;
+    /// <summary>14 das 32 camadas na placa: tira 2,6 GB da memória comum e o processador ainda faz a maior parte.</summary>
+    public const int SharedLayers = 14;
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
 
@@ -38,8 +40,9 @@ public sealed class LlamaServer : IDisposable
         int port; using (var probe = new TcpListener(IPAddress.Loopback, 0)) { probe.Start(); port = ((IPEndPoint)probe.LocalEndpoint).Port; }
         var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
         var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(program)! };
+        // "-ctxcp 2": o padrão guarda 32 cópias do estado da conversa, 50 MB cada.
         // "-lm none": sem isso o arquivo do modelo e a cópia preparada para o processador ficam os dois na memória.
-        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "-lm", "none", "--cache-ram", "0", "--offline", "--no-ui", "--no-slots", "-lv", "2" }) start.ArgumentList.Add(a);
+        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "-lm", "none", "--cache-ram", "0", "-ctxcp", "2", "--offline", "--no-ui", "--no-slots", "-lv", "2" }) start.ArgumentList.Add(a);
         start.Environment["LLAMA_API_KEY"] = key;                     // por variável: argumentos aparecem no Gerenciador de Tarefas
         _process = Process.Start(start) ?? throw new InvalidOperationException("O motor do cérebro não abriu.");
         // Pensar ocupa vários núcleos: abaixo do normal, o jogo ou o trabalho aberto passa na frente.

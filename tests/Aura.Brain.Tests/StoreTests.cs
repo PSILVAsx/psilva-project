@@ -57,4 +57,12 @@ public sealed class StoreTests : IDisposable
         var second = await brain.ThinkAsync(new("e um épico", "pt"), _ => { }, default); Assert.Null(second.Call); Assert.Contains("baixa o cérebro", second.Answer!.Speech);
         Assert.All(brain.Tools(), t => Assert.Equal(Risk.Sensitive, t.Definition.Risk)); Assert.Empty(server.Starts);
     }
+
+    [Fact]
+    public void WithoutRoomOnTheGraphicsCardItOpensOnTheProcessor()
+    {
+        var tried = new List<int>(); var log = new List<string>();
+        Assert.Equal(0, LocalBrain.WithOrWithoutGpu(14, n => { tried.Add(n); return n > 0 ? throw new InvalidOperationException("sem memória na placa") : n; }, log.Add)); Assert.Equal([14, 0], tried); Assert.Single(log);
+        Assert.Throws<InvalidOperationException>(() => LocalBrain.WithOrWithoutGpu<int>(0, _ => throw new InvalidOperationException("arquivo ruim"), log.Add));
+    }
 }
