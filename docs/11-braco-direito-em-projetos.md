@@ -1,6 +1,6 @@
 # 11. Braço direito em projetos
 
-Especificação pedida em 26/12/2026. O cérebro local existe ([12](12-cerebro-local.md)) e já segue os métodos abaixo; memória de projetos, diagramas e integrações ainda não.
+Especificação pedida em 26/12/2026. O cérebro local existe ([12](12-cerebro-local.md)) e já segue os métodos abaixo. A memória de projetos também ([13](13-memoria.md)). Diagramas e integrações ainda não.
 
 ## Papel
 

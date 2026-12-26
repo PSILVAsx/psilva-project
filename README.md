@@ -6,7 +6,7 @@ A tela começa vazia: só um rosto feito de luz, que pisca, olha em volta e fala
 
 ## Situação
 
-Três fases prontas para teste: ouvir o nome em português e inglês, cuidar do computador, controlar o Windows e conversar sobre qualquer assunto com um cérebro local. O que vem depois está no [roteiro](docs/08-roteiro.md).
+Prontas para teste: ouvir o nome em português e inglês, cuidar do computador, controlar o Windows conversar sobre qualquer assunto com um cérebro local e lembrar do que você mandar, com projetos, decisões e riscos. O que vem depois está no [roteiro](docs/08-roteiro.md).
 
 ## Instalar
 
@@ -26,6 +26,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 |---|---|
 | "Como está o computador?" | Processador, memória, vídeo |
 | "Como está a temperatura?" | Temperaturas e ventoinhas |
+| "Lembra que...", "Cria o projeto..." | Guarda e organiza ([o que dizer](docs/13-memoria.md)) |
 | "Quais processos pesam mais?" | Quem usa mais memória |
 | "Como estão os discos?" | Espaço e saúde |
 | "Houve algum erro no Windows?" | Erros dos últimos sete dias |
@@ -77,5 +78,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Permissões](docs/04-permissoes.md) | [Roteiro](docs/08-roteiro.md) |
 | [Controle do Windows](docs/09-controle-do-windows.md) | [Projetos parecidos](docs/10-projetos-parecidos.md) |
 | [Braço direito em projetos](docs/11-braco-direito-em-projetos.md) | [Cérebro local](docs/12-cerebro-local.md) |
+| [Memória e projetos](docs/13-memoria.md) | |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).
