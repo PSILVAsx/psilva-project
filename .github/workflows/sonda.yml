@@ -8,7 +8,9 @@ jobs:
     steps:
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh api repos/ggml-org/llama.cpp/releases/latest --jq '"LATEST " + .tag_name + " " + .published_at, (.assets[] | select(.name | test("win.*(vulkan|cuda|cpu).*x64|cudart")) | "ASSET " + .name + " " + (.size|tostring) + " " + .digest + " " + .browser_download_url)'
+          gh api repos/ggml-org/llama.cpp/releases/latest --jq '"LATEST " + .tag_name + " " + .published_at, (.assets[] | select(.name | test("win")) | "ASSET " + .name + " " + (.size|tostring) + " " + .digest + " " + .browser_download_url)'
+          gh api repos/ggml-org/llama.cpp/releases/latest --jq '"TOTAL " + (.assets|length|tostring) + " " + ([.assets[].name]|join(" "))'
+          gh api "repos/ggml-org/llama.cpp/releases?per_page=12" --jq '.[] | "REL " + .tag_name + " " + .published_at + " pre=" + (.prerelease|tostring) + " " + (.assets|length|tostring) + " " + ([.assets[] | select(.name|test("win.*vulkan.*x64")) | .name + " " + (.size|tostring) + " " + .digest]|join(","))'
           $u = gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[] | select(.name | test("win.*vulkan.*x64")) | .browser_download_url'
           Invoke-WebRequest $u -OutFile m.zip; "SHA " + (Get-FileHash m.zip).Hash; Expand-Archive m.zip m
           Get-ChildItem m -Recurse -File | ForEach-Object { "FILE $($_.FullName.Substring((Resolve-Path m).Path.Length)) $($_.Length)" }
