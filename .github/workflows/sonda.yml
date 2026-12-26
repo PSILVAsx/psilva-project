@@ -1,0 +1,19 @@
+name: Sonda de voz
+on: { push: { paths: ['sonda/**'] } }
+permissions: { contents: read }
+jobs:
+  v:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: |
+          cd sonda; dotnet run -c Release
+      - if: always()
+        run: |
+          $e = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+          $u = "file:///" + ((Resolve-Path sonda/pagina/i.html).Path -replace '\\','/')
+          $p = Start-Process $e -ArgumentList '--headless=new','--no-first-run',"--user-data-dir=$env:TEMP\e1",'--autoplay-policy=no-user-gesture-required','--virtual-time-budget=20000','--dump-dom',$u -RedirectStandardOutput saida.txt -PassThru
+          $p.WaitForExit(60000) | Out-Null; Get-Content saida.txt

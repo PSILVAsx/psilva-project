@@ -1,0 +1,5 @@
+<body><pre id=p></pre><script>
+const p=document.getElementById('p'),t0=performance.now(),d=s=>p.textContent+=Math.round(performance.now()-t0)+'ms '+s+'\n';let feito=0;
+function ver(){const v=speechSynthesis.getVoices();if(!v.length)return;d(v.length+' vozes, online '+v.filter(x=>!x.localService).length+': '+v.filter(x=>/William|Antonio|David/.test(x.name)).map(x=>x.name).join('; '));
+ const w=v.find(x=>/William.*Multi/i.test(x.name));if(w&&!feito){feito=1;const u=new SpeechSynthesisUtterance('Boa noite, senhor, está tudo pronto.');u.voice=w;u.lang='pt-BR';u.rate=1.15;u.onstart=()=>d('comecou');u.onend=()=>d('FIM');u.onerror=e=>d('erro '+e.error);speechSynthesis.speak(u)}}
+speechSynthesis.onvoiceschanged=ver;ver();setInterval(ver,3000)</script></body>
