@@ -29,6 +29,10 @@ public class IntentTests
     [InlineData("quanto espaço livre eu tenho?", "system.disks")]
     [InlineData("Que horas são?", "clock.now")]
     [InlineData("limpa a tela, por favor", "ui.clear")]
+    [InlineData("liga o modo rápido", "brain.mode")]
+    [InlineData("modo turbo", "brain.mode")]
+    [InlineData("volta pro modo leve", "brain.mode")]
+    [InlineData("desliga o modo rápido", "brain.mode")]
     [InlineData("deixa só o núcleo", "ui.clear")]
     [InlineData("deixa só o rosto", "ui.clear")]
     [InlineData("fecha tudo", "ui.clear")]
@@ -94,4 +98,7 @@ public class IntentTests
     [InlineData("não", false)] [InlineData("sim, não, espera", false)] [InlineData("pode não", false)] [InlineData("cancela", false)] [InlineData("no", false)]
     [InlineData("talvez", null)] [InlineData("qual era mesmo?", null)] [InlineData("eu acho que sim", null)]
     public void ConfirmationMustBeClear(string said, bool? expected) => Assert.Equal(expected, IntentRouter.YesOrNo(said));
+
+    [Theory, InlineData("ativa o modo rápido", "fast"), InlineData("modo leve", "light"), InlineData("sai do modo turbo", "light"), InlineData("switch to fast mode", "fast")]
+    public void BrainModeFollowsWhatWasSaid(string said, string mode) => Assert.Equal(mode, new IntentRouter().Interpret(said, "pt")!.Arguments["mode"]);
 }

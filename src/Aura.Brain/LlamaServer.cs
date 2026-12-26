@@ -28,6 +28,8 @@ public sealed class LlamaServer : IDisposable
     public const int Context = 8192;
     /// <summary>A saída e 15 das 32 camadas na placa: tira 2,8 GB da memória comum, e o processador fica com as outras 17.</summary>
     public const int SharedLayers = 16;
+    /// <summary>O modelo inteiro na placa: o mais rápido, e quase nada na memória comum. Pede uns 6,5 GB livres de vídeo.</summary>
+    public const int AllLayers = 99;
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4), DeepPatience = TimeSpan.FromMinutes(8);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
     private const string State = "estado"; private readonly string _stateFolder; private readonly string _model; private string? _ready;
@@ -43,7 +45,7 @@ public sealed class LlamaServer : IDisposable
     private LlamaServer(string program, string model, int threads, int gpuLayers, Action<Process>? adopt)
     {
         int port; using (var probe = new TcpListener(IPAddress.Loopback, 0)) { probe.Start(); port = ((IPEndPoint)probe.LocalEndpoint).Port; }
-        var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
+        Layers = gpuLayers; var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
         var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(program)! };
         // "-ctxcp 2": o padrão guarda 32 cópias do estado da conversa, 50 MB cada.
         // "-ctk/-ctv q8_0" e "-ub 256": a conversa ocupa metade; 210 MB a menos, medidos, sem ficar mais lento.
@@ -73,6 +75,17 @@ public sealed class LlamaServer : IDisposable
     }
 
     public bool Alive => !_process.HasExited;
+    /// <summary>As camadas que de fato foram para a placa, depois de tentar.</summary>
+    public int Layers { get; private init; }
+
+    /// <summary>Palavras por segundo, medidas neste computador com um texto curto e fixo.</summary>
+    public async Task<double> MeasureAsync(CancellationToken cancellation)
+    {
+        _ready = null;                                            // a medida ocupa o lugar das instruções; o próximo pedido as traz de volta
+        var said = await PostAsync("completion", new JsonObject { ["prompt"] = "Explique, em um parágrafo simples, para que serve uma reunião de planejamento:", ["n_predict"] = 48, ["ignore_eos"] = true, ["temperature"] = 0, ["id_slot"] = 0 }, cancellation);
+        var words = said.GetProperty("content").GetString()!.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length; var timings = said.GetProperty("timings");
+        return words / Math.Max(0.001, timings.GetProperty("predicted_ms").GetDouble() / 1000);
+    }
     public string Tail() { lock (_tail) return string.Join(" | ", _tail); }
 
     /// <summary>

@@ -26,6 +26,8 @@ public interface ISpeechFlow
 /// </summary>
 public interface IMind
 {
+    /// <summary>Chamaram o nome dela: dá para se adiantar.</summary>
+    void Woken() { }
     /// <param name="notice">Frase curta dita enquanto pensa, quando a resposta vai demorar.</param>
     Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation);
     /// <summary>Guarda a troca na memória da conversa, que só existe enquanto o aplicativo está aberto.</summary>

@@ -84,6 +84,8 @@ internal static class SelfTest
                 var begun = w.Elapsed.TotalSeconds; var said = talk.Answer?.Speech;
                 if (talk.Answer?.Flow is { } flow) while (flow.NextAsync(default).GetAwaiter().GetResult() is { } part) said += (said!.Length > 0 ? " " : "") + part;
                 if (said is not { Length: > 20 }) throw new InvalidOperationException("não respondeu");
+                foreach (var mode in new[] { "fast", "light" })
+                    Say("Trocar de modo", ((DelegateTool)brain.Tools().Single(t => t.Definition.Name == "brain.mode")).ExecuteAsync(new("pt", new Dictionary<string, object> { ["mode"] = mode }), default).GetAwaiter().GetResult() is { Ok: true } r ? r.Speech : throw new InvalidOperationException("não trocou de modo"));
                 return $"volume {use.Call.Arguments["percent"]} em {first:0} s; começou a responder em {begun:0} s e terminou em {w.Elapsed.TotalSeconds:0} s: \"{said}\"";
             });
             Step("Cérebro fora da memória", () => { var left = Process.GetProcessesByName("llama-server").Length; return left == 0 ? "nenhum processo sobrou" : throw new InvalidOperationException($"{left} processo(s) sobraram"); });

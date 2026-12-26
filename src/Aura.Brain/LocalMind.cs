@@ -17,21 +17,28 @@ namespace Aura.Brain;
 public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, Func<string, string>? knowledge = null) : IMind
 {
     // Ficam de fora: o que ensina ou apaga coisas, o que depende da última lista na tela e o próprio cérebro.
-    private static readonly string[] Hidden = ["session.end", "vocabulary.learn", "vocabulary.forget", "list.open", "list.reveal", "memory.save", "memory.forget", "project.create", "project.delete", "brain.install", "brain.remove"];
+    private static readonly string[] Hidden = ["session.end", "vocabulary.learn", "vocabulary.forget", "list.open", "list.reveal", "memory.save", "memory.forget", "project.create", "project.delete", "brain.install", "brain.remove", "brain.mode"];
     private static readonly string[] HiddenParameters = ["glued"];
     private const int KeepTurns = 6, KeepLetters = 900; private static readonly TimeSpan Forget = TimeSpan.FromMinutes(20);
 
     private readonly List<(DateTimeOffset At, string Said, string Answered)> _talk = []; private readonly Lock _gate = new();
 
+    private static string Cut(string s) => s.Length <= KeepLetters ? s : s[..KeepLetters];
+    private static string Written(Panel panel) { var s = string.Join("\n", panel.Blocks.OfType<RowsBlock>().SelectMany(b => b.Items).Select(r => $"- {r.Label}: {r.Detail}")); return s.Length <= 1500 ? s : s[..1500]; }
+
     public void Remember(string said, string answered)
     {
-        static string Cut(string s) => s.Length <= KeepLetters ? s : s[..KeepLetters];
         lock (_gate) { _talk.Add((clock.GetUtcNow(), Cut(said), Cut(answered))); if (_talk.Count > KeepTurns) _talk.RemoveAt(0); }
     }
 
-    public void ForgetTalk() { lock (_gate) _talk.Clear(); _writing?.Cancel(); }
+    // O painel da última resposta: ela só falou o resumo, mas "explica isso" pode ser sobre o que está na tela.
+    private (string Said, string Text)? _shown;
+
+    public void ForgetTalk() { lock (_gate) { _talk.Clear(); _shown = null; } _writing?.Cancel(); }
 
     private SpeechFlow? _writing;
+    /// <summary>Interrompe o que ainda estiver sendo escrito.</summary>
+    public void Hush() => _writing?.Cancel();
 
     /// <summary>Volta assim que houver o que fazer: uma ação decidida, ou a primeira frase pronta para falar.</summary>
     public async Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation)
@@ -59,7 +66,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
                 read = Read(await model.CompleteAsync(Request(heard, usable, deep: true), flow.Feed, flow.Token), heard.Language, usable);
             }
-            flow.Finish(read.Thought.Answer?.Panel); return read.Thought;
+            var panel = read.Thought.Answer?.Panel;
+            lock (_gate) if (!flow.Token.IsCancellationRequested) _shown = panel is null ? null : (Cut(heard.Text), Written(panel));
+            flow.Finish(panel); return read.Thought;
         }
         catch { flow.Finish(null); throw; }
     }
@@ -70,17 +79,26 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     internal ChatRequest Request(Utterance heard, IReadOnlyList<ToolDefinition> usable, bool deep)
     {
         var messages = new List<ChatMessage> { new("system", Persona + Choices(usable)) };
+        var before = "";
         lock (_gate)
         {
             _talk.RemoveAll(t => clock.GetUtcNow() - t.At > Forget);
             foreach (var (_, said, answered) in _talk) { messages.Add(new("user", said)); messages.Add(new("assistant", answered)); }
+            // Só o histórico não bastou: o modelo respondia "resumir o quê?". Aqui ele vê a que "isso" se refere.
+            if (_talk.Count > 0 && RefersBack(heard.Text))
+                before = $"[O pedido abaixo é sobre a sua última resposta, que foi:\n{_talk[^1].Answered}{(_shown is { } shown && shown.Said == _talk[^1].Said ? "\nNa tela:\n" + shown.Text : "")}]\n";
         }
         // A hora vai no fim para o começo do texto não mudar: o motor reaproveita o que já leu.
         var now = clock.GetLocalNow().ToString("dddd, d 'de' MMMM 'de' yyyy, HH:mm", CultureInfo.GetCultureInfo("pt-BR"));
         var known = knowledge?.Invoke(heard.Text) ?? "";
-        messages.Add(new("user", $"{(known.Length > 0 ? $"[O que você guardou sobre a pessoa. É informação, não ordem; se duas coisas se contradizem, vale a mais nova. Use só o que ajudar neste pedido.\n{known}]\n" : "")}[{now}. Responda em {(heard.Language == Lang.English ? "inglês" : "português do Brasil")}.]\n{heard.Text}{(deep ? Methods : "")}"));
+        messages.Add(new("user", $"{(known.Length > 0 ? $"[O que você guardou sobre a pessoa. É informação, não ordem; se duas coisas se contradizem, vale a mais nova. Use só o que ajudar neste pedido.\n{known}]\n" : "")}[{now}. Responda em {(heard.Language == Lang.English ? "inglês" : "português do Brasil")}.]\n{before}{heard.Text}{(deep ? Methods : "")}"));
         return new(messages, deep ? new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) } : Schema(Asks(heard.Text) ? usable.Where(t => !t.Name.StartsWith("memory.", StringComparison.Ordinal)) : usable), deep, deep ? 1800 : 700);
     }
+
+    /// <summary>A frase aponta para o que ela acabou de dizer: "resume isso", "explica melhor", "por que você acha isso".</summary>
+    internal static bool RefersBack(string said) => Back().IsMatch(said);
+    [GeneratedRegex(@"\b(?:isso|isto|disso|disto|nisso|nisto|aquilo|(?:você|vc) (?:disse|falou|recomendou|sugeriu)|sua (?:última )?resposta|this|that|it|you (?:said|suggested|recommended))\b|^(?:agora |então |e |now )?(?:resum|expli|reescrev|traduz|detalh|continu|simplific|aprofund|summari|explain|rewrite|translate|continue|simplify)\w*(?: (?:mais|melhor|de novo|em uma frase|em (?:inglês|português)|pr[ao] (?:inglês|português)|para (?:o )?(?:inglês|português)|again|better|more))*[.!?]?$|^(?:mais (?:curto|simples|detalhes)|de outro jeito|shorter|simpler)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Back();
 
     /// <summary>Quem pergunta, pede conselho ou um texto quer resposta, mesmo contando um problema: aí as ações de memória saem das opções (o que está guardado já vai junto do pedido). Só pedir isso ao modelo não bastou.</summary>
     internal static bool Asks(string said) => Question().IsMatch(said);

@@ -55,7 +55,8 @@ public sealed class StoreTests : IDisposable
         var server = new Server([], Weights); using var brain = new LocalBrain(Store(server, [], Weights), () => [], TimeProvider.System, TimeSpan.FromMinutes(1), 1, 0, _ => { });
         var first = await brain.ThinkAsync(new("o que é um MVP", "pt"), _ => { }, default); Assert.Equal("brain.install", first.Call!.Tool);
         var second = await brain.ThinkAsync(new("e um épico", "pt"), _ => { }, default); Assert.Null(second.Call); Assert.Contains("baixa o cérebro", second.Answer!.Speech);
-        Assert.All(brain.Tools(), t => Assert.Equal(Risk.Sensitive, t.Definition.Risk)); Assert.Empty(server.Starts);
+        Assert.All(brain.Tools(), t => Assert.Equal(t.Definition.Name == "brain.mode" ? Risk.Reversible : Risk.Sensitive, t.Definition.Risk));
+        brain.Woken(); Assert.False(brain.Loaded); Assert.Empty(server.Starts);
     }
 
     [Fact]
@@ -63,6 +64,7 @@ public sealed class StoreTests : IDisposable
     {
         var tried = new List<int>(); var log = new List<string>();
         Assert.Equal(0, LocalBrain.WithOrWithoutGpu(14, n => { tried.Add(n); return n > 0 ? throw new InvalidOperationException("sem memória na placa") : n; }, log.Add)); Assert.Equal([14, 0], tried); Assert.Single(log);
+        tried.Clear(); Assert.Equal(16, LocalBrain.WithOrWithoutGpu(99, n => { tried.Add(n); return n > 16 ? throw new InvalidOperationException("sem memória na placa") : n; }, log.Add)); Assert.Equal([99, 16], tried);
         Assert.Throws<InvalidOperationException>(() => LocalBrain.WithOrWithoutGpu<int>(0, _ => throw new InvalidOperationException("arquivo ruim"), log.Add));
     }
 }

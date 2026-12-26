@@ -91,4 +91,18 @@ public class MindTests
         Assert.Equal(!asks, m.Seen[0].Schema.ToJsonString().Contains("memory.suggest")); Assert.Contains("memory.suggest", m.Seen[0].Messages[0].Content);
         Assert.DoesNotContain("memory.forget", m.Seen[0].Messages[0].Content + m.Seen[0].Schema.ToJsonString());      // apagar, só a pedido direto da pessoa
     }
+
+    [Theory]
+    [InlineData("resume isso em uma frase", true)] [InlineData("explica melhor", true)] [InlineData("traduz pro inglês", true)] [InlineData("por que você acha isso", true)] [InlineData("summarize that", true)]
+    [InlineData("o que é uma sprint", false)] [InlineData("explica a teoria das cordas", false)] [InlineData("abre o Spotify", false)]
+    public async Task PointingBackBringsTheLastAnswerAlong(string said, bool back)
+    {
+        var m = new Model("""{"tool":"answer","speech":"Comece pelo pagamento.","title":"Ordem","points":[{"label":"Primeiro","detail":"corrigir o erro"}]}""", """{"tool":"ignore"}""", """{"tool":"ignore"}"""); var mind = Mind(m);
+        await Ask(mind, "o que eu faço primeiro"); mind.Remember("o que eu faço primeiro", "Comece pelo pagamento."); await Ask(mind, said);
+        var last = m.Seen[1].Messages[^1].Content; Assert.Equal(back, last.Contains("Comece pelo pagamento.")); Assert.Equal(back, last.Contains("corrigir o erro")); Assert.EndsWith(said, last);
+        mind.Remember("que horas são", "São dez horas."); await Ask(mind, "resume isso"); Assert.Contains("São dez horas.", m.Seen[2].Messages[^1].Content); Assert.DoesNotContain("corrigir o erro", m.Seen[2].Messages[^1].Content);
+    }
+
+    [Fact]
+    public async Task NothingToPointBackToAddsNothing() { var m = new Model("""{"tool":"ignore"}"""); await Ask(Mind(m), "resume isso"); Assert.DoesNotContain("última resposta", m.Seen[0].Messages[^1].Content); }
 }

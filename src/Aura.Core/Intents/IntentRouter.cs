@@ -42,6 +42,8 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         R("vocabulary.forget", @"^(?:esqueca|desaprenda|esquece|forget|unlearn) (?:o que e |a expressao |a palavra |the phrase |the word )(?<p>.+)$", m => new() { ["phrase"] = m.Groups["p"].Value }),
 
         R("brain.install", @"^(?:baix\w*|instal\w*|download|install) (?:o |seu |the |your )*(?:cerebro|brain)(?: local)?$"),
+        R("brain.mode", @"^(?:(?:lig|ativ|us|entr|pass|volt|coloc|mud|fic|turn on|switch to|use)\w* )?(?:o |no |em |para |pro |pra |a |the )*(?:modo (?:rapido|turbo)|turbo|turbo mode|fast mode)(?: do cerebro)?$", _ => Mode("fast")),
+        R("brain.mode", @"^(?:(?:lig|ativ|us|entr|pass|volt|coloc|mud|fic|turn on|switch to|use)\w* )?(?:o |no |em |para |pro |pra |a |the )*(?:modo (?:leve|economico|normal)|light mode|normal mode)(?: do cerebro)?$|^(?:deslig|desativ|sai|turn off|leave)\w* (?:o |do |the )?(?:modo (?:rapido|turbo)|fast mode|turbo mode)$", _ => Mode("light")),
         R("brain.remove", @"^(?:apag\w*|remov\w*|desinstal\w*|delete|remove|uninstall) (?:o |seu |the |your )*(?:cerebro|brain)(?: local)?$"),
         R("ui.clear", @"\b(limp(a|e|ar)|esvazi(a|e)|clear|clean)\b.*\b(tela|tudo|paine(l|is)|screen|everything|all|panels)\b|\b(fech|tir|remov)\w*\b.* (tudo|todos)\b|\b(close|remove|hide) (everything|all)\b|\b(so|apenas|somente|deixa so) o (nucleo|rosto)\b|\b(just|only) the (core|face)\b"),
         R("ui.mode", @"\b(modo compacto|fica(r)? pequen[ao]|compact mode)\b|^minimi[sz]\w*( (a janela|a aura|the window))?$", _ => Mode("compact")),

@@ -46,7 +46,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     /// <param name="certain">false quando o nome só pareceu ter sido dito: escuta em silêncio e, se não vier um pedido conhecido, volta a esperar sem incomodar.</param>
     internal async Task ConverseAsync(bool certain, CancellationToken cancellation)
     {
-        void Wake() { certain = true; Enter(AssistantState.Activating); voice.Play(Cue.Wake); }
+        void Wake() { certain = true; Enter(AssistantState.Activating); voice.Play(Cue.Wake); mind?.Woken(); }
         if (certain) Wake();
         var patience = _options.FirstSilence;
         while (true)
