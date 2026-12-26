@@ -10,7 +10,7 @@ public static class GuardianTools
 
     public static IEnumerable<ITool> Create(ISystemProbe probe)
     {
-        yield return Read("system.overview", "mostrar o estado do computador", 15, async (c, ct) =>
+        yield return Read("system.overview", "mostrar o uso de processador, memória e vídeo", 15, async (c, ct) =>
         {
             var s = await probe.SnapshotAsync(ct); var f = new Format(c);
             var gauges = new List<Gauge>();
@@ -34,7 +34,7 @@ public static class GuardianTools
             return new(parts.Count > 0, speech) { Panel = f.Panel("system", c.Say("Computador", "Computer"), s.At, new GaugesBlock(gauges), new RowsBlock(rows)) };
         });
 
-        yield return Read("system.temperature", "mostrar as temperaturas", 15, async (c, ct) =>
+        yield return Read("system.temperature", "mostrar temperaturas e ventoinhas", 15, async (c, ct) =>
         {
             var s = await probe.SnapshotAsync(ct); var f = new Format(c);
             var rows = new List<Row>(); var spoken = new List<string>();

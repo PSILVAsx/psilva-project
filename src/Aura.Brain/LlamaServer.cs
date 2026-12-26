@@ -22,6 +22,7 @@ public interface ILanguageModel { Task<string> CompleteAsync(ChatRequest request
 public sealed class LlamaServer : IDisposable
 {
     public const int Context = 8192;
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
 
     /// <param name="adopt">Amarra o processo ao aplicativo, para não sobrar se ele cair.</param>
@@ -70,8 +71,11 @@ public sealed class LlamaServer : IDisposable
             ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 800 : 0,
             ["max_tokens"] = request.MaxTokens, ["temperature"] = .4, ["top_p"] = .9, ["cache_prompt"] = true,
         };
-        using var response = await _http.PostAsJsonAsync("v1/chat/completions", body, cancellation);
-        var text = await response.Content.ReadAsStringAsync(cancellation);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(Patience);
+        HttpResponseMessage response; string text;
+        try { response = await _http.PostAsJsonAsync("v1/chat/completions", body, limit.Token); text = await response.Content.ReadAsStringAsync(limit.Token); }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
+        using var _ = response;
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"O motor do cérebro respondeu {(int)response.StatusCode}.");
         using var json = JsonDocument.Parse(text);
         return json.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";

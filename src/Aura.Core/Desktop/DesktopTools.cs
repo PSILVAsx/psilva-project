@@ -39,10 +39,10 @@ public static class DesktopTools
             if (already?.Invoke(state) == true) return Quiet;
             return await media.DoAsync(action, ct) ? Quiet : new(false, c.Say("O programa que está tocando não aceitou esse comando.", "The player didn't accept that."));
         });
-        yield return Do("media.play", "continuar a reprodução", MediaAction.Play, s => s.Playing);
-        yield return Do("media.pause", "pausar a reprodução", MediaAction.Pause, s => !s.Playing);
-        yield return Do("media.next", "ir para a próxima", MediaAction.Next);
-        yield return Do("media.previous", "voltar para a anterior", MediaAction.Previous);
+        yield return Do("media.play", "continuar a música ou o vídeo", MediaAction.Play, s => s.Playing);
+        yield return Do("media.pause", "pausar a música ou o vídeo", MediaAction.Pause, s => !s.Playing);
+        yield return Do("media.next", "pular para a próxima música", MediaAction.Next);
+        yield return Do("media.previous", "voltar para a música anterior", MediaAction.Previous);
         yield return new DelegateTool(new("media.now", "dizer o que está tocando", Risk.ReadOnly), async (c, ct) =>
         {
             if (await media.ReadAsync(ct) is not { Title.Length: > 0 } s) return new(false, c.Say("Não identifiquei nada tocando.", "I can't tell what's playing."));
