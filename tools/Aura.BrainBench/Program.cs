@@ -64,7 +64,7 @@ if (part is "rota" or "novos" or "memoria" or "conselho")
     foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
 }
-else foreach (var said in part == "pensar" ? [.. deep, "resume isso em uma frase"] : talk) { await Ask(said); if (System.Text.Json.JsonDocument.Parse(probe.All[^1]).RootElement.TryGetProperty("speech", out var told)) mind.Remember(said, told.GetString()!); Console.WriteLine($"[{first:0.0}s, fim {watch.Elapsed.TotalSeconds:0.0}s] {said}\n{string.Join("\n---\n", probe.All)}\n"); }
+else foreach (var said in part == "pensar" ? [.. deep, "resume isso em uma frase"] : part == "seguida" ? ["o que é um MVP, em poucas palavras?", "resume isso em uma frase"] : talk) { await Ask(said); if (System.Text.Json.JsonDocument.Parse(probe.All[^1]).RootElement.TryGetProperty("speech", out var told)) mind.Remember(said, told.GetString()!); Console.WriteLine($"[{first:0.0}s, fim {watch.Elapsed.TotalSeconds:0.0}s] {said}\n{string.Join("\n---\n", probe.All)}\n"); }
 
 /// <summary>Repassa ao motor e guarda o texto cru. Em "rota" não segue para a segunda etapa.</summary>
 sealed class Probe(LlamaServer server) : ILanguageModel

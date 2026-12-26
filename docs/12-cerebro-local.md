@@ -69,7 +69,7 @@ Tempo até ela **agir ou começar a falar**, em uma máquina de 4 núcleos sem p
 | Primeiro pedido depois de abrir | 40 a 70 s | 6 a 15 s |
 | Escolher uma ação | 5 a 15 s | 5 a 12 s |
 | Resposta falada | 15 a 90 s | 15 a 20 s |
-| Pensar com calma | cerca de 5 min | cerca de 3 min para começar a falar |
+| Pensar com calma | cerca de 5 min | cerca de 3 min para começar a falar, 4 min até o painel |
 
 O que mudou:
 
@@ -82,7 +82,7 @@ O que mudou:
 - O modelo não executa nada. Ele devolve uma escolha, em formato imposto pelo motor e conferido de novo pela AURA.
 - A lista de ações vem do código. As proibidas nem aparecem para ele; as sensíveis continuam pedindo o seu "sim".
 - Apagar lembranças não está na lista dele: só o seu pedido direto, reconhecido pelas regras, faz isso.
-- Pergunta ou pedido de conselho nunca vira anotação: nesse caso as ações de memória saem das opções.
+- Pergunta, pedido de conselho ou de texto nunca vira anotação: nesse caso as ações de memória saem das opções.
 - O registro marca o que foi escolhido pelo modelo, sem guardar o que foi dito.
 - O motor só atende o próprio computador, com senha sorteada a cada partida, sem internet, sem página e sem as ferramentas próprias dele.
 - Os dois arquivos vêm de endereço fixo e são conferidos por SHA-256. Diferente do esperado, vai para o lixo.
@@ -98,7 +98,7 @@ O que mudou:
 | Gemma 4 E4B | 5,0 GB | 14 de 16 | Explicou em vez de agir nos dois erros e, em uma fala que não era com ela, respondeu só "answer" |
 | Qwen3.5 4B | 2,7 GB | 12 de 16 | Trocou instalar por abrir e fechar por mostrar |
 
-Depois disso, os textos de algumas ações ficaram mais claros. O 9B passou a acertar os 16 e também 8 de 8 pedidos inéditos, que não serviram para o ajuste. Os outros dois não foram medidos de novo. É uma amostra pequena: mostra a direção, não garante o dia a dia.
+Depois disso, os textos de algumas ações ficaram mais claros. O 9B passou a acertar os 16 e também 8 de 8 pedidos inéditos, que não serviram para o ajuste. Os outros dois não foram medidos de novo. Em 26/12/2026, com o formato mais rápido, o 9B acertou 37 de 37: os 16, os 8 inéditos, 8 com memória guardada e 5 de conselho. Estes últimos e um dos inéditos serviram para corrigir erros, então não são prova independente. É uma amostra pequena: mostra a direção, não garante o dia a dia.
 
 Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de priorização (login social, relatório ou erro de pagamento, uma sprint e dois desenvolvedores) recomendou corrigir o pagamento primeiro e explicou por quê.
 

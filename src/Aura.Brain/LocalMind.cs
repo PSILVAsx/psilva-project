@@ -82,9 +82,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         return new(messages, deep ? new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) } : Schema(Asks(heard.Text) ? usable.Where(t => !t.Name.StartsWith("memory.", StringComparison.Ordinal)) : usable), deep, deep ? 1800 : 700);
     }
 
-    /// <summary>Quem pergunta ou pede conselho quer resposta, mesmo contando um problema: aí as ações de memória saem das opções (o que está guardado já vai junto do pedido). Só pedir isso ao modelo não bastou.</summary>
+    /// <summary>Quem pergunta, pede conselho ou um texto quer resposta, mesmo contando um problema: aí as ações de memória saem das opções (o que está guardado já vai junto do pedido). Só pedir isso ao modelo não bastou.</summary>
     internal static bool Asks(string said) => Question().IsMatch(said);
-    [GeneratedRegex(@"\?|(?:^|[,.;] *|\b(?:e|mas|então|and|but|so) )(?:o que|como|qual|quais|quanto|quantos|quantas|quando|onde|quem|por ?que|será|devo|posso|what|how|which|when|where|who|why|should|can|could)\b|\b(?:o que (?:eu |que eu |você )?(?:faço|devo|posso|acha)|será que|me (?:ajuda|ajude|aconselha|aconselhe|explica)|vale a pena|help me|what should|what do you think)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\?|^(?:agora |então |now )?(?:resum|expli|compar|escrev|reescrev|sug[ei]r|traduz|detalh|continu|summari|explain|compare|write|suggest|translate)\w*|(?:^|[,.;] *|\b(?:e|mas|então|and|but|so) )(?:o que|como|qual|quais|quanto|quantos|quantas|quando|onde|quem|por ?que|será|devo|posso|what|how|which|when|where|who|why|should|can|could)\b|\b(?:o que (?:eu |que eu |você )?(?:faço|devo|posso|acha)|será que|me (?:ajuda|ajude|aconselha|aconselhe|explica)|vale a pena|help me|what should|what do you think)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Question();
 
     private const string Persona = """
