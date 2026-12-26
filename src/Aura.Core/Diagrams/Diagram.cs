@@ -108,17 +108,19 @@ public sealed record Diagram(string Kind, string Title, IReadOnlyList<Node> Node
         return names.Length == 1 ? this with { Nodes = [.. Nodes.Select(x => x.Id == at ? x with { Who = names[0] } : x)] } : null;
     }
 
-    /// <summary>Histórias novas, sem tocar em nenhuma das que já existem.</summary>
+    /// <summary>Histórias novas, sem tirar nenhuma das que já existem.</summary>
     public Diagram Grow(IEnumerable<(string Activity, string Story, int Release)> more, string language)
     {
         var d = this;
         foreach (var (activity, story, release) in more)
         {
-            var s = IntentRouter.Normalize(story); if (d.Nodes.Count >= Most - 1 || s.Length == 0 || d.Nodes.Any(n => IntentRouter.Normalize(n.Text) == s)) continue;
+            var s = IntentRouter.Normalize(story); if (d.Nodes.Count >= Most - 1 || s.Length == 0) continue;
+            var names = d.Releases.ToList(); while (names.Count < Math.Clamp(release, 1, MostReleases)) names.Add(Release(names.Count + 1, language)); var name = names[Math.Clamp(release, 1, MostReleases) - 1];
+            // Já existe: o pedido só pode ser para mudar de entrega.
+            if (d.Nodes.FirstOrDefault(n => IntentRouter.Normalize(n.Text) == s) is { } same) { if (same.Parent > 0 && same.Who != name) d = d with { Releases = names, Nodes = [.. d.Nodes.Select(n => n == same ? n with { Who = name } : n)] }; continue; }
             var nodes = d.Nodes.ToList(); var into = nodes.FirstOrDefault(n => n.Parent == 0 && IntentRouter.Normalize(n.Text) == IntentRouter.Normalize(activity));
             if (into is null) { if (activity.Length == 0) continue; into = new(nodes.Count + 1, activity); nodes.Add(into); }
-            var names = d.Releases.ToList(); while (names.Count < Math.Clamp(release, 1, MostReleases)) names.Add(Release(names.Count + 1, language));
-            nodes.Insert(nodes.FindLastIndex(n => n.Id == into.Id || n.Parent == into.Id) + 1, new(-1, story, names[Math.Clamp(release, 1, MostReleases) - 1], Parent: into.Id));
+            nodes.Insert(nodes.FindLastIndex(n => n.Id == into.Id || n.Parent == into.Id) + 1, new(-1, story, name, Parent: into.Id));
             d = (d with { Releases = names }).Renumber(nodes, []);
         }
         return d;

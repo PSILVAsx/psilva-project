@@ -65,7 +65,7 @@ internal static class Sketch
         try
         {
             var r = JsonDocument.Parse(text).RootElement; if (r.GetProperty("kind").GetString() == "none") return new(null, LocalMind.Clean(r.GetProperty("note").GetString()));
-            var d = current.Grow([.. r.GetProperty("stories").EnumerateArray().Select(x => (Say(x, "activity"), Say(x, "text"), x.GetProperty("release").GetInt32()))], language); return new(d == current ? null : d, null);
+            var d = current.Grow([.. r.GetProperty("stories").EnumerateArray().Select(x => (Say(x, "activity"), Say(x, "text"), x.GetProperty("release").GetInt32()))], language); return d == current ? new(null, Lang.Pick(language, "Essa história já está no mapa.", "That story is already on the map.")) : new(d, null);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { return new(null, null); }
     }

@@ -76,6 +76,7 @@ public class SketchTests
         var m = new Model("""{"kind":"add","stories":[{"activity":"buscar","text":"filtrar por preço","release":2},{"activity":"Avaliar","text":"dar nota","release":2},{"activity":"Pagar","text":"pagar com pix","release":1}]}""");
         var d = (await new LocalMind(m, () => [], TimeProvider.System).DraftAsync(new(new("inclui filtro e nota na segunda entrega", "pt"), "stories", map), _ => { }, default)).Diagram!;
         Assert.Equal(["Buscar", "Buscar por nome", "Filtrar por preço", "Pagar", "Pagar com Pix", "Avaliar", "Dar nota"], d.Nodes.Select(n => n.Text)); Assert.Equal([0, 1, 1, 0, 4, 0, 6], d.Nodes.Select(n => n.Parent)); Assert.Equal("Entrega 2", d.Nodes[2].Who);
+        Assert.Equal("Entrega 2", Sketch.Grow("""{"kind":"add","stories":[{"activity":"Pagar","text":"Pagar com Pix","release":2}]}""", map, "pt").Diagram!.Nodes[3].Who); Assert.Equal("Essa história já está no mapa.", Sketch.Grow("""{"kind":"add","stories":[{"activity":"Pagar","text":"Pagar com Pix","release":1}]}""", map, "pt").Note);
         Assert.False(Sketch.Adds(new(new("tira o pix e coloca boleto", "pt"), "stories", map)));
     }
 
