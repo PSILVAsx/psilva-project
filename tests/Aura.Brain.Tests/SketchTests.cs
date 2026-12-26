@@ -52,6 +52,13 @@ public class SketchTests
         Assert.Equal(2, d.Nodes.Count); Assert.Equal([new(2, 0, "Sim"), new(2, 0, "Não")], d.Links); Assert.NotEmpty(Layout.Of(d).Shapes);
     }
 
+    [Theory, InlineData("escreve uma história de usuário para recuperar senha", false, false), InlineData("queria ver o reembolso num desenho", false, true), InlineData("o gerente precisa aprovar antes", true, false)]
+    public async Task DrawingIsOfferedOnlyWhenItMakesSense(string said, bool open, bool draw)
+    {
+        var m = new Model("""{"tool":"ignore"}"""); var mind = new LocalMind(m, () => [new("diagram.draw", "desenhar", Risk.Reversible), new("diagram.change", "mudar", Risk.Reversible)], TimeProvider.System, onScreen: () => open ? Read(Flow) : null);
+        await mind.ThinkAsync(new(said, "pt"), _ => { }, default); var offered = m.Seen[0].Schema.ToJsonString(); Assert.Equal(draw, offered.Contains("diagram.draw")); Assert.Equal(open, offered.Contains("diagram.change"));
+    }
+
     [Fact]
     public void AStepLeftBehindReturnsToThePath()
     {

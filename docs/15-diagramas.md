@@ -48,6 +48,8 @@ Medido em 26/12/2026 com o modelo real, só no processador (4 núcleos): de 1 mi
 
 Os arquivos foram abertos sem aviso no bpmn.io, no Mermaid e no visualizador do draw.io.
 
+O cérebro só recebe a opção de desenhar quando a frase fala em desenho, e a de mudar quando há diagrama na tela. Sem isso, "escreve uma história de usuário" virava um fluxo.
+
 ## Decisões
 
 | Decisão | Motivo |
