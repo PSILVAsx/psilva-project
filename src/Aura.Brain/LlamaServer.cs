@@ -25,23 +25,24 @@ public sealed class LlamaServer : IDisposable
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
 
+    /// <param name="gpuLayers">Quantas camadas do modelo moram na placa de vídeo. Zero: tudo na memória comum, com o processador pensando.</param>
     /// <param name="adopt">Amarra o processo ao aplicativo, para não sobrar se ele cair.</param>
-    public static LlamaServer Start(string program, string model, int threads, TimeSpan patience, Action<Process>? adopt = null)
+    public static LlamaServer Start(string program, string model, int threads, int gpuLayers, TimeSpan patience, Action<Process>? adopt = null)
     {
-        var server = new LlamaServer(program, model, threads, adopt);
+        var server = new LlamaServer(program, model, threads, gpuLayers, adopt);
         try { server.WaitUntilReady(patience); return server; } catch { server.Dispose(); throw; }
     }
 
-    private LlamaServer(string program, string model, int threads, Action<Process>? adopt)
+    private LlamaServer(string program, string model, int threads, int gpuLayers, Action<Process>? adopt)
     {
         int port; using (var probe = new TcpListener(IPAddress.Loopback, 0)) { probe.Start(); port = ((IPEndPoint)probe.LocalEndpoint).Port; }
         var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
         var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(program)! };
-        // --fit decide sozinho quanto do modelo cabe na placa de vídeo, deixando 1 GB livre para o resto do Windows.
-        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "on", "-fitt", "1024", "--cache-ram", "0", "--offline", "--no-ui", "--no-slots", "-lv", "2" }) start.ArgumentList.Add(a);
+        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "--cache-ram", "0", "--offline", "--no-ui", "--no-slots", "-lv", "2" }) start.ArgumentList.Add(a);
         start.Environment["LLAMA_API_KEY"] = key;                     // por variável: argumentos aparecem no Gerenciador de Tarefas
         _process = Process.Start(start) ?? throw new InvalidOperationException("O motor do cérebro não abriu.");
-        try { adopt?.Invoke(_process); } catch { _process.Kill(true); _process.Dispose(); throw; }
+        // Pensar ocupa vários núcleos: abaixo do normal, o jogo ou o trabalho aberto passa na frente.
+        try { adopt?.Invoke(_process); _process.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { /* fechou logo ao abrir; a espera conta o motivo */ } catch { _process.Kill(true); _process.Dispose(); throw; }
         DataReceivedEventHandler keep = (_, e) => { if (e.Data is { Length: > 0 } line) lock (_tail) { _tail.Enqueue(line); if (_tail.Count > 8) _tail.Dequeue(); } };
         _process.ErrorDataReceived += keep; _process.OutputDataReceived += keep; _process.BeginErrorReadLine(); _process.BeginOutputReadLine();
         _http = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }) { BaseAddress = new($"http://127.0.0.1:{port}/"), Timeout = Timeout.InfiniteTimeSpan };

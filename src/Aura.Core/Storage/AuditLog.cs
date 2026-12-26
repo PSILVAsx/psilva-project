@@ -17,7 +17,7 @@ public interface IVocabulary
 }
 
 /// <summary>Banco local único (aura.db). Tabelas novas entram por migração numerada.</summary>
-public sealed class AuraDatabase : IAuditLog, IVocabulary, IDisposable
+public sealed partial class AuraDatabase : IAuditLog, IVocabulary, IMemories, IDisposable
 {
     private static readonly string[] Migrations =
     [
@@ -25,6 +25,11 @@ public sealed class AuraDatabase : IAuditLog, IVocabulary, IDisposable
         CREATE TABLE audit(id INTEGER PRIMARY KEY, at TEXT NOT NULL, tool TEXT NOT NULL, origin TEXT NOT NULL, outcome TEXT NOT NULL, ms INTEGER NOT NULL);
         CREATE INDEX audit_at ON audit(at);
         CREATE TABLE vocabulary(phrase TEXT PRIMARY KEY, meaning TEXT NOT NULL, learned_at TEXT NOT NULL);
+        """,
+        """
+        CREATE TABLE projects(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT NOT NULL);
+        CREATE TABLE memories(id INTEGER PRIMARY KEY AUTOINCREMENT, project INTEGER REFERENCES projects(id), kind TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL);
+        CREATE TABLE state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """,
     ];
     private const int KeepAuditRows = 5000;
@@ -37,7 +42,7 @@ public sealed class AuraDatabase : IAuditLog, IVocabulary, IDisposable
     {
         _db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString());
         _db.Open();
-        Run("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
+        Run("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA secure_delete=ON;");
         var version = Convert.ToInt32(Scalar("PRAGMA user_version"));
         for (var i = version; i < Migrations.Length; i++)
         {
@@ -52,6 +57,7 @@ public sealed class AuraDatabase : IAuditLog, IVocabulary, IDisposable
         read.CommandText = "SELECT phrase, meaning FROM vocabulary";
         using var rows = read.ExecuteReader();
         while (rows.Read()) _vocabulary[rows.GetString(0)] = rows.GetString(1);
+        LoadMemories();
     }
 
     public IReadOnlyDictionary<string, string> All { get { lock (_gate) return new Dictionary<string, string>(_vocabulary); } }

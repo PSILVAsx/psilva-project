@@ -16,14 +16,15 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
     /// <summary>Avisa na tela o andamento do download. Vazio limpa.</summary>
     public Action<string>? Notice { get; set; }
 
-    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, Action<string> log, Action<Process>? adopt = null)
+    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null)
     {
-        (_store, _log) = (store, log); _mind = new(this, tools, clock);
-        _server = new(() => { var watch = Stopwatch.StartNew(); var s = LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, TimeSpan.FromMinutes(2), adopt); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s"); return s; }, idle);
+        (_store, _log) = (store, log); _mind = new(this, tools, clock, knowledge);
+        _server = new(() => { var watch = Stopwatch.StartNew(); var s = LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, gpuLayers, TimeSpan.FromMinutes(2), adopt); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s"); return s; }, idle);
     }
 
     public bool Loaded => _server.IsLoaded;
     public void Remember(string said, string answered) => _mind.Remember(said, answered);
+    public void ForgetTalk() => _mind.ForgetTalk();
 
     public async Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation)
     {

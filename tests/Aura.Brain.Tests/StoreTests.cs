@@ -52,7 +52,7 @@ public sealed class StoreTests : IDisposable
     [Fact]
     public async Task WithoutTheBrainItOffersOnceAndNeverDownloadsAlone()
     {
-        var server = new Server([], Weights); using var brain = new LocalBrain(Store(server, [], Weights), () => [], TimeProvider.System, TimeSpan.FromMinutes(1), 1, _ => { });
+        var server = new Server([], Weights); using var brain = new LocalBrain(Store(server, [], Weights), () => [], TimeProvider.System, TimeSpan.FromMinutes(1), 1, 0, _ => { });
         var first = await brain.ThinkAsync(new("o que é um MVP", "pt"), _ => { }, default); Assert.Equal("brain.install", first.Call!.Tool);
         var second = await brain.ThinkAsync(new("e um épico", "pt"), _ => { }, default); Assert.Null(second.Call); Assert.Contains("baixa o cérebro", second.Answer!.Speech);
         Assert.All(brain.Tools(), t => Assert.Equal(Risk.Sensitive, t.Definition.Risk)); Assert.Empty(server.Starts);

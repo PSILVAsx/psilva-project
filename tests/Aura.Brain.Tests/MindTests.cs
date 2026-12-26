@@ -60,4 +60,12 @@ public class MindTests
         await Ask(mind); Assert.Equal(1 + 6 * 2 + 1, m.Seen[0].Messages.Count); Assert.Equal("pergunta 3", m.Seen[0].Messages[1].Content); Assert.True(m.Seen[0].Messages[2].Content.Length < 1000);
         Time.Now += TimeSpan.FromMinutes(21); await Ask(mind); Assert.Equal(2, m.Seen[1].Messages.Count);
     }
+
+    [Fact]
+    public async Task KnowledgeTravelsWithTheRequestAndTalkCanBeForgotten()
+    {
+        var m = new Model([.. Enumerable.Repeat("""{"tool":"ignore"}""", 2)]); var mind = new LocalMind(m, () => Tools, Time, said => said.Contains("cachorro") ? "- o cachorro se chama Thor" : "");
+        mind.Remember("segredo", "ok"); mind.ForgetTalk(); await Ask(mind, "qual o nome do cachorro"); await Ask(mind, "oi");
+        Assert.Equal(2, m.Seen[0].Messages.Count); Assert.Contains("Thor", m.Seen[0].Messages[^1].Content); Assert.DoesNotContain("Thor", m.Seen[0].Messages[0].Content); Assert.DoesNotContain("guardou sobre a pessoa", m.Seen[1].Messages[^1].Content);
+    }
 }

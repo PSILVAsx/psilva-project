@@ -63,8 +63,9 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             var result = call is not null ? await RunAsync((confirm, ct) => executor.RunAsync(call, heard.Language, confirm, ct)!, heard.Language, AssistantState.Executing, cancellation)
                 : mind is not null ? await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation)
                 : new(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."));
+            if (result is { AskMind: true } && mind is not null) result = await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation);
             if (result is null) return;                           // o cérebro percebeu que a frase não era com ela
-            mind?.Remember(heard.Text, result.Speech.Length > 0 ? result.Speech : "Feito.");
+            if (result.ForgetsTalk) mind?.ForgetTalk(); else mind?.Remember(heard.Text, result.Speech.Length > 0 ? result.Speech : "Feito.");
 
             if (result.Panel is not null) display.Send(new PanelMessage(result.Panel));
             if (result.Chime) voice.Play(Cue.Done);

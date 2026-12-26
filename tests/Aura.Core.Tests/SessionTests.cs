@@ -157,6 +157,7 @@ public class SessionTests
         public List<string> Kept { get; } = [];
         public Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken c) => think(notice, c);
         public void Remember(string said, string answered) => Kept.Add($"{said} > {answered}");
+        public void ForgetTalk() => Kept.Clear();
     }
     private AuraSession Thinking(FakeEars ears, FakeVoice voice, IMind mind, params ITool[] tools) => new(ears, voice, _screen, new IntentRouter(),
         new ToolExecutor([new DelegateTool(new("session.end", "fim", Risk.ReadOnly), _ => new(true, "") { EndsConversation = true }), .. tools], new PermissionPolicy(), _audit), Fast, mind);

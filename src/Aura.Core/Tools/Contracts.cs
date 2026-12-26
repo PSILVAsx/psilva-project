@@ -60,6 +60,10 @@ public sealed record ToolResult(bool Ok, string Speech)
     public Display.Panel? Panel { get; init; }
     /// <summary>Em vez de falar, toca o som de concluído. Falar por cima da música só atrapalha.</summary>
     public bool Chime { get; init; }
+    /// <summary>A conversa recente é esquecida junto: algo foi apagado e não pode voltar pela lembrança do que acabou de ser dito.</summary>
+    public bool ForgetsTalk { get; init; }
+    /// <summary>Nada guardado sobre o assunto: o cérebro pode responder com o que sabe do mundo.</summary>
+    public bool AskMind { get; init; }
     /// <summary>Encerra a conversa depois desta resposta (cancelar, esconder).</summary>
     public bool EndsConversation { get; init; }
 }

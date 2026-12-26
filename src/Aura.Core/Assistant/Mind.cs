@@ -20,4 +20,5 @@ public interface IMind
     Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation);
     /// <summary>Guarda a troca na memória da conversa, que só existe enquanto o aplicativo está aberto.</summary>
     void Remember(string said, string answered);
+    void ForgetTalk();
 }

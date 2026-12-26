@@ -29,7 +29,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Own, .. Desktop, .. Computer];
+    private static Rule[] All => _all ??= [.. Remembering, .. Own, .. Desktop, .. Computer];
 
     private static readonly Rule[] Own =
     [
@@ -71,12 +71,12 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         var clean = Normalize(text);
         if (clean.Length == 0) return null;
         // O vocabulário ensinado vale mais que as regras; um só nível, para não haver laço.
-        if (vocabulary?.All.TryGetValue(clean, out var meaning) == true) clean = meaning;
+        if (vocabulary?.All.TryGetValue(clean, out var meaning) == true) text = clean = meaning;
         foreach (var rule in All)
             if (rule.Pattern.Match(clean) is { Success: true } m)
             {
                 if (rule.Arguments is null) return new ToolCall(rule.Tool);
-                if (rule.Arguments(m) is { } arguments) return new ToolCall(rule.Tool, arguments);
+                if (rule.Arguments(m) is { } arguments) return Restore(new ToolCall(rule.Tool, arguments), text);
             }
         return null;
     }
