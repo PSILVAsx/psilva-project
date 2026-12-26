@@ -1,0 +1,60 @@
+using System.IO.Compression;
+using System.Net;
+using System.Security.Cryptography;
+using Aura.Core.Tools;
+
+namespace Aura.Brain.Tests;
+
+public sealed class StoreTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("aura-cerebro-").FullName; public void Dispose() => Directory.Delete(_folder, true);
+    private static string Sha(byte[] b) => Convert.ToHexStringLower(SHA256.HashData(b));
+    private static readonly byte[] Weights = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i * 7))];
+    private static byte[] Zip(params string[] names)
+    {
+        using var m = new MemoryStream(); using (var z = new ZipArchive(m, ZipArchiveMode.Create, true)) foreach (var n in names) { using var s = z.CreateEntry(n).Open(); s.WriteByte(1); }
+        return m.ToArray();
+    }
+
+    /// <summary>Servidor que corta a conexão na metade da primeira vez e respeita o pedido de continuação.</summary>
+    private sealed class Server(byte[] engine, byte[] model, bool cut = false) : HttpMessageHandler
+    {
+        public List<long> Starts { get; } = []; private bool _cut = cut;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c)
+        {
+            var body = r.RequestUri!.AbsolutePath == "/motor" ? engine : model; var from = r.Headers.Range?.Ranges.First().From ?? 0;
+            if (body == model) Starts.Add(from);
+            var end = body == model && _cut ? body.Length / 2 : body.Length; _cut = _cut && body != model;
+            return Task.FromResult(new HttpResponseMessage(from > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = new ByteArrayContent(body[(int)from..end]) });
+        }
+    }
+    private BrainStore Store(HttpMessageHandler server, byte[] engine, byte[] model) =>
+        new(_folder, new("motor.zip", "https://x.test/motor", Sha(engine), engine.Length), new("modelo.gguf", "https://x.test/modelo", Sha(model), model.Length), new HttpClient(server));
+
+    [Fact]
+    public async Task ResumesChecksAndUnpacksOnlyTheEngine()
+    {
+        var zip = Zip("llama-server.exe", "ggml.dll", "llama-cli.exe", "../../fora.dll", "leia.txt"); var server = new Server(zip, Weights, cut: true); var store = Store(server, zip, Weights);
+        Assert.False(store.Installed); await store.InstallAsync(default);
+        Assert.True(store.Installed); Assert.Null(store.Progress); Assert.Equal([0, Weights.Length / 2], server.Starts); Assert.Equal(Weights, File.ReadAllBytes(store.ModelPath));
+        Assert.Equal(["fora.dll", "ggml.dll", "llama-server.exe"], Directory.GetFiles(Path.GetDirectoryName(store.ProgramPath)!).Select(Path.GetFileName).Order()); Assert.False(File.Exists(Path.Combine(_folder, "..", "fora.dll")));
+        File.WriteAllText(Path.Combine(_folder, "minha-nota.txt"), "fica"); store.Remove(); Assert.False(store.Installed); Assert.Equal(["minha-nota.txt"], Directory.GetFileSystemEntries(_folder).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task AChangedFileIsThrownAway()
+    {
+        var zip = Zip("llama-server.exe"); var other = (byte[])Weights.Clone(); other[9]++;
+        var store = Store(new Server(zip, other), zip, Weights); await Assert.ThrowsAsync<InvalidDataException>(() => store.InstallAsync(default));
+        Assert.False(store.Installed); Assert.DoesNotContain(Directory.GetFiles(_folder), f => f.Contains("modelo"));
+    }
+
+    [Fact]
+    public async Task WithoutTheBrainItOffersOnceAndNeverDownloadsAlone()
+    {
+        var server = new Server([], Weights); using var brain = new LocalBrain(Store(server, [], Weights), () => [], TimeProvider.System, TimeSpan.FromMinutes(1), 1, _ => { });
+        var first = await brain.ThinkAsync(new("o que é um MVP", "pt"), _ => { }, default); Assert.Equal("brain.install", first.Call!.Tool);
+        var second = await brain.ThinkAsync(new("e um épico", "pt"), _ => { }, default); Assert.Null(second.Call); Assert.Contains("baixa o cérebro", second.Answer!.Speech);
+        Assert.All(brain.Tools(), t => Assert.Equal(Risk.Sensitive, t.Definition.Risk)); Assert.Empty(server.Starts);
+    }
+}

@@ -22,6 +22,8 @@ jobs:
         run: |
           dotnet test tests/Aura.Core.Tests -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/Aura.Brain.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet test tests/Aura.Voice.Tests -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Publicar

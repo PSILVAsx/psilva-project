@@ -1,0 +1,63 @@
+using System.Text.Json.Nodes;
+using Aura.Core.Assistant;
+using Aura.Core.Tools;
+
+namespace Aura.Brain.Tests;
+
+public class MindTests
+{
+    private sealed class Model(params string[] answers) : ILanguageModel
+    {
+        private int _next; public List<ChatRequest> Seen { get; } = [];
+        public Task<string> CompleteAsync(ChatRequest r, CancellationToken c) { Seen.Add(r); return Task.FromResult(answers[_next++]); }
+    }
+    private sealed class Clock : TimeProvider { public DateTimeOffset Now = new(2026, 12, 26, 15, 0, 0, TimeSpan.Zero); public override DateTimeOffset GetUtcNow() => Now; }
+    private static readonly ToolDefinition[] Tools =
+    [
+        new("volume.set", "definir o volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number) { Required = true }] },
+        new("windows.close", "fechar uma janela", Risk.Sensitive) { Parameters = [new("name", "nome")] },
+        new("money.send", "pagar", Risk.Forbidden), new("vocabulary.forget", "esquecer", Risk.Reversible), new("brain.remove", "apagar o cérebro", Risk.Sensitive),
+    ];
+    private static readonly Clock Time = new();
+    private static LocalMind Mind(Model m) => new(m, () => Tools, Time);
+    private static Task<Thought> Ask(LocalMind mind, string said = "faz algo", List<string>? notices = null) => mind.ThinkAsync(new(said, "pt"), n => notices?.Add(n), default);
+
+    [Fact]
+    public async Task ChoosesAToolAsTheModelNeverAsTheVoice()
+    {
+        var t = await Ask(Mind(new("""{"tool":"volume.set","percent":50}""")));
+        Assert.Equal(("volume.set", CallOrigin.LanguageModel), (t.Call!.Tool, t.Call.Origin)); Assert.Equal(50d, t.Call.Arguments["percent"]);
+    }
+
+    [Fact]
+    public async Task ForbiddenAndPrivateToolsAreNeverOffered()
+    {
+        var m = new Model("""{"tool":"ignore"}"""); Assert.Same(Thought.NotForMe, await Ask(Mind(m)));
+        var everything = m.Seen[0].Schema.ToJsonString() + m.Seen[0].Messages[0].Content;
+        Assert.Contains("windows.close", everything); foreach (var no in new[] { "money.send", "vocabulary.forget", "brain.remove" }) Assert.DoesNotContain(no, everything);
+    }
+
+    [Theory, InlineData("""{"tool":"money.send"}"""), InlineData("""{"tool":"brain.remove"}"""), InlineData("rm -rf"), InlineData("{}"), InlineData("[]"), InlineData("""{"tool":"answer","speech":" ","title":"","points":[]}"""), InlineData("""{"tool":"volume.set","percent":{"a":1}}"""), InlineData("""{"tool":"answer","speech":"oi"}""")]
+    public async Task StrangeAnswersNeverBecomeActions(string text)
+    {
+        var t = await Ask(Mind(new(text))); Assert.Null(t.Call); Assert.False(t.Answer!.Ok);
+    }
+
+    [Fact]
+    public async Task HardQuestionsAreThoughtTwice()
+    {
+        var m = new Model("""{"tool":"think"}""", """{"tool":"answer","speech":"Comece pelo **pagamento**.","title":"Prioridade","points":[{"label":"1. Pagamento","detail":"Perde dinheiro"}]}"""); var notices = new List<string>();
+        var t = await Ask(Mind(m), notices: notices);
+        Assert.Equal("Comece pelo pagamento.", t.Answer!.Speech); Assert.Equal("Prioridade", t.Answer.Panel!.Title); Assert.Single(notices);
+        Assert.Equal([false, true], m.Seen.Select(s => s.Reason)); Assert.DoesNotContain("volume.set", m.Seen[1].Schema.ToJsonString());
+    }
+
+    [Fact]
+    public async Task RemembersTheConversationForAWhile()
+    {
+        var m = new Model([.. Enumerable.Repeat("""{"tool":"ignore"}""", 3)]); var mind = Mind(m);
+        for (var i = 0; i < 9; i++) mind.Remember($"pergunta {i}", new string('x', 5000));
+        await Ask(mind); Assert.Equal(1 + 6 * 2 + 1, m.Seen[0].Messages.Count); Assert.Equal("pergunta 3", m.Seen[0].Messages[1].Content); Assert.True(m.Seen[0].Messages[2].Content.Length < 1000);
+        Time.Now += TimeSpan.FromMinutes(21); await Ask(mind); Assert.Equal(2, m.Seen[1].Messages.Count);
+    }
+}

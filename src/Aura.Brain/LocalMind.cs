@@ -1,0 +1,137 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Aura.Core;
+using Aura.Core.Assistant;
+using Aura.Core.Display;
+using Aura.Core.Tools;
+
+namespace Aura.Brain;
+
+/// <summary>
+/// Decide, com o modelo local, o que fazer com um pedido que as regras não conhecem.
+/// O formato da resposta é imposto pelo motor: o modelo não consegue citar ferramenta que não está na lista.
+/// </summary>
+public sealed class LocalMind(ILanguageModel model, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock) : IMind
+{
+    // Ficam de fora: o que ensina ou apaga coisas, o que depende da última lista na tela e o próprio cérebro.
+    private static readonly string[] Hidden = ["session.end", "vocabulary.learn", "vocabulary.forget", "list.open", "list.reveal", "brain.install", "brain.remove"];
+    private static readonly string[] HiddenParameters = ["glued"];
+    private const int KeepTurns = 6, KeepLetters = 900; private static readonly TimeSpan Forget = TimeSpan.FromMinutes(20);
+
+    private readonly List<(DateTimeOffset At, string Said, string Answered)> _talk = []; private readonly Lock _gate = new();
+
+    public void Remember(string said, string answered)
+    {
+        static string Cut(string s) => s.Length <= KeepLetters ? s : s[..KeepLetters];
+        lock (_gate) { _talk.Add((clock.GetUtcNow(), Cut(said), Cut(answered))); if (_talk.Count > KeepTurns) _talk.RemoveAt(0); }
+    }
+
+    public async Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation)
+    {
+        var usable = tools().Where(t => t.Risk != Risk.Forbidden && !Hidden.Contains(t.Name)).OrderBy(t => t.Name, StringComparer.Ordinal).ToArray();
+        var first = Read(await model.CompleteAsync(Request(heard, usable, deep: false), cancellation), heard.Language, usable);
+        if (!first.Deep) return first.Thought;
+        notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
+        return Read(await model.CompleteAsync(Request(heard, usable, deep: true), cancellation), heard.Language, usable).Thought;
+    }
+
+    internal ChatRequest Request(Utterance heard, IReadOnlyList<ToolDefinition> usable, bool deep)
+    {
+        var messages = new List<ChatMessage> { new("system", deep ? Persona + Methods : Persona + Choices(usable)) };
+        lock (_gate)
+        {
+            _talk.RemoveAll(t => clock.GetUtcNow() - t.At > Forget);
+            foreach (var (_, said, answered) in _talk) { messages.Add(new("user", said)); messages.Add(new("assistant", answered)); }
+        }
+        // A hora vai no fim para o começo do texto não mudar: o motor reaproveita o que já leu.
+        var now = clock.GetLocalNow().ToString("dddd, d 'de' MMMM 'de' yyyy, HH:mm", CultureInfo.GetCultureInfo("pt-BR"));
+        messages.Add(new("user", $"[{now}. Responda em {(heard.Language == Lang.English ? "inglês" : "português do Brasil")}.]\n{heard.Text}"));
+        return new(messages, deep ? new JsonObject { ["anyOf"] = new JsonArray(Answer()) } : Schema(usable), deep, deep ? 2400 : 700);
+    }
+
+    private const string Persona = """
+        Você é a AURA, assistente pessoal de voz que vive no computador de uma pessoa. Você é o braço direito dela: ajuda com o computador, com projetos (ela atua como Product Owner e Scrum Master) e com qualquer assunto.
+        Suas respostas são OUVIDAS. Por isso, em "speech":
+        - fale como gente, em frases corridas e curtas; no máximo quatro frases;
+        - comece pela resposta ou recomendação, depois o motivo; nada de "claro", "ótima pergunta" ou repetir o pedido;
+        - sem listas, símbolos, asteriscos, links ou emojis.
+        Quando houver detalhes que valem ser lidos (passos, critérios, comparação), ponha em "points", que aparece na tela. Se não houver, deixe "points" vazio.
+        Seja honesta. Discorde quando houver motivo. Você não tem internet: se depender de dado recente, preço, notícia ou algo que você não sabe, diga que não sabe. Nunca invente número, nome, fonte ou lei. Não diga que fez algo que não fez.
+        """;
+
+    private const string Methods = """
+
+        Este pedido merece cuidado. Pense em etapas: qual é o objetivo real, que informação falta, quais as opções, o que pode dar errado. Procure falhas no seu próprio raciocínio antes de responder.
+        Use o método certo quando couber:
+        - História de usuário: "Como <papel>, quero <ação>, para <benefício>", com critérios de aceite no formato Dado, Quando, Então. Pequena o bastante para caber em uma sprint.
+        - Priorização: compare valor para o usuário, urgência, risco reduzido e esforço. Diga o que fica de fora e por quê.
+        - Riscos: probabilidade, impacto, sinal de alerta, ação e responsável.
+        - Sprint: um objetivo só, capacidade real da equipe, dependências, definição de pronto. Mudança no meio troca escopo, não estica prazo.
+        - Decisão: opções, critério, recomendação e o que faria você mudar de ideia.
+        Se faltar uma informação que muda a resposta, recomende assim mesmo dizendo o que supôs e termine com uma única pergunta.
+        """;
+
+    private static string Choices(IEnumerable<ToolDefinition> usable)
+    {
+        var s = new StringBuilder("\nEscolha em \"tool\" o que fazer:\n- answer: responder ou conversar;\n- think: pedido de análise, plano, priorização, texto elaborado ou decisão, que merece ser pensado com calma;\n- ignore: a frase não faz sentido ou claramente não é com você;\n- ou uma ação no computador, só se a pessoa pediu para agir ou consultar o computador:\n");
+        foreach (var t in usable)
+            s.Append("- ").Append(t.Name).Append(": ").Append(t.Description).Append(Shown(t) is { Length: > 0 } p ? $" ({string.Join("; ", p.Select(x => x.Name + ": " + x.Description))})" : "").Append(";\n");
+        return s.Append("Se uma ação da lista resolve ou adianta o que a pessoa quer, faça em vez de explicar como se faz. Se ela pedir uma ação que não está na lista, use answer e diga que ainda não sabe fazer. Se ela pedir para fechar ou instalar, escolha a ação: a confirmação é feita depois.").ToString();
+    }
+
+    private static ToolParameter[] Shown(ToolDefinition t) => [.. t.Parameters.Where(p => !HiddenParameters.Contains(p.Name))];
+
+    private static JsonObject Object(params (string Name, JsonNode Schema, bool Required)[] fields)
+    {
+        var properties = new JsonObject(); foreach (var (name, schema, _) in fields) properties[name] = schema;
+        return new() { ["type"] = "object", ["properties"] = properties, ["required"] = new JsonArray([.. fields.Where(f => f.Required).Select(f => (JsonNode)f.Name)]), ["additionalProperties"] = false };
+    }
+    private static JsonObject Text() => new() { ["type"] = "string" };
+    private static JsonObject Only(string value) => new() { ["const"] = value };
+
+    private static JsonObject Answer() => Object(("tool", Only("answer"), true), ("speech", Text(), true), ("title", Text(), true),
+        ("points", new JsonObject { ["type"] = "array", ["maxItems"] = 8, ["items"] = Object(("label", Text(), true), ("detail", Text(), true)) }, true));
+
+    internal static JsonNode Schema(IEnumerable<ToolDefinition> usable) => new JsonObject
+    {
+        ["anyOf"] = new JsonArray([Answer(), Object(("tool", Only("think"), true)), Object(("tool", Only("ignore"), true)), .. usable.Select(t => (JsonNode)Object([("tool", Only(t.Name), true), .. Shown(t).Select(p => (p.Name, Kind(p), p.Required))]))]),
+    };
+
+    private static JsonNode Kind(ToolParameter p) => p.Kind switch
+    {
+        ParameterKind.Flag => new JsonObject { ["type"] = "boolean" },
+        ParameterKind.Number => new JsonObject { ["type"] = "integer" },
+        _ when p.Allowed.Count > 0 => new JsonObject { ["enum"] = new JsonArray([.. p.Allowed.Select(a => (JsonNode)a)]) },
+        _ => Text(),
+    };
+
+    /// <summary>Confere tudo de novo, sem supor que o motor respeitou o formato.</summary>
+    internal static (Thought Thought, bool Deep) Read(string text, string language, IReadOnlyList<ToolDefinition> usable)
+    {
+        var lost = Thought.Say(new(false, Lang.Pick(language, "Me perdi no raciocínio. Pode pedir de outro jeito?", "I lost my train of thought. Could you rephrase?")));
+        try
+        {
+            using var json = JsonDocument.Parse(text); var root = json.RootElement; var tool = root.GetProperty("tool").GetString();
+            if (tool == "think") return (lost, true);
+            if (tool == "ignore") return (Thought.NotForMe, false);
+            if (tool == "answer")
+            {
+                var speech = Clean(root.GetProperty("speech").GetString()); if (speech.Length == 0) return (lost, false);
+                Row[] rows = [.. root.GetProperty("points").EnumerateArray().Take(8).Select(p => new Row(Clean(p.GetProperty("label").GetString()), Detail: Clean(p.GetProperty("detail").GetString()))).Where(r => r.Label.Length > 0)];
+                var title = Clean(root.GetProperty("title").GetString());
+                return (Thought.Say(new(true, speech) { Panel = rows.Length == 0 ? null : new("mind", title.Length is > 0 and <= 60 ? title : Lang.Pick(language, "Resposta", "Answer"), [new RowsBlock(rows)]) { Source = Lang.Pick(language, "Cérebro local, sem internet", "Local brain, offline") } }), false);
+            }
+            if (usable.All(t => t.Name != tool)) return (lost, false);
+            var arguments = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var p in root.EnumerateObject().Where(p => p.Name != "tool"))
+                arguments[p.Name] = p.Value.ValueKind switch { JsonValueKind.String => p.Value.GetString()!, JsonValueKind.Number => p.Value.GetDouble(), JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new JsonException() };
+            return (Thought.Use(new(tool!, arguments)), false);
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return (lost, false); }
+    }
+
+    // Marcas de formatação lidas em voz alta viram ruído.
+    private static string Clean(string? s) => (s ?? "").Replace("**", "").Replace("`", "").Replace("#", "").ReplaceLineEndings(" ").Trim();
+}

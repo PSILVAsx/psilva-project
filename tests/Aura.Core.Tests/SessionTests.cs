@@ -151,4 +151,39 @@ public class SessionTests
         Assert.Equal("""{"type":"state","state":"standby"}""", new StateMessage(AssistantState.Standby).ToJson());
         Assert.Equal("""{"type":"panel","panel":{"id":"a","title":"b","blocks":[{"type":"rows","items":[{"label":"x","level":"warn"}]}]}}""", new PanelMessage(new("a", "b", [new RowsBlock([new("x", Level: Level.Warn)])])).ToJson());
     }
+
+    private sealed class FakeMind(Func<Action<string>, CancellationToken, Task<Thought>> think) : IMind
+    {
+        public List<string> Kept { get; } = [];
+        public Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken c) => think(notice, c);
+        public void Remember(string said, string answered) => Kept.Add($"{said} > {answered}");
+    }
+    private AuraSession Thinking(FakeEars ears, FakeVoice voice, IMind mind, params ITool[] tools) => new(ears, voice, _screen, new IntentRouter(),
+        new ToolExecutor([new DelegateTool(new("session.end", "fim", Risk.ReadOnly), _ => new(true, "") { EndsConversation = true }), .. tools], new PermissionPolicy(), _audit), Fast, mind);
+
+    [Fact]
+    public async Task UnknownRequestsGoToTheMindAndKnownOnesDoNot()
+    {
+        var voice = new FakeVoice(); var asked = 0; var mind = new FakeMind((n, _) => { asked++; n("Um instante."); return Task.FromResult(Thought.Say(new(true, "É a menor versão útil."))); });
+        await Thinking(new FakeEars("que horas são", "o que é um MVP", null), voice, mind, Clock()).ConverseAsync(true, default);
+        Assert.Equal(1, asked); Assert.Equal(["São dez horas.", "Um instante.", "É a menor versão útil."], voice.Finished); Assert.Equal(["que horas são > São dez horas.", "o que é um MVP > É a menor versão útil."], mind.Kept);
+    }
+
+    [Fact]
+    public async Task ToolsChosenByTheMindStillAskFirst()
+    {
+        var ran = false; var close = new DelegateTool(new("windows.close", "fechar a janela", Risk.Sensitive), _ => { ran = true; return new(true, "Fechei."); });
+        var mind = new FakeMind((_, _) => Task.FromResult(Thought.Use(new("windows.close"))));
+        await Thinking(new FakeEars("some com essa janela feia", "não"), new FakeVoice(), mind, close).ConverseAsync(true, default); Assert.False(ran);
+        await Thinking(new FakeEars("some com essa janela feia", "sim"), new FakeVoice(), mind, close).ConverseAsync(true, default); Assert.True(ran);
+        Assert.Contains(_audit.Entries, e => e.Origin == CallOrigin.LanguageModel && e.Outcome == "not-confirmed");
+    }
+
+    [Fact]
+    public async Task ThoughtsCanBeCancelledAndSideTalkIsIgnored()
+    {
+        var voice = new FakeVoice(); var ears = new FakeEars("me explica a teoria das cordas", "cancela"); ears.Wake.Writer.TryWrite(true);
+        await Thinking(ears, voice, new FakeMind(async (_, c) => { await Task.Delay(Timeout.Infinite, c); return Thought.NotForMe; })).ConverseAsync(true, default); Assert.Equal(["Cancelado."], voice.Said);
+        voice.Said.Clear(); await Thinking(new FakeEars("e aí ele falou pra ela"), voice, new FakeMind((_, _) => Task.FromResult(Thought.NotForMe))).ConverseAsync(true, default); Assert.Empty(voice.Said);
+    }
 }

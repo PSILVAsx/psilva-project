@@ -16,7 +16,7 @@ public sealed record SessionOptions
 /// O ciclo da conversa: espera → nome → escuta → entende → executa → fala → escuta de novo ou espera.
 /// Chamar "AURA" interrompe a fala dela; durante uma execução, "AURA, cancela" para a tarefa.
 /// </summary>
-public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IIntentInterpreter interpreter, ToolExecutor executor, SessionOptions? options = null)
+public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IIntentInterpreter interpreter, ToolExecutor executor, SessionOptions? options = null, IMind? mind = null)
 {
     private readonly SessionOptions _options = options ?? new();
     public AssistantState State { get; private set; } = AssistantState.Standby;
@@ -60,9 +60,11 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             display.Send(new CaptionMessage("user", heard.Text));
 
             Enter(AssistantState.Thinking);
-            var result = call is null
-                ? new ToolResult(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."))
-                : await ExecuteAsync(call, heard.Language, cancellation);
+            var result = call is not null ? await RunAsync((confirm, ct) => executor.RunAsync(call, heard.Language, confirm, ct)!, heard.Language, AssistantState.Executing, cancellation)
+                : mind is not null ? await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation)
+                : new(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."));
+            if (result is null) return;                           // o cérebro percebeu que a frase não era com ela
+            mind?.Remember(heard.Text, result.Speech.Length > 0 ? result.Speech : "Feito.");
 
             if (result.Panel is not null) display.Send(new PanelMessage(result.Panel));
             if (result.Chime) voice.Play(Cue.Done);
@@ -72,19 +74,33 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         }
     }
 
-    private async Task<ToolResult> ExecuteAsync(ToolCall call, string language, CancellationToken cancellation)
+    /// <summary>O cérebro decide; ferramenta escolhida por ele passa pela mesma porta, com as mesmas perguntas.</summary>
+    private async Task<ToolResult?> ThinkAsync(IMind mind, Utterance heard, Func<Proposal, CancellationToken, Task<bool>> confirm, CancellationToken cancellation)
     {
+        var notice = Task.CompletedTask;
+        var thought = await mind.ThinkAsync(heard, text => notice = After(notice, text), cancellation);
+        await notice;                                             // não fala a resposta por cima do aviso
+        if (thought.Call is not { } call) return thought.Answer;
         Enter(AssistantState.Executing);
+        return await executor.RunAsync(call, heard.Language, confirm, cancellation);
+
+        async Task After(Task before, string text) { await before; await voice.SpeakAsync(text, heard.Language, _ => { }, cancellation); }
+    }
+
+    /// <summary>Faz um trabalho ouvindo o nome dela ao mesmo tempo, para "Aura, cancela" funcionar.</summary>
+    private async Task<ToolResult?> RunAsync(Func<Func<Proposal, CancellationToken, Task<bool>>, CancellationToken, Task<ToolResult?>> start, string language, AssistantState busy, CancellationToken cancellation)
+    {
+        Enter(busy);
         using var task = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         // Só um ouve por vez: ou se espera um "Aura, cancela", ou se ouve a resposta de uma confirmação.
         using var microphone = new SemaphoreSlim(1, 1);
         var gate = new Lock(); CancellationTokenSource? waiting = null; var confirming = false;
-        var work = executor.RunAsync(call, language, async (proposal, ct) =>
+        var work = start(async (proposal, ct) =>
         {
             lock (gate) { confirming = true; waiting?.Cancel(); }
             await microphone.WaitAsync(ct);
             try { return await ConfirmAsync(proposal, language, ct); }
-            finally { lock (gate) confirming = false; microphone.Release(); Enter(AssistantState.Executing); }
+            finally { lock (gate) confirming = false; microphone.Release(); Enter(busy = AssistantState.Executing); }
         }, task.Token);
 
         // Tarefas rápidas terminam antes de valer a pena abrir a escuta de interrupção.
@@ -105,7 +121,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
                     Enter(AssistantState.Listening);
                     var heard = await ears.ListenAsync(_options.FirstSilence, cancellation);
                     if (heard is not null && interpreter.Interpret(heard.Text, heard.Language)?.Tool == "session.end") { await task.CancelAsync(); break; }
-                    Enter(AssistantState.Executing);
+                    Enter(busy);
                 }
             }
             finally { lock (gate) waiting = null; microphone.Release(); }

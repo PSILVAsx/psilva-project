@@ -1,3 +1,4 @@
+using Aura.Brain;
 using Aura.Core;
 using Aura.Core.Assistant;
 using Aura.Core.Desktop;
@@ -17,6 +18,9 @@ public sealed class Composition : IDisposable
     public static string Sounds => Path.Combine(Resources, "assets", "sons");
     public static string Listening => Path.Combine(Resources, "assets", "escuta");
     public static ModelStore Models { get; } = new(Path.Combine(Settings.Folder, "modelos"));
+    public static BrainStore BrainFiles { get; } = new(Path.Combine(Settings.Folder, "cerebro"),
+        new("motor.zip", "https://github.com/ggml-org/llama.cpp/releases/download/b13721/llama-b13721-bin-win-vulkan-x64.zip", "3f70ff3e095674ff18579206c09eaf1a19f662b59fdea535fca6d7a589bdc2f5", 31_191_694),
+        new("Qwen3.5-9B-Q4_K_M.gguf", "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf", "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8", 5_680_522_464));
     public static ModelPack[] Packs => [ModelStore.HearPortuguese, ModelStore.Voice, ModelStore.HearEnglish];
 
     public WasapiMicrophone Microphone { get; } = new();
@@ -44,7 +48,9 @@ public sealed class Composition : IDisposable
         var router = new IntentRouter(database);
         var programs = new StartMenu(); var clock = TimeProvider.System;
         Online = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), SpeechKey.Load, new(Path.Combine(Settings.Folder, "voz-uso.txt"), OnlineVoice.FreeLetters, clock), clock, Log.Write);
-        var executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. Control(programs, clock)], new PermissionPolicy(), database);
+        ToolExecutor? executor = null;
+        var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions, clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainUnloadAfterMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Log.Write, ChildProcesses.Adopt) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
+        executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. Control(programs, clock), .. brain.Tools()], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
         Own(Microphone);
@@ -53,7 +59,7 @@ public sealed class Composition : IDisposable
         var ears = Own(new Ears(Microphone, detector, recognizers, Path.Combine(Listening, "silero_vad.onnx"),
             (text, language) => IntentRouter.Normalize(text).Length == 0 || router.Interpret(text, language) is not null || IntentRouter.YesOrNo(text) is not null, Level));
         Mouth = Own(new Mouth(Own(new WasapiSpeaker()), Models, Sounds, Level, idle, threads, settings.Voice, Online));
-        Session = new AuraSession(ears, Mouth, display, router, executor);
+        Session = new AuraSession(ears, Mouth, display, router, executor, mind: brain);
     }
 
     /// <summary>O controle do Windows: som, mídia, programas, janelas, arquivos, configurações e instalação.</summary>

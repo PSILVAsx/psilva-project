@@ -9,6 +9,8 @@ public sealed record Settings
 {
     /// <summary>Minutos sem uso até descarregar os modelos de fala da memória.</summary>
     public double UnloadAfterMinutes { get; init; } = 3;
+    /// <summary>Minutos sem conversa até o cérebro sair da placa de vídeo.</summary>
+    public double BrainUnloadAfterMinutes { get; init; } = 5;
     public int VoiceThreads { get; init; } = 4;
     /// <summary>Como ela chama você na saudação. Vazio: não usa nome.</summary>
     public string UserName { get; init; } = "";

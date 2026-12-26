@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Aura.Brain;
 using Aura.Core;
 using Aura.Core.Assistant;
 using Aura.Core.Desktop;
@@ -68,6 +69,20 @@ internal static class SelfTest
             });
         }
         if (args.Contains("--controle")) new ControlTest(Step, args.Contains("--instalar")).Run();
+        if (args.Contains("--cerebro"))
+        {
+            Step("Baixar o cérebro", () => { var w = Stopwatch.StartNew(); Composition.BrainFiles.InstallAsync(default).GetAwaiter().GetResult(); return $"{Composition.BrainFiles.Bytes / 1e9:0.0} GB conferidos em {w.Elapsed.TotalSeconds:0} s"; });
+            Step("Pensar", () =>
+            {
+                ToolDefinition[] known = [new("volume.set", "definir o volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number) { Required = true, Min = 0, Max = 100 }] }];
+                using var brain = new LocalBrain(Composition.BrainFiles, () => known, TimeProvider.System, TimeSpan.FromMinutes(5), Environment.ProcessorCount, t => Say("Registro", t), ChildProcesses.Adopt);
+                var w = Stopwatch.StartNew(); var use = brain.ThinkAsync(new("deixa o som pela metade", "pt"), _ => { }, default).GetAwaiter().GetResult(); var first = w.Elapsed.TotalSeconds;
+                if (use.Call?.Tool != "volume.set") throw new InvalidOperationException("não escolheu o volume: " + use.Answer?.Speech);
+                w.Restart(); var talk = brain.ThinkAsync(new("o que é uma sprint?", "pt"), _ => { }, default).GetAwaiter().GetResult();
+                return $"volume {use.Call.Arguments["percent"]} em {first:0} s; \"{talk.Answer?.Speech}\" em {w.Elapsed.TotalSeconds:0} s";
+            });
+            Step("Cérebro fora da memória", () => { var left = Process.GetProcessesByName("llama-server").Length; return left == 0 ? "nenhum processo sobrou" : throw new InvalidOperationException($"{left} processo(s) sobraram"); });
+        }
         Step("Microfone", () => { using var m = new WasapiMicrophone(); using var limit = new CancellationTokenSource(4000); return $"bloco de {m.ReadAsync(limit.Token).AsTask().GetAwaiter().GetResult().Length} amostras"; }, required: false);
         // Por último: abrir uma janela muda como as esperas funcionam nesta linha de execução e travaria os testes acima.
         Step("Cofre da chave da voz", () =>

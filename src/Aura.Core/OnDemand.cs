@@ -28,6 +28,9 @@ public sealed class OnDemand<T>(Func<T> load, TimeSpan idle) : IDisposable where
         finally { _gate.Release(); Schedule(); }
     }
 
+    /// <summary>Libera agora, sem esperar o tempo parado.</summary>
+    public async Task ReleaseAsync(CancellationToken cancellation) { await _gate.WaitAsync(cancellation); try { _value?.Dispose(); _value = null; } finally { _gate.Release(); } }
+
     private void Schedule()
     {
         lock (_timerGate)
