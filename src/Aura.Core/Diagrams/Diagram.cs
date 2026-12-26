@@ -108,6 +108,41 @@ public sealed record Diagram(string Kind, string Title, IReadOnlyList<Node> Node
         return names.Length == 1 ? this with { Nodes = [.. Nodes.Select(x => x.Id == at ? x with { Who = names[0] } : x)] } : null;
     }
 
+    /// <summary>Histórias novas, sem tocar em nenhuma das que já existem.</summary>
+    public Diagram Grow(IEnumerable<(string Activity, string Story, int Release)> more, string language)
+    {
+        var d = this;
+        foreach (var (activity, story, release) in more)
+        {
+            var s = IntentRouter.Normalize(story); if (d.Nodes.Count >= Most - 1 || s.Length == 0 || d.Nodes.Any(n => IntentRouter.Normalize(n.Text) == s)) continue;
+            var nodes = d.Nodes.ToList(); var into = nodes.FirstOrDefault(n => n.Parent == 0 && IntentRouter.Normalize(n.Text) == IntentRouter.Normalize(activity));
+            if (into is null) { if (activity.Length == 0) continue; into = new(nodes.Count + 1, activity); nodes.Add(into); }
+            var names = d.Releases.ToList(); while (names.Count < Math.Clamp(release, 1, MostReleases)) names.Add(Release(names.Count + 1, language));
+            nodes.Insert(nodes.FindLastIndex(n => n.Id == into.Id || n.Parent == into.Id) + 1, new(-1, story, names[Math.Clamp(release, 1, MostReleases) - 1], Parent: into.Id));
+            d = (d with { Releases = names }).Renumber(nodes, []);
+        }
+        return d;
+    }
+
+    /// <summary>No cronograma, o que a pessoa disse vale mais que o que o modelo entendeu: "A em paralelo com B" começa junto com B, e responsável que ela não citou sai.</summary>
+    public Diagram Heed(string said, Diagram? before)
+    {
+        if (Kind != DiagramKind.Schedule) return this; var s = IntentRouter.Normalize(said); var d = this;
+        // "Transforma isso em cronograma" fala de nomes ditos antes, que não estão nesta frase.
+        if (!Regex.IsMatch(s, @"\b(?:isso|this|that)\b")) d = d with { Nodes = [.. d.Nodes.Select(n => n.Who is null || MemorySearch.Holds(said, n.Who) || before?.Nodes.Any(o => o.Who == n.Who) == true ? n : n with { Who = null })] };
+        foreach (Match m in Regex.Matches(s, @"(?: em paralelo (?:com|a|ao)| ao mesmo tempo (?:que|da|do)| junto com| in parallel with) "))
+        {
+            // As palavras coladas na expressão, da mais perto para a mais longe.
+            int? Near(string[] words, bool end) { for (var k = 1; k <= Math.Min(4, words.Length); k++) { var part = string.Join(' ', end ? words[^k..] : words[..k]); if (part.Length > 3 && SpokenNumber.In(part) is null && d.Find(part) is { } at) return at; } return null; }
+            if (Near(s[..m.Index].Split(' '), true) is not { } a || Near(s[(m.Index + m.Length)..].Split(' '), false) is not { } b || a == b) continue;
+            bool Leads(int from, int to) => from == to || d.Links.Any(l => l.From == from && Leads(l.To, to));
+            if (Leads(a, b)) (a, b) = (b, a);                                              // quem esperava passa a começar com o outro
+            int[] waits = [.. d.Links.Where(l => l.To == b).Select(l => l.From)]; d = d with { Links = [.. d.Links.Where(l => l.To != a)] };
+            foreach (var w in waits) if (!Leads(a, w)) d = d with { Links = [.. d.Links, new(w, a)] };
+        }
+        return d;
+    }
+
     // Sai junto a parte que não conversa mais com ninguém.
     private Diagram Used(IEnumerable<Link> links) { Link[] kept = [.. links]; return Renumber(Nodes.Where(n => kept.Any(l => l.From == n.Id || l.To == n.Id)), kept); }
 

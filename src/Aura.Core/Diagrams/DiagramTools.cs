@@ -1,3 +1,4 @@
+using Aura.Core.Intents;
 using Aura.Core.Display;
 using Aura.Core.Storage;
 using Aura.Core.Tools;
@@ -67,6 +68,10 @@ public sealed class DiagramTools(Board board, IDrafter drafter, IDiagrams saved,
     private static string Spoken(ToolContext c, DateOnly d) => c.Language == Lang.English ? d.ToString("MMMM d", System.Globalization.CultureInfo.InvariantCulture) : d.ToString(d.Day == 1 ? "'primeiro de' MMMM" : "d 'de' MMMM", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"));
     private static string Ends(ToolContext c, Diagram d) => c.Say($"Agora termina em {Spoken(c, Schedule.End(d))}.", $"Now it ends on {Spoken(c, Schedule.End(d))}.");
 
+    // Contado aqui: o modelo dizia ter estimado o que a pessoa falou.
+    private static string Guessed(ToolContext c, Diagram d, Diagram? before) => before is null && System.Text.RegularExpressions.Regex.Count(IntentRouter.Normalize(c.Said), @"\b(?:dias?|semanas?|mes|meses|days?|weeks?|months?)\b") < d.Nodes.Count(n => n.Days > 0)
+        ? c.Say(" As durações que você não disse são estimativas minhas.", " The durations you didn't say are my estimates.") : "";
+
     // Sem diagrama na tela a frase podia ser outra coisa: "coloca uma pausa depois dessa música".
     private static ToolResult None(ToolContext c) => new(false, c.Say("Não há diagrama na tela. Diga, por exemplo: desenha o fluxo de aprovação de compras.", "There's no diagram on screen. Say, for example: draw the purchase approval flow.")) { AskMind = true };
 
@@ -79,11 +84,11 @@ public sealed class DiagramTools(Board board, IDrafter drafter, IDiagrams saved,
         try
         {
             // Ao mudar, o atual fica na tela até o novo estar inteiro: ver tudo sumir e voltar confunde.
-            var draft = await drafter.DraftAsync(new(new(c.Said, c.Language), c.Text("kind") ?? current?.Kind, current), d => { if (current is null && !cancellation.IsCancellationRequested) board.Sketch(Dated(d, c.Said, null)); }, cancellation);
+            var draft = await drafter.DraftAsync(new(new(c.Said, c.Language), c.Text("kind") ?? current?.Kind, current), d => { if (current is null && !cancellation.IsCancellationRequested) board.Sketch(Dated(d.Heed(c.Said, null), c.Said, null)); }, cancellation);
             if (draft.Diagram is not { } done)
             { board.Restore(); return new(false, draft.Note is { Length: > 0 } why ? why : c.Say("Não consegui montar esse diagrama. Conta os passos na ordem, que eu desenho.", "I couldn't build that diagram. Tell me the steps in order and I'll draw it.")); }
-            done = Dated(done, c.Said, current); board.Put(done, fresh: current is null);
-            return new(true, (current is null ? Told(c, done) : c.Say("Mudei.", "Changed.") + (done.Kind == DiagramKind.Schedule ? " " + Ends(c, done) : "")) + (draft.Note is { Length: > 0 } note ? " " + note : ""));
+            done = Dated(done.Heed(c.Said, current), c.Said, current); board.Put(done, fresh: current is null);
+            return new(true, (current is null ? Told(c, done) : c.Say("Mudei.", "Changed.") + (done.Kind == DiagramKind.Schedule ? " " + Ends(c, done) : "")) + (done.Kind == DiagramKind.Schedule ? Guessed(c, done, current) : draft.Note is { Length: > 0 } note ? " " + note : ""));
         }
         catch { board.Restore(); throw; }
         finally { board.Send(new CaptionMessage("notice", "")); }

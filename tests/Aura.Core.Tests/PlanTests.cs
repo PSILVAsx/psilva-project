@@ -54,11 +54,22 @@ public sealed class PlanTests : IDisposable
     [Fact]
     public async Task ChangingThePlanMovesTheEnd()
     {
-        Assert.Equal("Pronto, 4 tarefas. Começa em 11 de janeiro e termina em 20 de janeiro.", (await Say("monta o cronograma do site, começando dia 11 de janeiro", Plan with { Start = new(2027, 6, 1) })).Speech);
+        Assert.Equal("Pronto, 4 tarefas. Começa em 11 de janeiro e termina em 20 de janeiro. As durações que você não disse são estimativas minhas.", (await Say("monta o cronograma do site, começando dia 11 de janeiro", Plan with { Start = new(2027, 6, 1) })).Speech);
         Assert.Equal("Agora termina em 22 de janeiro.", (await Say("a tarefa dois leva uma semana")).Speech); Assert.Equal("Agora termina em 2 de fevereiro.", (await Say("o cronograma começa em 20 de janeiro")).Speech);
         // Sai a do meio e quem esperava por ela passa a esperar a anterior.
         await Say("tira a tarefa dois"); Assert.Equal([new(1, 2), new(1, 3), new(2, 3)], _board.Current!.Links.OrderBy(l => l.From).ThenBy(l => l.To)); await Say("desfaz"); Assert.Equal(4, _board.Current!.Nodes.Count);
-        Assert.Equal("Pronto, 4 tarefas. Começa em 28 de dezembro e termina em 7 de janeiro.", (await Say("faz um cronograma do site", Plan with { Start = new(2027, 6, 1) })).Speech);
+        Assert.Equal("Pronto, 4 tarefas. Começa em 28 de dezembro e termina em 7 de janeiro. As durações que você não disse são estimativas minhas.", (await Say("faz um cronograma do site", Plan with { Start = new(2027, 6, 1) })).Speech);
+    }
+
+    [Fact]
+    public void WhatThePersonSaidBeatsTheModel()
+    {
+        // O modelo pôs os textos logo depois das telas e deu dono a tudo.
+        var d = new Diagram(DiagramKind.Schedule, "Site", [new(1, "Levantamento", "Equipe", Days: 5), new(2, "Desenho das telas", "Ana", Days: 8), new(3, "Programação", Days: 15), new(4, "Redação de textos", Days: 5), new(5, "Testes", Days: 5)], [new(1, 2), new(2, 3), new(1, 4), new(3, 5), new(4, 5)]);
+        var h = d.Heed("levantamento uma semana, a Ana faz o desenho das telas em oito dias, depois programação três semanas, textos em paralelo com a programação, testes uma semana", null);
+        Assert.Equal([new(1, 2), new(2, 3), new(2, 4), new(3, 5), new(4, 5)], h.Links.OrderBy(l => l.From).ThenBy(l => l.To)); Assert.Equal([null, "Ana", null, null, null], h.Nodes.Select(n => n.Who));
+        var chained = d with { Links = [new(1, 2), new(2, 3), new(3, 4), new(4, 5)] }; Assert.Equal([new(1, 2), new(2, 3), new(2, 4), new(4, 5)], chained.Heed("textos em paralelo com a programação", null).Links.OrderBy(l => l.From).ThenBy(l => l.To));
+        Assert.Equal("Ana", d.Heed("transforma isso em cronograma", null).Nodes[1].Who); Assert.Equal("Equipe", d.Heed("aumenta os testes", d).Nodes[0].Who);
     }
 
     [Fact]

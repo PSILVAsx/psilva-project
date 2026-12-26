@@ -88,7 +88,7 @@ if (part == "diagramas")
     ];
     foreach (var (kind, said, change) in orders.Where(o => args[3] == "." || args[3].Split('|').Any(o.Said.Contains)))
     {
-        watch.Restart(); var steps = 0; var start = 0d; var draft = await mind.DraftAsync(new(new(said, "pt"), kind ?? (change ? kept?.Kind : null), change ? kept : null), _ => { if (steps++ == 0) start = watch.Elapsed.TotalSeconds; }, default); var took = watch.Elapsed.TotalSeconds; kept = draft.Diagram ?? kept; number++;
+        watch.Restart(); var steps = 0; var start = 0d; var draft = await mind.DraftAsync(new(new(said, "pt"), kind ?? (change ? kept?.Kind : null), change ? kept : null), _ => { if (steps++ == 0) start = watch.Elapsed.TotalSeconds; }, default); var took = watch.Elapsed.TotalSeconds; if (draft.Diagram is { } raw) draft = draft with { Diagram = raw.Heed(said, kept) with { Start = raw.Kind == DiagramKind.Schedule ? new(2027, 1, 4) : null } }; kept = draft.Diagram ?? kept; number++;
         Console.WriteLine($"{number}. {start:0.0}s até aparecer, {took:0.0}s no total, {steps} atualizações: {said}\n   {probe.All[^1]}\n   nota: {draft.Note}");
         if (draft.Diagram is { } d) File.WriteAllText(Path.Combine(folder, $"d{number}.json"), new Aura.Core.Display.DiagramMessage("show") { Title = d.Title, Scene = Layout.Of(d) }.ToJson());
     }

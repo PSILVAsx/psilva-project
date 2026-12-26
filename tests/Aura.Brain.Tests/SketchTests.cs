@@ -70,6 +70,16 @@ public class SketchTests
     }
 
     [Fact]
+    public async Task ANewStoryNeverCostsAnOldOne()
+    {
+        var map = new Diagram(DiagramKind.Stories, "loja", [new(1, "Buscar"), new(2, "Buscar por nome", "MVP", Parent: 1), new(3, "Pagar"), new(4, "Pagar com Pix", "MVP", Parent: 3)], []) { Releases = ["MVP"] };
+        var m = new Model("""{"kind":"add","stories":[{"activity":"buscar","text":"filtrar por preço","release":2},{"activity":"Avaliar","text":"dar nota","release":2},{"activity":"Pagar","text":"pagar com pix","release":1}]}""");
+        var d = (await new LocalMind(m, () => [], TimeProvider.System).DraftAsync(new(new("inclui filtro e nota na segunda entrega", "pt"), "stories", map), _ => { }, default)).Diagram!;
+        Assert.Equal(["Buscar", "Buscar por nome", "Filtrar por preço", "Pagar", "Pagar com Pix", "Avaliar", "Dar nota"], d.Nodes.Select(n => n.Text)); Assert.Equal([0, 1, 1, 0, 4, 0, 6], d.Nodes.Select(n => n.Parent)); Assert.Equal("Entrega 2", d.Nodes[2].Who);
+        Assert.False(Sketch.Adds(new(new("tira o pix e coloca boleto", "pt"), "stories", map)));
+    }
+
+    [Fact]
     public void AStepLeftBehindReturnsToThePath()
     {
         var d = Read("""{"kind":"flow","title":"a","steps":[{"n":1,"type":"step","who":"","text":"liberar","next":3},{"n":2,"type":"step","who":"","text":"emitir nota","next":3},{"n":3,"type":"question","who":"","text":"acima de dez mil?","yes":4,"no":0},{"n":4,"type":"step","who":"","text":"conferir contrato","next":0}],"note":""}""");

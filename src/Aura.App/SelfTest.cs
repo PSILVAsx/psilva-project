@@ -155,7 +155,7 @@ internal static class SelfTest
                 Step("Diagrama", () =>
                 {
                     using var picture = new Bitmap(Path.Combine(folder, "tela-diagrama.png")); var lit = Share(picture, .05, .95, .05, .6, 90); var files = Path.Combine(folder, "diagramas"); Directory.CreateDirectory(files);
-                    foreach (var f in Export.All) File.WriteAllText(Path.Combine(files, "compra." + Export.Extension(f)), Export.Write(board.Current!, f, Lang.Portuguese));
+                    foreach (var f in Export.All.Where(f => Export.Fits(board.Current!, f))) File.WriteAllText(Path.Combine(files, "compra." + Export.Extension(f)), Export.Write(board.Current!, f, Lang.Portuguese));
                     return lit > .005 && drawing.Contains("aberto\\\":true") ? $"{lit:P1} da área com traços; {drawing}" : throw new InvalidDataException($"o diagrama não apareceu ({lit:P1}); {drawing}");
                 });
                 board.Hide(); await Task.Delay(900);
