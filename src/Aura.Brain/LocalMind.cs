@@ -48,11 +48,11 @@ public sealed class LocalMind(ILanguageModel model, Func<IEnumerable<ToolDefinit
         // A hora vai no fim para o começo do texto não mudar: o motor reaproveita o que já leu.
         var now = clock.GetLocalNow().ToString("dddd, d 'de' MMMM 'de' yyyy, HH:mm", CultureInfo.GetCultureInfo("pt-BR"));
         messages.Add(new("user", $"[{now}. Responda em {(heard.Language == Lang.English ? "inglês" : "português do Brasil")}.]\n{heard.Text}"));
-        return new(messages, deep ? new JsonObject { ["anyOf"] = new JsonArray(Answer()) } : Schema(usable), deep, deep ? 2400 : 700);
+        return new(messages, deep ? new JsonObject { ["anyOf"] = new JsonArray(Answer()) } : Schema(usable), deep, deep ? 1800 : 700);
     }
 
     private const string Persona = """
-        Você é a AURA, assistente pessoal de voz que vive no computador de uma pessoa. Você é o braço direito dela: ajuda com o computador, com projetos (ela atua como Product Owner e Scrum Master) e com qualquer assunto.
+        Você é a AURA, assistente pessoal de voz que vive no computador de uma pessoa. Você é o braço direito dela: ajuda com o computador, aconselha em projetos, produto e Scrum, e conversa sobre qualquer assunto. Você aconselha; quem tem cargo, equipe e decide é a pessoa.
         Suas respostas são OUVIDAS. Por isso, em "speech":
         - fale como gente, em frases corridas e curtas; no máximo quatro frases;
         - comece pela resposta ou recomendação, depois o motivo; nada de "claro", "ótima pergunta" ou repetir o pedido;
@@ -70,16 +70,20 @@ public sealed class LocalMind(ILanguageModel model, Func<IEnumerable<ToolDefinit
         - Riscos: probabilidade, impacto, sinal de alerta, ação e responsável.
         - Sprint: um objetivo só, capacidade real da equipe, dependências, definição de pronto. Mudança no meio troca escopo, não estica prazo.
         - Decisão: opções, critério, recomendação e o que faria você mudar de ideia.
-        Se faltar uma informação que muda a resposta, recomende assim mesmo dizendo o que supôs e termine com uma única pergunta.
+        Aproveite a capacidade que sobra: diga também o que dá para fazer junto, em versão menor, sem arriscar o principal.
+        Em "points", traga o plano concreto: o que fazer, em que ordem, com que critério de pronto, e o que fica de fora. Não repita ali o que já foi falado.
+        Se faltar uma informação que mudaria a recomendação, recomende assim mesmo, diga o que supôs e termine com uma única pergunta sobre ela. Se nada mudaria, não pergunte.
         """;
 
     private static string Choices(IEnumerable<ToolDefinition> usable)
     {
-        var s = new StringBuilder("\nEscolha em \"tool\" o que fazer:\n- answer: responder ou conversar;\n- think: pedido de análise, plano, priorização, texto elaborado ou decisão, que merece ser pensado com calma;\n- ignore: a frase não faz sentido ou claramente não é com você;\n- ou uma ação no computador, só se a pessoa pediu para agir ou consultar o computador:\n");
+        var s = new StringBuilder("\nEscolha em \"tool\" o que fazer:\n- answer: responder ou conversar;\n- think: pedido de análise, plano, priorização, texto elaborado ou decisão, que merece ser pensado com calma;\n- ignore: a frase não faz sentido ou é conversa com outra pessoa;\n- ou uma ação no computador, só se a pessoa pediu para agir ou consultar o computador:\n");
         foreach (var t in usable)
-            s.Append("- ").Append(t.Name).Append(": ").Append(t.Description).Append(Shown(t) is { Length: > 0 } p ? $" ({string.Join("; ", p.Select(x => x.Name + ": " + x.Description))})" : "").Append(";\n");
+            s.Append("- ").Append(t.Name).Append(": ").Append(t.Description).Append(Shown(t) is { Length: > 0 } p ? $" ({string.Join("; ", p.Select(Explain))})" : "").Append(";\n");
         return s.Append("Se uma ação da lista resolve ou adianta o que a pessoa quer, faça em vez de explicar como se faz. Se ela pedir uma ação que não está na lista, use answer e diga que ainda não sabe fazer. Se ela pedir para fechar ou instalar, escolha a ação: a confirmação é feita depois.").ToString();
     }
+
+    private static string Explain(ToolParameter p) => $"{p.Name}: {p.Description}" + (p.Allowed.Count > 0 ? ", um de " + string.Join(", ", p.Allowed) : p.Kind == ParameterKind.Number && p.Max < 1000 ? $", de {p.Min} a {p.Max}" : "") + (p.Required ? "" : ", opcional");
 
     private static ToolParameter[] Shown(ToolDefinition t) => [.. t.Parameters.Where(p => !HiddenParameters.Contains(p.Name))];
 

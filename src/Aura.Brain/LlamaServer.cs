@@ -67,7 +67,7 @@ public sealed class LlamaServer : IDisposable
         {
             ["messages"] = new JsonArray([.. request.Messages.Select(m => (JsonNode)new JsonObject { ["role"] = m.Role, ["content"] = m.Content })]),
             ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "aura", ["schema"] = request.Schema.DeepClone() } },
-            ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 1200 : 0,
+            ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 800 : 0,
             ["max_tokens"] = request.MaxTokens, ["temperature"] = .4, ["top_p"] = .9, ["cache_prompt"] = true,
         };
         using var response = await _http.PostAsJsonAsync("v1/chat/completions", body, cancellation);
