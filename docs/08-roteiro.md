@@ -8,6 +8,7 @@ Uma fase só começa quando a anterior está testada no seu PC e com o consumo m
 | **2. Controle do Windows** | Volume, mídia, abrir programas, janelas, procurar arquivos. Instalar pelo WinGet com nome, publicador e origem lidos em voz alta e confirmação | Pronta para testar no seu PC ([09](09-controle-do-windows.md)) |
 | **3. Inteligência local** | Modelo de linguagem que cabe nos 8 GB da RTX 3070, carregado só para o que as regras não entendem. Escolhe ferramentas; não executa comandos | Próxima |
 | **4. Memória e idiomas** | Lembrar o que você autorizar. Aprender correções de pronúncia e palavras. Idiomas extras por pacote, só quando pedir | |
+| **4B. Projetos** | Conselheira para PO e Scrum, histórias, riscos, diagramas desenhados por voz e salvos em formato aberto ([11](11-braco-direito-em-projetos.md)) | Especificada |
 | **5. Mundo** | Clima (Open-Meteo), notícias por RSS com data e link, pesquisa na web com fonte | |
 | **6. Finanças** | Selic, CDI, IPCA, Ibovespa, FIIs e carteira, somente leitura, com fonte e hora em cada número | |
 | **7. E-mail e agenda** | Leitura com permissão mínima. Enviar ou apagar exige confirmação a cada vez | |
