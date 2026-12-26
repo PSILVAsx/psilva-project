@@ -1,0 +1,64 @@
+using System.Text.Json.Nodes;
+using Aura.Core.Assistant;
+using Aura.Core.Diagrams;
+using Aura.Core.Tools;
+
+namespace Aura.Brain.Tests;
+
+public class SketchTests
+{
+    private const string Flow = """{"kind": "flow","title": "Reembolso","steps": [{"n": 1,"type": "step","who": "","text": "Início","next": 2},{"n": 2,"type": "step","who": "Cliente","text": "pedir reembolso.","next": 3},{"n": 3,"type": "question","who": "Suporte","text": "Prazo ok?","yes": 4,"no": 5},{"n": 4,"type": "step","who": "Suporte","text": "Devolver {valor}","next": 6},{"n": 5,"type": "step","who": "Suporte","text": "Avisar a recusa","next": 0},{"n": 6,"type": "step","who": "","text": "Fim","next": 0}],"note": "Falta definir o prazo."}""";
+    private sealed class Model(string answer) : ILanguageModel
+    {
+        public List<ChatRequest> Seen { get; } = [];
+        public Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c) { Seen.Add(r); for (var i = 1; i <= answer.Length; i++) partial?.Invoke(answer[..i]); return Task.FromResult(answer); }
+    }
+    private static Diagram Read(string s) => Sketch.Read(s, "pt").Diagram!;
+
+    [Fact]
+    public void ReadsAFlowWithoutRepeatingStartAndEnd()
+    {
+        var d = Read(Flow); Assert.Equal(["Pedir reembolso", "Prazo ok?", "Devolver {valor}", "Avisar a recusa"], d.Nodes.Select(n => n.Text));
+        Assert.Equal([new(1, 2), new(2, 3, "Sim"), new(2, 4, "Não"), new(3, 0), new(4, 0)], d.Links); Assert.Equal("Falta definir o prazo.", Sketch.Read(Flow, "pt").Note);
+        // O que ela escreve de volta para o modelo é lido igual.
+        Assert.Equal(d.Links, Read(Sketch.Write(d).Replace("\"steps\"", "\"note\":\"\",\"steps\"")).Links); Assert.Equal(d.Nodes, Read(Sketch.Write(d)).Nodes);
+    }
+
+    [Fact]
+    public async Task GrowsWhileItIsWritten()
+    {
+        var m = new Model(Flow); var seen = new List<Diagram>(); var mind = new LocalMind(m, () => [], TimeProvider.System);
+        var draft = await mind.DraftAsync(new(new("desenha o reembolso", "pt"), "flow", null), seen.Add, default);
+        Assert.Equal(4, draft.Diagram!.Nodes.Count); Assert.Equal([0 + 1, 1, 2, 3, 4, 4], seen.Select(d => d.Nodes.Count)); foreach (var d in seen) Assert.All(d.Links, l => Assert.InRange(l.To, 0, d.Nodes.Count));
+        Assert.Contains("desenha o reembolso", m.Seen[0].Messages[^1].Content);
+    }
+
+    [Fact]
+    public async Task ChangesKeepTheRestAndNoActionFitsTheFormat()
+    {
+        var m = new Model("""{"kind":"none","note":"Não dá."}"""); var mind = new LocalMind(m, () => [new("windows.close", "fechar", Risk.Sensitive)], TimeProvider.System, onScreen: () => Read(Flow));
+        var draft = await mind.DraftAsync(new(new("inclui o financeiro", "pt"), "flow", Read(Flow)), _ => { }, default); Assert.Null(draft.Diagram); Assert.Equal("Não dá.", draft.Note);
+        var asked = m.Seen[0].Messages[^1].Content; Assert.Equal(asked.IndexOf("Devolver {valor}", StringComparison.Ordinal), asked.LastIndexOf("Devolver {valor}", StringComparison.Ordinal)); Assert.DoesNotContain("windows.close", m.Seen[0].Schema.ToJsonString());
+        await mind.ThinkAsync(new("falta algo nesse fluxo?", "pt"), _ => { }, default); Assert.Contains("Avisar a recusa", m.Seen[1].Messages[^1].Content);
+    }
+
+    [Theory, InlineData("{}"), InlineData("[]"), InlineData("x"), InlineData("""{"kind":"flow","title":"a","steps":[],"note":""}"""), InlineData("""{"kind":"flow","title":"a","steps":[{"n":"1"}],"note":""}"""), InlineData("""{"kind":"shell","title":"a","note":""}""")]
+    public void StrangeDescriptionsAreNotDiagrams(string s) => Assert.Null(Sketch.Read(s, "pt").Diagram);
+
+    [Fact]
+    public void WrongNumbersNeverBreakTheDrawing()
+    {
+        var d = Read("""{"kind":"flow","title":"a","steps":[{"n":7,"type":"step","who":"","text":"um","next":7},{"n":7,"type":"step","who":"","text":"repetido","next":0},{"n":9,"type":"question","who":"","text":"dois?","yes":99,"no":-3}],"note":""}""");
+        Assert.Equal(2, d.Nodes.Count); Assert.Equal([new(2, 0, "Sim"), new(2, 0, "Não")], d.Links); Assert.NotEmpty(Layout.Of(d).Shapes);
+    }
+
+    [Fact]
+    public void OtherKindsAreReadAndWrittenBack()
+    {
+        foreach (var s in new[] { """{"kind":"sequence","title":"Login","messages":[{"from":"Cliente","to":"Site","text":"Entra","reply":false},{"from":"site","to":"cliente","text":"Ok","reply":true}],"note":""}""", """{"kind":"mind","title":"Riscos","branches":[{"text":"Prazo","items":["Atraso","Férias"]},{"text":"Custo","items":[]}],"note":""}""", """{"kind":"structure","title":"Time","links":[{"from":"Ana","text":"","to":"Bruno"},{"from":"Ana","text":"Lidera","to":"Carla"}],"note":""}""" })
+        { var d = Read(s); Assert.Equal(d.Kind == DiagramKind.Sequence ? 2 : 3 + (d.Kind == DiagramKind.Mind ? 1 : 0), d.Nodes.Count); var again = Read(Sketch.Write(d)); Assert.Equal(d.Nodes, again.Nodes); Assert.Equal(d.Links, again.Links); }
+    }
+
+    [Fact]
+    public void TheEngineAcceptsEveryFormat() { foreach (var kind in DiagramKind.All.Append(null)) { var g = Grammar.From(Sketch.Schema(kind)); Assert.Contains("root ::=", g); Assert.Contains("none", g); } }
+}

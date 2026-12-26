@@ -1,0 +1,93 @@
+using Aura.Core.Intents;
+using Aura.Core.Storage;
+
+namespace Aura.Core.Diagrams;
+
+public static class DiagramKind
+{
+    /// <summary>Processo com passos e decisões; quem faz vira raia. Conversa entre partes. Ideias em volta de um tema. Partes ligadas entre si.</summary>
+    public const string Flow = "flow", Sequence = "sequence", Mind = "mind", Structure = "structure";
+    public static readonly string[] All = [Flow, Sequence, Mind, Structure];
+    public static string Name(string kind, string language) => kind switch
+    {
+        Sequence => Lang.Pick(language, "diagrama de sequência", "sequence diagram"), Mind => Lang.Pick(language, "mapa mental", "mind map"),
+        Structure => Lang.Pick(language, "diagrama", "diagram"), _ => Lang.Pick(language, "fluxo", "flow"),
+    };
+}
+
+/// <param name="Id">Sempre a posição na lista, a partir de 1: é o número que aparece na tela e que a pessoa diz.</param>
+/// <param name="Parent">Só no mapa mental: 0 é ligado ao centro.</param>
+public sealed record Node(int Id, string Text, string? Who = null, bool Question = false, int Parent = 0);
+/// <param name="To">No fluxo, 0 é o fim do processo.</param>
+public sealed record Link(int From, int To, string? Label = null, bool Reply = false);
+
+/// <summary>
+/// Um diagrama como dado, sem posição nem cor. No diagrama de sequência os nós são as partes e as ligações são as mensagens, em ordem.
+/// Toda mudança devolve um diagrama novo; o anterior serve para desfazer.
+/// </summary>
+public sealed record Diagram(string Kind, string Title, IReadOnlyList<Node> Nodes, IReadOnlyList<Link> Links)
+{
+    public const int Most = 40, Letters = 90;
+
+    /// <summary>Quantas coisas a pessoa pode apontar pelo número.</summary>
+    public int Steps => Kind == DiagramKind.Sequence ? Links.Count : Nodes.Count;
+    private string TextAt(int step) => Kind == DiagramKind.Sequence ? Links[step - 1].Label ?? "" : Nodes[step - 1].Text;
+
+    /// <summary>"3", "três", "o último" ou parte do texto. Nulo se não achar ou se servir para mais de um.</summary>
+    public int? Find(string said)
+    {
+        var s = IntentRouter.Normalize(said); foreach (var lead in new[] { "o ", "a ", "the ", "passo ", "etapa ", "step ", "numero ", "number " }) if (s.StartsWith(lead, StringComparison.Ordinal)) s = s[lead.Length..];
+        if (s.Length == 0 || Steps == 0) return null;
+        if (s is "ultimo" or "ultima" or "last") return Steps;
+        if (!s.Contains(' ') && SpokenNumber.In(s) is { } n) return n >= 1 && n <= Steps ? n : null;
+        int[] all = [.. Enumerable.Range(1, Steps)]; int[] same = [.. all.Where(i => IntentRouter.Normalize(TextAt(i)) == s)]; if (same.Length == 1) return same[0];
+        int[] close = [.. all.Where(i => MemorySearch.Holds(TextAt(i), said))]; return close.Length == 1 ? close[0] : null;
+    }
+
+    /// <summary>"Coloca aprovação antes do envio". Nulo quando a mudança tem mais de um jeito de ser feita: aí quem decide é o cérebro.</summary>
+    public Diagram? Insert(string text, string beside, bool before)
+    {
+        if (Kind != DiagramKind.Flow || Nodes.Count >= Most || Trim(text) is not { Length: > 0 } clean || Find(beside) is not { } at) return null;
+        var near = Nodes[at - 1]; if (!before && near.Question) return null;            // depois do sim ou depois do não?
+        const int fresh = -1; var added = new Node(fresh, clean, near.Who, clean.EndsWith('?'));
+        if (added.Question) return null;                                                   // uma decisão precisa de dois caminhos
+        var links = before
+            ? Links.Select(l => l.To == at ? l with { To = fresh } : l).Append(new(fresh, at))
+            : Links.Select(l => l.From == at ? l with { From = fresh } : l).Append(new(at, fresh));
+        var nodes = Nodes.ToList(); nodes.Insert(before ? at - 1 : at, added); return Renumber(nodes, links);
+    }
+
+    public Diagram? Remove(string which)
+    {
+        if (Find(which) is not { } at || Steps < 2) return null;
+        if (Kind == DiagramKind.Sequence) return Used(Links.Where((_, i) => i != at - 1));
+        if (Kind == DiagramKind.Mind) return Renumber(Nodes.Where(n => n.Id != at && n.Parent != at), []);
+        if (Kind == DiagramKind.Structure) return Renumber(Nodes.Where(n => n.Id != at), Links.Where(l => l.From != at && l.To != at));
+        Link[] outgoing = [.. Links.Where(l => l.From == at)]; if (outgoing.Length > 1) return null;    // tirar uma decisão muda os dois caminhos
+        var next = outgoing.Length == 1 ? outgoing[0].To : 0;
+        return Renumber(Nodes.Where(n => n.Id != at), Links.Where(l => l.From != at).Select(l => l.To == at ? l with { To = next } : l).Where(l => l.From != l.To));
+    }
+
+    public Diagram? Rename(string which, string text)
+    {
+        if (Find(which) is not { } at || Trim(text) is not { Length: > 0 } clean) return null;
+        return Kind == DiagramKind.Sequence ? this with { Links = [.. Links.Select((l, i) => i == at - 1 ? l with { Label = clean } : l)] } : this with { Nodes = [.. Nodes.Select(n => n.Id == at ? n with { Text = clean } : n)] };
+    }
+
+    // Sai junto a parte que não conversa mais com ninguém.
+    private Diagram Used(IEnumerable<Link> links) { Link[] kept = [.. links]; return Renumber(Nodes.Where(n => kept.Any(l => l.From == n.Id || l.To == n.Id)), kept); }
+
+    private Diagram Renumber(IEnumerable<Node> nodes, IEnumerable<Link> links)
+    {
+        Node[] kept = [.. nodes]; var ids = kept.Select((n, i) => (n.Id, New: i + 1)).ToDictionary(p => p.Id, p => p.New); ids[0] = 0;
+        return this with { Nodes = [.. kept.Select(n => n with { Id = ids[n.Id], Parent = ids.GetValueOrDefault(n.Parent) })], Links = [.. links.Where(l => ids.ContainsKey(l.From) && ids.ContainsKey(l.To)).Select(l => l with { From = ids[l.From], To = ids[l.To] })] };
+    }
+
+    /// <summary>Uma linha, sem sobras, com a primeira letra maiúscula e tamanho que caiba em uma caixa.</summary>
+    public static string Trim(string? text)
+    {
+        var s = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim('.', ',', ';', ' ');
+        if (s.Length > Letters) s = s[..Letters].TrimEnd() + "…";
+        return s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+    }
+}

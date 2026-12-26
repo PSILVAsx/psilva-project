@@ -35,7 +35,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Remembering, .. Own, .. World, .. Desktop, .. Computer];
+    private static Rule[] All => _all ??= [.. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer];
 
     private static readonly Rule[] Own =
     [
@@ -110,7 +110,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         return calls;
     }
     // O que guarda ou apaga leva a frase inteira; o que encerra não combina com mais nada.
-    private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" || new[] { "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));
+    private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" or "diagram.draw" or "diagram.change" or "diagram.edit" || new[] { "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));
     [GeneratedRegex(@"\s*[,;]\s*(?:e\s+|and\s+)?(?:depois\s+|também\s+|then\s+)?|\s+(?:e|and)\s+(?:depois\s+|também\s+|aí\s+|then\s+|also\s+)?|\s+depois\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Joints();
     [GeneratedRegex(@"^\s*(?:o|a|the)\s+\S+(?:\s+\S+)?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bare();
 

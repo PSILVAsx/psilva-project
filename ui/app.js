@@ -3,10 +3,12 @@
 import { Rosto } from './rosto.js';
 import { Paineis } from './paineis.js';
 import { Mapa } from './mapa.js';
+import { Diagrama } from './diagrama.js';
 
 const rosto = new Rosto(document.getElementById('rosto'));
 const paineis = new Paineis(rosto);
 const mapa = new Mapa(() => paineis.arruma());
+const diagrama = new Diagrama(() => paineis.arruma());
 const ouvi = document.getElementById('ouvi'), disse = document.getElementById('disse');
 let apaga, palavras;
 
@@ -29,12 +31,14 @@ const ACOES = {
   caption: legenda,
   panel: m => paineis.mostra(m.panel),
   removePanel: m => paineis.remove(m.id),
-  clear: () => { paineis.limpa(); mapa.fecha(); },
-  map: m => mapa.recebe(m),
+  clear: () => { paineis.limpa(); mapa.fecha(); diagrama.fecha(); },
+  // Um de cada vez: os dois ocupam a tela inteira.
+  map: m => { if (m.action === 'show') diagrama.fecha(); mapa.recebe(m); },
+  diagram: m => { if (m.action === 'show') mapa.fecha(); diagrama.recebe(m); },
   mode: m => { document.body.classList.toggle('compacto', m.mode === 'compact'); paineis.arruma(); },
   captions: m => document.body.classList.toggle('sem-legenda', !m.on),
 };
-globalThis.aura = { quadros: () => rosto.quadros, mapa: () => ({ aberto: !!mapa.mapa, carregado: !!mapa.mapa?.areTilesLoaded(), zoom: mapa.mapa?.getZoom(), parado: !mapa.mapa?.isMoving(), erro: mapa.erro }) };   // conferido pela prova automática
+globalThis.aura = { quadros: () => rosto.quadros, diagrama: () => ({ aberto: diagrama.aberto, pecas: diagrama.pecas.size, escala: diagrama.escala }), mapa: () => ({ aberto: !!mapa.mapa, carregado: !!mapa.mapa?.areTilesLoaded(), zoom: mapa.mapa?.getZoom(), parado: !mapa.mapa?.isMoving(), erro: mapa.erro }) };   // conferido pela prova automática
 export function recebe(m) { ACOES[m?.type]?.(m); }
 
 rosto.estado('standby'); document.body.dataset.estado = 'standby';

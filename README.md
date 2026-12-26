@@ -37,6 +37,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Como está o computador?" | Processador, memória, vídeo |
 | "Como está a temperatura?" | Temperaturas e ventoinhas |
 | "Onde fica Lisboa?", "tem farmácia perto de mim?", "rota até Campinas", "vai chover amanhã?" | Globo, lugares, rotas e tempo ([o que dizer](docs/14-mapa-e-mundo.md)) |
+| "Desenha o fluxo de aprovação de compras" | Diagrama na tela, que muda e salva por voz ([o que dizer](docs/15-diagramas.md)) |
 | "Lembra que...", "Cria o projeto..." | Guarda e organiza ([o que dizer](docs/13-memoria.md)) |
 | "Quais processos pesam mais?" | Quem usa mais memória |
 | "Como estão os discos?" | Espaço e saúde |
@@ -91,5 +92,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Braço direito em projetos](docs/11-braco-direito-em-projetos.md) | [Cérebro local](docs/12-cerebro-local.md) |
 | [Memória e projetos](docs/13-memoria.md) | |
 | [Mapa e mundo](docs/14-mapa-e-mundo.md) | |
+| [Diagramas por voz](docs/15-diagramas.md) | |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).

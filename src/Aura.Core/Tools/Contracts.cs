@@ -44,11 +44,14 @@ public sealed record ToolCall(string Tool, IReadOnlyDictionary<string, object> A
 {
     public ToolCall(string tool) : this(tool, new Dictionary<string, object>()) { }
     public CallOrigin Origin { get; init; } = CallOrigin.Voice;
+    /// <summary>A frase inteira, como foi ouvida.</summary>
+    public string Said { get; init; } = "";
 }
 
 /// <summary>Argumentos já validados, mais o idioma da conversa.</summary>
 public sealed record ToolContext(string Language, IReadOnlyDictionary<string, object> Arguments)
 {
+    public string Said { get; init; } = "";
     public string? Text(string name) => Arguments.TryGetValue(name, out var v) ? v as string : null;
     public double? Number(string name) => Arguments.TryGetValue(name, out var v) && v is double d ? d : null;
     public bool Flag(string name, bool fallback = false) => Arguments.TryGetValue(name, out var v) && v is bool b ? b : fallback;

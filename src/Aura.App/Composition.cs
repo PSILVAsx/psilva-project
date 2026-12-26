@@ -2,6 +2,7 @@ using Aura.Brain;
 using Aura.Core;
 using Aura.Core.Assistant;
 using Aura.Core.Desktop;
+using Aura.Core.Diagrams;
 using Aura.Core.Display;
 using Aura.Core.Guardian;
 using Aura.Core.Intents;
@@ -22,6 +23,7 @@ public sealed class Composition : IDisposable
     public static BrainStore BrainFiles { get; } = new(Path.Combine(Settings.Folder, "cerebro"),
         new("motor.zip", "https://github.com/ggml-org/llama.cpp/releases/download/b13721/llama-b13721-bin-win-vulkan-x64.zip", "3f70ff3e095674ff18579206c09eaf1a19f662b59fdea535fca6d7a589bdc2f5", 31_191_694),
         new("Qwen3.5-9B-Q4_K_M.gguf", "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf", "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8", 5_680_522_464));
+    public static string Drawings => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AURA", "Diagramas");
     public static ModelPack[] Packs => [ModelStore.HearPortuguese, ModelStore.Voice, ModelStore.HearEnglish];
 
     public WasapiMicrophone Microphone { get; } = new();
@@ -46,8 +48,9 @@ public sealed class Composition : IDisposable
         public void Forget() { Current = null; Settings.Change(s => s with { Home = null }); }
     }
 
-    public Composition(Settings settings, IDisplay display, IShell shell)
+    public Composition(Settings settings, IDisplay screen, IShell shell)
     {
+        var board = new Board(screen); IDisplay display = board;
         T Own<T>(T x) where T : IDisposable { _owned.Add(x); return x; }
         var idle = TimeSpan.FromMinutes(Math.Clamp(settings.UnloadAfterMinutes, 0.5, 120)); var threads = Math.Clamp(settings.VoiceThreads, 1, Environment.ProcessorCount);
         void Level(double v) => display.Send(new LevelMessage(Math.Round(v, 2)));
@@ -58,8 +61,8 @@ public sealed class Composition : IDisposable
         var web = Own(new WebReader(new HttpClientHandler { AllowAutoRedirect = false }, clock));
         Online = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), SpeechKey.Load, new(Path.Combine(Settings.Folder, "voz-uso.txt"), OnlineVoice.FreeLetters, clock), clock, Log.Write);
         ToolExecutor? executor = null;
-        var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions, clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
-        executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new WorldTools(new(web), display, new HomeSetting(settings.Home), choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. brain.Tools()], new PermissionPolicy(), database);
+        var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions, clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now, () => board.Shown ? board.Current : null) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
+        executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new WorldTools(new(web), display, new HomeSetting(settings.Home), choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. new DiagramTools(board, brain, database, database, Drawings, clock).Create(), .. brain.Tools()], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
         Own(Microphone);

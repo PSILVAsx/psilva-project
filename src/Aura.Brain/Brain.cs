@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Aura.Core;
 using Aura.Core.Assistant;
+using Aura.Core.Diagrams;
 using Aura.Core.Tools;
 
 namespace Aura.Brain;
@@ -9,16 +10,16 @@ namespace Aura.Brain;
 /// O cérebro completo: instala se a pessoa quiser, abre só quando precisa e fecha depois de um tempo parado.
 /// Em espera ele não existe na memória.
 /// </summary>
-public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
+public sealed class LocalBrain : IMind, IDrafter, ILanguageModel, IDisposable
 {
     private readonly BrainStore _store; private readonly OnDemand<LlamaServer> _server; private readonly LocalMind _mind; private readonly Action<string> _log;
     private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full;
     /// <summary>Avisa na tela o andamento do download. Vazio limpa.</summary>
     public Action<string>? Notice { get; set; }
 
-    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null, Func<FullScreen>? screen = null)
+    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null, Func<FullScreen>? screen = null, Func<Diagram?>? onScreen = null)
     {
-        (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge);
+        (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge, onScreen);
         _server = new(() => { var watch = Stopwatch.StartNew(); var now = screen?.Invoke() ?? FullScreen.None; var free = _layers < 0 && now != FullScreen.Game ? Graphics.FreeMegabytes(store.ProgramPath) : null; var plan = Graphics.Plan(_layers, now, free); var s = WithOrWithoutGpu(plan, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s, {s.Layers} camadas na placa{(free is null ? "" : $", {free} MB livres antes")}"); return s; }, idle);
         if (screen is not null) _watch = new(_ => StepAside(screen()), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
     }
@@ -77,6 +78,18 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
         _lastUse = _clock.GetUtcNow();
         try { return await _mind.AnswerAsync(heard, notes, cancellation); }
         catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao ler a consulta: " + e.Message); return null; }
+    }
+
+    public ToolResult? Unavailable(string language) =>
+        _store.Progress is { } done ? new(false, Lang.Pick(language, $"Meu cérebro ainda está baixando, {done * 100:0}%. Quando terminar, eu desenho.", $"My brain is still downloading, {done * 100:0}%. I'll draw when it's done."))
+        : _store.Installed ? null : new(false, Lang.Pick(language, "Para desenhar eu preciso do meu cérebro local. Diga: baixa o cérebro.", "To draw I need my local brain. Say: download the brain."));
+
+    public async Task<Draft> DraftAsync(DraftOrder order, Action<Diagram> partial, CancellationToken cancellation)
+    {
+        _lastUse = _clock.GetUtcNow();
+        try { return await _mind.DraftAsync(order, partial, cancellation); }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception)
+        { _log("Cérebro falhou ao desenhar: " + e.Message); return new(null, Lang.Pick(order.Heard.Language, "Meu cérebro local não respondeu. O detalhe está no registro.", "My local brain didn't respond. The detail is in the log.")); }
     }
 
     Task<string> ILanguageModel.CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation) =>

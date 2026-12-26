@@ -40,6 +40,7 @@ public sealed record TextBlock(string Text) : Block;
 [JsonDerivedType(typeof(ModeMessage), "mode")]
 [JsonDerivedType(typeof(CaptionsMessage), "captions")]
 [JsonDerivedType(typeof(MapMessage), "map")]
+[JsonDerivedType(typeof(DiagramMessage), "diagram")]
 public abstract record UiMessage
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
@@ -56,6 +57,15 @@ public sealed record ClearMessage : UiMessage;
 public sealed record ModeMessage(string Mode) : UiMessage;
 public sealed record CaptionsMessage(bool On) : UiMessage;
 
+
+/// <param name="Action">show ou close.</param>
+public sealed record DiagramMessage(string Action) : UiMessage
+{
+    public string? Title { get; init; }
+    public Diagrams.Scene? Scene { get; init; }
+    /// <summary>Ainda está sendo escrito.</summary>
+    public bool Draft { get; init; }
+}
 
 /// <param name="Action">show, view, zoom ou close.</param>
 public sealed record MapMessage(string Action) : UiMessage

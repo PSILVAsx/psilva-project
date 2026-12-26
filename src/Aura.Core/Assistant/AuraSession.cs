@@ -83,7 +83,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     /// <summary>Uma ação, ou várias em ordem. Para na primeira que falhar e conta o que já fez.</summary>
     private async Task<ToolResult?> ActAsync(IReadOnlyList<ToolCall> calls, Utterance heard, Func<Proposal, CancellationToken, Task<bool>> confirm, CancellationToken cancellation)
     {
-        var result = await executor.RunAsync(calls[0], heard.Language, confirm, cancellation);
+        var result = await executor.RunAsync(calls[0] with { Said = heard.Text }, heard.Language, confirm, cancellation);
         if (calls.Count == 1)
         {
             if (result is not { Ok: true, Notes: { } notes } || mind is null) return result;
@@ -97,7 +97,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             if (result.Panel is { } panel) display.Send(new PanelMessage(panel));
             chime |= result.Chime; ends |= result.EndsConversation; forgets |= result.ForgetsTalk;
             if (!result.Ok || ++i == calls.Count) break;
-            result = await executor.RunAsync(calls[i], heard.Language, confirm, cancellation);
+            result = await executor.RunAsync(calls[i] with { Said = heard.Text }, heard.Language, confirm, cancellation);
         }
         return new(result.Ok, string.Join(" ", speech)) { Chime = chime && speech.Count == 0, EndsConversation = ends, ForgetsTalk = forgets };
     }

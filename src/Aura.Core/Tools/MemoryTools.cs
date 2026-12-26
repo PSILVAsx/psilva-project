@@ -101,7 +101,8 @@ public static class MemoryTools
         {
             if (memory.FindProject(c.Text("name")!) is not { } p) return Task.FromResult(Prepared.Done(Missing(c)));
             var count = memory.Memories.Count(m => m.Project == p.Id);
-            return Task.FromResult(Prepared.Ask(new(c.Say($"Apago o projeto {p.Name}, com {Notes(c, count)}? Não dá para desfazer.", $"Delete the {p.Name} project, with {Notes(c, count)}? It can't be undone."), _ =>
+            var drawn = (memory as Diagrams.IDiagrams)?.Diagrams.Any(d => d.Project == p.Id) == true;
+            return Task.FromResult(Prepared.Ask(new(c.Say($"Apago o projeto {p.Name}, com {Notes(c, count)}{(drawn ? " e os diagramas dele" : "")}? Não dá para desfazer.", $"Delete the {p.Name} project, with {Notes(c, count)}{(drawn ? " and its diagrams" : "")}? It can't be undone."), _ =>
             { memory.DeleteProject(p.Id); display.Send(new RemovePanelMessage("projects")); return Task.FromResult(Gone(c)); })));
         });
 

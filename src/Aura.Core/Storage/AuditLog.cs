@@ -17,7 +17,7 @@ public interface IVocabulary
 }
 
 /// <summary>Banco local único (aura.db). Tabelas novas entram por migração numerada.</summary>
-public sealed partial class AuraDatabase : IAuditLog, IVocabulary, IMemories, IDisposable
+public sealed partial class AuraDatabase : IAuditLog, IVocabulary, IMemories, Diagrams.IDiagrams, IDisposable
 {
     private static readonly string[] Migrations =
     [
@@ -31,6 +31,7 @@ public sealed partial class AuraDatabase : IAuditLog, IVocabulary, IMemories, ID
         CREATE TABLE memories(id INTEGER PRIMARY KEY AUTOINCREMENT, project INTEGER REFERENCES projects(id), kind TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL);
         CREATE TABLE state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """,
+        "CREATE TABLE diagrams(id INTEGER PRIMARY KEY AUTOINCREMENT, project INTEGER REFERENCES projects(id), title TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL);",
     ];
     private const int KeepAuditRows = 5000;
 
@@ -57,7 +58,7 @@ public sealed partial class AuraDatabase : IAuditLog, IVocabulary, IMemories, ID
         read.CommandText = "SELECT phrase, meaning FROM vocabulary";
         using var rows = read.ExecuteReader();
         while (rows.Read()) _vocabulary[rows.GetString(0)] = rows.GetString(1);
-        LoadMemories();
+        LoadMemories(); LoadDiagrams();
     }
 
     public IReadOnlyDictionary<string, string> All { get { lock (_gate) return new Dictionary<string, string>(_vocabulary); } }

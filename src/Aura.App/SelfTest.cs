@@ -1,3 +1,4 @@
+using Aura.Core.Diagrams;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -148,6 +149,16 @@ internal static class SelfTest
                         return lit > .01 ? $"{lit:P0} da área com imagem; {state}" : throw new InvalidDataException($"o mapa não apareceu ({lit:P1}); {state}");
                     }, required: false);
                 }
+                // O mesmo caminho da voz, com um diagrama pronto no lugar do que o cérebro escreveria.
+                var board = new Board(window); board.Put(new(DiagramKind.Flow, "Compra de material", [new(1, "Abrir pedido", "Solicitante"), new(2, "Dentro do limite?", "Financeiro", true), new(3, "Enviar ao fornecedor", "Compras")], [new(1, 2), new(2, 3, "Sim"), new(2, 1, "Não"), new(3, 0)]));
+                await Task.Delay(1800); await window.CaptureAsync(Path.Combine(folder, "tela-diagrama.png")); var drawing = await window.AskAsync("JSON.stringify(aura.diagrama())");
+                Step("Diagrama", () =>
+                {
+                    using var picture = new Bitmap(Path.Combine(folder, "tela-diagrama.png")); var lit = Share(picture, .05, .95, .05, .6, 90); var files = Path.Combine(folder, "diagramas"); Directory.CreateDirectory(files);
+                    foreach (var f in Export.All) File.WriteAllText(Path.Combine(files, "compra." + Export.Extension(f)), Export.Write(board.Current!, f, Lang.Portuguese));
+                    return lit > .005 && drawing.Contains("aberto\\\":true") ? $"{lit:P1} da área com traços; {drawing}" : throw new InvalidDataException($"o diagrama não apareceu ({lit:P1}); {drawing}");
+                });
+                board.Hide(); await Task.Delay(900);
                 if (Maps.Seen.Count > 0) { window.Send(new MapMessage("close")); await Task.Delay(1500); }
                 frames = int.Parse(await window.AskAsync("aura.quadros()"));
                 place = JsonSerializer.Deserialize<double[]>(await window.AskAsync("(() => { const r = document.querySelector('.painel').getBoundingClientRect(); return [r.left/innerWidth, r.right/innerWidth, r.top/innerHeight, r.bottom/innerHeight]; })()"))!;

@@ -42,6 +42,9 @@ public static class MemorySearch
     private static bool Same(string a, string b) => a == b || Math.Min(a.Length, b.Length) >= 4 && Common(a, b) >= Math.Max(4, Math.Max(a.Length, b.Length) - 3);
     private static int Common(string a, string b) { var n = 0; while (n < a.Length && n < b.Length && a[n] == b[n]) n++; return n; }
 
+    /// <summary>O texto tem todas as palavras ditas, mesmo no plural ou em outra forma.</summary>
+    internal static bool Holds(string text, string said) => Words(said) is { Length: > 0 } asked && Words(text) is var has && asked.All(a => has.Any(h => Same(a, h)));
+
     /// <summary>As que contêm todas as palavras do assunto. Serve para mostrar e para apagar, por isso é rigorosa.</summary>
     public static IReadOnlyList<Memory> About(this IMemories store, string subject)
     {
@@ -133,10 +136,10 @@ public sealed partial class AuraDatabase
         {
             using (var step = _db.BeginTransaction())
             {
-                foreach (var sql in new[] { "DELETE FROM memories WHERE project = $i", "DELETE FROM projects WHERE id = $i", "DELETE FROM state WHERE key = 'project' AND value = CAST($i AS TEXT)" }) Run(sql, step, ("$i", id));
+                foreach (var sql in new[] { "DELETE FROM memories WHERE project = $i", "DELETE FROM diagrams WHERE project = $i", "DELETE FROM projects WHERE id = $i", "DELETE FROM state WHERE key = 'project' AND value = CAST($i AS TEXT)" }) Run(sql, step, ("$i", id));
                 step.Commit();
             }
-            _memories.RemoveAll(m => m.Project == id); _projects.RemoveAll(p => p.Id == id); if (_current == id) _current = null;
+            _memories.RemoveAll(m => m.Project == id); _projects.RemoveAll(p => p.Id == id); _diagrams.RemoveAll(d => d.Project == id); if (_current == id) _current = null;
             Wipe();
         }
     }

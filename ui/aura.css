@@ -24,7 +24,28 @@ body { background: radial-gradient(120% 90% at 50% 46%, #070d22 0%, #04071a 38%,
 .pino.centro b { width: 16px; height: 16px; margin: 0 5px; background: #fff; box-shadow: 0 0 0 6px rgba(88,180,255,.35), 0 0 26px 8px rgba(88,180,255,.8); }
 .com-mapa .painel::before { background: rgba(5,10,26,.8); } .com-mapa .painel.antigo > * { opacity: .85; }
 .com-mapa #legenda { bottom: auto; top: 28px; text-shadow: 0 0 10px #03050d, 0 0 20px #03050d; }
-body.compacto #mapa { display: none; }
+body.compacto #mapa, body.compacto #diagrama { display: none; }
+
+/* Diagrama: linhas de luz no vazio, com texto que se lê de longe. */
+#diagrama { position: fixed; inset: 0; padding: 26px 34px 24vh; display: flex; flex-direction: column; opacity: 0; transition: opacity .5s; pointer-events: none; }
+#diagrama.pronto { opacity: 1; }
+#diagrama h1 { flex: none; margin: 0; text-align: center; font-size: 24px; font-weight: 380; text-wrap: balance; }
+#diagrama svg { flex: 1; width: 100%; min-height: 0; overflow: visible; font-size: 17px; }
+#diagrama text { fill: var(--tinta); font-weight: 380; } #diagrama marker path { fill: #a9d6ff; }
+#diagrama .no { transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+#diagrama .no.nasce > * { animation: acende .6s ease-out both; } #diagrama .fio.nasce { animation: acende .9s .25s ease-out both; }
+@keyframes acende { from { opacity: 0; } }
+#diagrama .no rect, #diagrama .no polygon { fill: #0b1c3f; stroke: #58b4ff; stroke-width: 1.6; filter: drop-shadow(0 0 7px rgba(88,180,255,.28)); }
+#diagrama .no polygon { fill: #2b1f0c; stroke: var(--atencao); filter: drop-shadow(0 0 7px rgba(255,185,92,.28)); }
+#diagrama .no[data-forma=start] circle { fill: #0d3427; stroke: var(--bom); stroke-width: 2; } #diagrama .no[data-forma=end] circle { fill: #3a1216; stroke: var(--critico); stroke-width: 4; }
+#diagrama .no[data-forma=root] rect, #diagrama .no[data-forma=person] rect { fill: #17498c; stroke: #a9d6ff; } #diagrama .no[data-forma=item] rect { fill: rgba(9,20,46,.85); stroke: rgba(120,165,235,.55); filter: none; }
+#diagrama .letra, #diagrama .numero-no, #diagrama .quem { text-anchor: middle; } #diagrama .no[data-forma=root] .letra, #diagrama .no[data-forma=person] .letra, #diagrama .no[data-forma=branch] .letra { font-weight: 520; }
+#diagrama .bola { fill: #a9d6ff; } #diagrama .numero-no { fill: #03101f; font-size: 13px; font-weight: 560; }
+#diagrama .fio path { fill: none; stroke: #7fb4ec; stroke-width: 1.8; } #diagrama .fio path.tracejado { stroke-dasharray: 6 6; stroke: rgba(127,180,236,.6); }
+#diagrama .fio text { font-size: 15px; fill: #cfe4ff; paint-order: stroke; stroke: #04071a; stroke-width: 5px; }
+#diagrama .raia { fill: rgba(70,120,215,.10); stroke: rgba(120,165,235,.22); } #diagrama .raia.par { fill: rgba(70,120,215,.05); } #diagrama .quem { fill: var(--tenue); font-weight: 460; }
+.com-diagrama .painel::before { background: rgba(5,10,26,.88); }
+.com-diagrama #legenda { bottom: 14px; left: 34px; transform: none; text-align: left; width: min(520px, 40vw); } .com-diagrama #disse { font-size: 17px; }
 
 #filamentos path { fill: none; stroke: #a9d6ff; stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: filamento 1.1s cubic-bezier(.5,0,.2,1) forwards; }
 @keyframes filamento { 0% { stroke-dashoffset: 1; opacity: .95; } 55% { stroke-dashoffset: 0; opacity: .8; } 100% { stroke-dashoffset: 0; opacity: 0; } }
@@ -90,4 +111,4 @@ body.compacto #legenda { bottom: 10px; } body.compacto #disse { font-size: 14px;
   .lado { display: contents; } .painel { margin: 18px auto 0; max-width: 460px; --vem: 0px !important; }
   body.com-paineis #legenda { width: calc(100vw - 40px); } #legenda { bottom: 18px; } #disse { font-size: 17px; } #ouvi { font-size: 14px; margin-bottom: 4px !important; }
 }
-@media (prefers-reduced-motion: reduce) { .painel, .painel.sai { animation-duration: .01s; animation-delay: 0s; } #filamentos { display: none; } }
+@media (prefers-reduced-motion: reduce) { .painel, .painel.sai { animation-duration: .01s; animation-delay: 0s; } #filamentos { display: none; } #diagrama .no, #diagrama .nasce, #diagrama .nasce > * { animation: none; transition: none; } }
