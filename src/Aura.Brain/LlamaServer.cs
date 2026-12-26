@@ -66,12 +66,13 @@ public sealed class LlamaServer : IDisposable
 
     public async Task<string> CompleteAsync(ChatRequest request, CancellationToken cancellation)
     {
+        // Temperatura zero na escolha: o mesmo pedido leva sempre à mesma ação.
         var body = new JsonObject
         {
             ["messages"] = new JsonArray([.. request.Messages.Select(m => (JsonNode)new JsonObject { ["role"] = m.Role, ["content"] = m.Content })]),
             ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "aura", ["schema"] = request.Schema.DeepClone() } },
             ["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = request.Reason }, ["thinking_budget_tokens"] = request.Reason ? 800 : 0,
-            ["max_tokens"] = request.MaxTokens, ["temperature"] = .4, ["top_p"] = .9, ["cache_prompt"] = true,
+            ["max_tokens"] = request.MaxTokens, ["temperature"] = request.Reason ? .4 : 0, ["top_p"] = .9, ["cache_prompt"] = true,
         };
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(Patience);
         HttpResponseMessage response; string text;

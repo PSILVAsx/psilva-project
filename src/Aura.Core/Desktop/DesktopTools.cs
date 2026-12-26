@@ -54,7 +54,7 @@ public static class DesktopTools
     public static IEnumerable<ITool> Programs(IProgramCatalog catalog, Choices choices)
     {
         ToolResult Launch(ToolContext c, ProgramEntry p) { catalog.Open(p); return new(true, c.Say($"Abrindo {p.Name}.", $"Opening {p.Name}.")); }
-        yield return new DelegateTool(new("programs.open", "abrir um programa do menu Iniciar", Risk.Reversible)
+        yield return new DelegateTool(new("programs.open", "abrir um programa instalado, como navegador, Spotify ou Excel", Risk.Reversible)
         { Parameters = [Name(), new("glued", "o artigo pode ter engolido um s", ParameterKind.Flag)], Timeout = TimeSpan.FromSeconds(20) }, async (c, ct) =>
         {
             var said = c.Text("name")!; var all = await catalog.ListAsync(ct); var ranked = NameMatcher.Rank(said, all, p => p.Name);
