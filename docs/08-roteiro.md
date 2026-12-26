@@ -13,6 +13,15 @@ Uma fase só começa quando a anterior está testada no seu PC e com o consumo m
 | **7. E-mail e agenda** | Leitura com permissão mínima. Enviar ou apagar exige confirmação a cada vez | |
 | **8. Proatividade** | Alertas que você liga, com horário de silêncio | |
 
+## Melhorias pequenas a encaixar
+
+| O quê | Quando |
+|---|---|
+| Teste de algumas horas com a TV ligada, contando quantas vezes ela acorda à toa | No seu PC, antes de confiar no nome |
+| Dizer em voz alta também a versão do programa antes de instalar | Próxima alteração do módulo de instalação |
+| Voltar sozinha se o aplicativo cair, com limite de tentativas | Antes da fase 8 |
+| Personalidade em um só lugar: frases curtas, urgente primeiro, fonte dita, "não sei" quando não souber | Fase 3 |
+
 ## O que esperar da fase 3
 
 Um modelo que cabe em 8 GB de vídeo ocupa alguns gigabytes em disco e conversa bem sobre o dia a dia, mas não chega ao nível das IAs que rodam em nuvem. Continua sendo a escolha certa aqui: é local e gratuito. O tamanho exato será medido antes de virar padrão, e baixar será opcional.
