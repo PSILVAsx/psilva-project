@@ -75,6 +75,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Comunicação](docs/02-comunicacao.md) | [Monitoramento](docs/06-monitoramento.md) |
 | [Contratos](docs/03-contratos.md) | [Voz e nome](docs/07-voz.md) |
 | [Permissões](docs/04-permissoes.md) | [Roteiro](docs/08-roteiro.md) |
-| [Controle do Windows](docs/09-controle-do-windows.md) | |
+| [Controle do Windows](docs/09-controle-do-windows.md) | [Projetos parecidos](docs/10-projetos-parecidos.md) |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).
