@@ -1,0 +1,17 @@
+name: Sonda do motor
+on: { push: { paths: ['sonda/**'] } }
+permissions: { contents: read }
+jobs:
+  v:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh api repos/ggml-org/llama.cpp/releases/latest --jq '"LATEST " + .tag_name + " " + .published_at, (.assets[] | select(.name | test("win.*(vulkan|cuda|cpu).*x64|cudart")) | "ASSET " + .name + " " + (.size|tostring) + " " + .digest + " " + .browser_download_url)'
+          $u = gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[] | select(.name | test("win.*vulkan.*x64")) | .browser_download_url'
+          Invoke-WebRequest $u -OutFile m.zip; "SHA " + (Get-FileHash m.zip).Hash; Expand-Archive m.zip m
+          Get-ChildItem m -Recurse -File | ForEach-Object { "FILE $($_.FullName.Substring((Resolve-Path m).Path.Length)) $($_.Length)" }
+          "VULKAN " + (Test-Path C:\Windows\System32\vulkan-1.dll)
+          $s = Get-ChildItem m -Recurse -Filter llama-server.exe | Select-Object -First 1
+          $s.FullName; (Get-AuthenticodeSignature $s.FullName).Status; & $s.FullName --version 2>&1 | ForEach-Object { "VER $_" }; & $s.FullName --list-devices 2>&1 | ForEach-Object { "DEV $_" }
