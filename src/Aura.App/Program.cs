@@ -26,29 +26,43 @@ internal static class Program
 }
 
 /// <summary>Vida do aplicativo: ícone ao lado do relógio, janela do rosto e a conversa em segundo plano.</summary>
-internal sealed class AuraContext : ApplicationContext
+internal sealed class AuraContext : ApplicationContext, IShell
 {
     private readonly CancellationTokenSource _stop = new();
     private readonly Settings _settings = Settings.Load();
     private readonly NotifyIcon _tray;
     private readonly AuraWindow _window;
     private readonly RegisteredWaitHandle _openRequests;
-    private Composition? _aura;
+    private Composition? _aura; private volatile bool _leaving;
 
     public AuraContext(bool background, WaitHandle open)
     {
         _window = new AuraWindow(background);
-        _tray = new NotifyIcon { Text = "AURA", Icon = AuraIcon.Create(32), Visible = true, ContextMenuStrip = Menu() };
+        _tray = new NotifyIcon { Text = "AURA", Icon = AuraIcon.Create(32), Visible = true };
         _tray.DoubleClick += (_, _) => _window.Open();
         _openRequests = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => _window.Open(), null, -1, false);
+        // Abrir de novo é o que ativa: volta a iniciar com o Windows, se antes era assim.
+        if (_settings.RestoreStartup) { Startup.Enabled = true; Settings.Change(s => s with { RestoreStartup = false }); }
+        _tray.ContextMenuStrip = Menu();
+        try { Shortcut.Ensure(Shortcut.File, Environment.ProcessPath!); } catch (Exception e) { Log.Write("Atalho não foi criado: " + e.Message); }
         _ = StartAsync(background);
+    }
+
+    void IShell.SetMode(string mode) => _window.SetMode(mode);
+    void IShell.TurnOff() => _leaving = true;                 // fecha quando ela terminar de falar
+
+    /// <summary>Fecha tudo e não volta com o Windows. Nada fica rodando; a tecla do atalho é do próprio Windows.</summary>
+    private void Deactivate()
+    {
+        if (Startup.Enabled) { Startup.Enabled = false; Settings.Change(s => s with { RestoreStartup = true }); }
+        ExitThread();
     }
 
     private ContextMenuStrip Menu()
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir", null, (_, _) => _window.Open());
-        menu.Items.Add("Esconder", null, (_, _) => _window.SetMode("hidden"));
+        menu.Items.Add("Deixar em segundo plano", null, (_, _) => _window.SetMode("hidden"));
         menu.Items.Add(new ToolStripSeparator());
         var mute = new ToolStripMenuItem("Desligar microfone") { CheckOnClick = true };
         mute.CheckedChanged += (_, _) => { if (_aura is not null) _aura.Microphone.Muted = mute.Checked; _tray.Icon = AuraIcon.Create(32, mute.Checked); };
@@ -56,7 +70,7 @@ internal sealed class AuraContext : ApplicationContext
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
         var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam());
         menu.Items.AddRange([mute, startup, william, new ToolStripSeparator()]);
-        menu.Items.Add("Sair", null, (_, _) => ExitThread());
+        menu.Items.Add($"Desativar (volta com {Shortcut.Keys})", null, (_, _) => Deactivate());
         return menu;
     }
 
@@ -85,8 +99,8 @@ internal sealed class AuraContext : ApplicationContext
             _window.Send(new CaptionsMessage(_settings.Captions));
             if (!await InstallModelsAsync()) { ExitThread(); return; }
             Composition.Models.RemoveReplaced();
-            var display = new WakeWatcher(_window, _settings.ShowOnWake);
-            _aura = new Composition(_settings, display, _window);
+            var display = new WakeWatcher(_window, _settings.ShowOnWake, () => { if (_leaving) _window.BeginInvoke(Deactivate); });
+            _aura = new Composition(_settings, display, this);
             if (!background)
             {
                 _aura.Mouth.Play(Cue.Startup);
@@ -142,12 +156,13 @@ internal sealed class AuraContext : ApplicationContext
     }
 
     /// <summary>Repassa tudo à tela e, se ela estiver escondida, mostra o rosto quando alguém o chama.</summary>
-    private sealed class WakeWatcher(AuraWindow window, bool show) : IDisplay
+    private sealed class WakeWatcher(AuraWindow window, bool show, Action rested) : IDisplay
     {
         public void Send(UiMessage message)
         {
             if (show && message is StateMessage { State: AssistantState.Activating }) window.Peek();
             window.Send(message);
+            if (message is StateMessage { State: AssistantState.Standby }) rested();
         }
     }
 }

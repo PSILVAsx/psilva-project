@@ -17,7 +17,7 @@ namespace Aura.Brain;
 public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, Func<string, string>? knowledge = null) : IMind
 {
     // Ficam de fora: o que ensina ou apaga coisas, o que depende da última lista na tela e o próprio cérebro.
-    private static readonly string[] Hidden = ["session.end", "vocabulary.learn", "vocabulary.forget", "list.open", "list.reveal", "memory.save", "memory.forget", "project.create", "project.delete", "brain.install", "brain.remove", "brain.mode"];
+    private static readonly string[] Hidden = ["session.end", "aura.off", "vocabulary.learn", "vocabulary.forget", "list.open", "list.reveal", "memory.save", "memory.forget", "project.create", "project.delete", "brain.install", "brain.remove", "brain.mode"];
     private static readonly string[] HiddenParameters = ["glued"];
     private const int KeepTurns = 6, KeepLetters = 900; private static readonly TimeSpan Forget = TimeSpan.FromMinutes(20);
 

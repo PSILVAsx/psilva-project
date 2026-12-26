@@ -58,4 +58,9 @@ public sealed record CaptionsMessage(bool On) : UiMessage;
 public interface IDisplay { void Send(UiMessage message); }
 
 /// <summary>Janela do aplicativo: tela cheia, compacta ou escondida.</summary>
-public interface IShell { void SetMode(string mode); }
+public interface IShell
+{
+    void SetMode(string mode);
+    /// <summary>Fecha o aplicativo por completo quando a conversa terminar.</summary>
+    void TurnOff() { }
+}

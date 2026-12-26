@@ -16,6 +16,16 @@ Prontas para teste: ouvir o nome em português e inglês, cuidar do computador, 
 
 Precisa de Windows 10 ou 11 de 64 bits, microfone e cerca de 600 MB livres. O [cérebro local](docs/12-cerebro-local.md), opcional, ocupa mais 5,8 GB: diga "baixa o cérebro".
 
+### Ativada ou desativada
+
+| | Ativada, em segundo plano | Desativada |
+|---|---|---|
+| O que roda | Só o detector do nome: 41 MB, medidos sem a janela | Nada |
+| Como chamar | "Aura" | **Ctrl + Alt + A**, ou AURA no menu Iniciar |
+| Como ficar assim | "Aura, fica em segundo plano" | "Aura, desativa" (ela confirma), ou botão direito no ícone, "Desativar" |
+
+Desativada, ela também não volta com o Windows. Ao abrir de novo, volta como estava antes.
+
 Para ela abrir junto com o Windows: botão direito no ícone azul ao lado do relógio, "Iniciar com o Windows".
 
 ## O que dizer

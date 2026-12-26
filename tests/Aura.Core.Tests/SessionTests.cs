@@ -214,4 +214,14 @@ public class SessionTests
         await Thinking(ears, voice, new FakeMind((_, _) => Task.FromResult(Thought.Say(new(true, "") { Flow = flow })))).ConverseAsync(true, default).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.True(flow.Cancelled); Assert.Equal(["Começou há muito tempo."], voice.Finished); Assert.Equal(0, ears.Waiting);
     }
+
+    private sealed class FakeShell : IShell { public bool Off; public void SetMode(string mode) { } public void TurnOff() => Off = true; }
+
+    [Theory, InlineData("sim", true), InlineData("não", false), InlineData(null, false)]
+    public async Task TurnsOffCompletelyOnlyAfterYes(string? answer, bool off)
+    {
+        var shell = new FakeShell(); var voice = new FakeVoice(); var tool = Aura.Core.Tools.InterfaceTools.Create(_screen, shell, null!, null!, null!, TimeProvider.System).First(t => t.Definition.Name == "aura.off");
+        await Session(new FakeEars("desativa", answer, "que horas são"), voice, tool).ConverseAsync(true, default);
+        Assert.Equal(off, shell.Off); Assert.Equal(off, voice.Finished.Contains("Até logo."));
+    }
 }

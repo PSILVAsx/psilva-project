@@ -67,4 +67,15 @@ public sealed class StoreTests : IDisposable
         tried.Clear(); Assert.Equal(16, LocalBrain.WithOrWithoutGpu(99, n => { tried.Add(n); return n > 16 ? throw new InvalidOperationException("sem memória na placa") : n; }, log.Add)); Assert.Equal([99, 16], tried);
         Assert.Throws<InvalidOperationException>(() => LocalBrain.WithOrWithoutGpu<int>(0, _ => throw new InvalidOperationException("arquivo ruim"), log.Add));
     }
+
+    [Theory]
+    [InlineData(FullScreen.None, 7300, 99)] [InlineData(FullScreen.None, 5000, 16)] [InlineData(FullScreen.None, 2000, 0)] [InlineData(FullScreen.None, null, 0)]
+    [InlineData(FullScreen.Something, 7300, 99)] [InlineData(FullScreen.Something, 5000, 0)] [InlineData(FullScreen.Game, 7900, 0)]
+    public void TheGraphicsCardIsOnlyUsedWhenThereIsRoomAndNoGame(FullScreen screen, int? free, int layers) { Assert.Equal(layers, Graphics.Plan(Graphics.Automatic, screen, free)); Assert.Equal(16, Graphics.Plan(16, screen, free)); }
+
+    [Fact]
+    public void ReadsTheFreeVideoMemory()
+    {
+        Assert.Equal(7168, Graphics.Read("Available devices:\n  Vulkan0: NVIDIA GeForce RTX 3070 (8192 MiB, 7168 MiB free)\n")); Assert.Null(Graphics.Read("Available devices:\n  (none)\n")); Assert.Null(Graphics.FreeMegabytes(Path.Combine(_folder, "nada.exe")));
+    }
 }

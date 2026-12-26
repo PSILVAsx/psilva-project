@@ -12,14 +12,15 @@ namespace Aura.Brain;
 public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
 {
     private readonly BrainStore _store; private readonly OnDemand<LlamaServer> _server; private readonly LocalMind _mind; private readonly Action<string> _log;
-    private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers;
+    private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full;
     /// <summary>Avisa na tela o andamento do download. Vazio limpa.</summary>
     public Action<string>? Notice { get; set; }
 
-    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null)
+    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null, Func<FullScreen>? screen = null)
     {
-        (_store, _log, _layers, _keepLayers) = (store, log, gpuLayers, keepLayers); _mind = new(this, tools, clock, knowledge);
-        _server = new(() => { var watch = Stopwatch.StartNew(); var s = WithOrWithoutGpu(_layers, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s"); return s; }, idle);
+        (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge);
+        _server = new(() => { var watch = Stopwatch.StartNew(); var now = screen?.Invoke() ?? FullScreen.None; var free = _layers < 0 && now != FullScreen.Game ? Graphics.FreeMegabytes(store.ProgramPath) : null; var plan = Graphics.Plan(_layers, now, free); var s = WithOrWithoutGpu(plan, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s, {s.Layers} camadas na placa{(free is null ? "" : $", {free} MB livres antes")}"); return s; }, idle);
+        if (screen is not null) _watch = new(_ => StepAside(screen()), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
     }
 
     /// <summary>Placa ocupada por um jogo ou sem driver: abre de novo com menos na placa e, por fim, só com o processador.</summary>
@@ -34,10 +35,21 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
     public void Remember(string said, string answered) => _mind.Remember(said, answered);
     public void ForgetTalk() => _mind.ForgetTalk();
 
-    /// <summary>No modo rápido ela já abre o cérebro ao ouvir o nome: a memória usada é a da placa, e o primeiro pedido não espera.</summary>
+    /// <summary>Um jogo abriu: devolve a placa na hora. Só na entrada em tela cheia, para um vídeo não fechar o cérebro a cada resposta.</summary>
+    internal void StepAside(FullScreen now)
+    {
+        var entered = now != FullScreen.None && !_full; _full = now != FullScreen.None;
+        if (!entered || _layers >= 0 || !Loaded) return;
+        _mind.Hush(); _ = _server.ReleaseAsync(CancellationToken.None); _log("Tela cheia: cérebro fora da memória.");
+    }
+
+    /// <summary>
+    /// Se ela pensou há pouco, já abre o cérebro ao ouvir o nome, enquanto a pessoa ainda fala.
+    /// Senão espera: "Aura, volume em quarenta" não precisa ocupar a placa.
+    /// </summary>
     public void Woken()
     {
-        if (_layers <= LlamaServer.SharedLayers || Loaded || !_store.Installed || _store.Progress is not null) return;
+        if (_clock.GetUtcNow() - _lastUse > TimeSpan.FromMinutes(10) || Loaded || !_store.Installed || _store.Progress is not null) return;
         _ = Task.Run(async () => { try { await Ready(); } catch (Exception e) { _log("Cérebro não abriu antes da hora: " + e.Message); } });
     }
 
@@ -53,6 +65,7 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
             _offered = true; return Thought.Use(new("brain.install"));
         }
         if (!Loaded) notice(Say("Um instante.", "One moment."));
+        _lastUse = _clock.GetUtcNow();
         try { return await _mind.ThinkAsync(heard, notice, cancellation); }
         catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception)
         { _log("Cérebro falhou: " + e.Message); return Thought.Say(new(false, Say("Meu cérebro local não respondeu. O detalhe está no registro.", "My local brain didn't respond. The detail is in the log."))); }
@@ -76,18 +89,19 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
                 return Task.FromResult(new ToolResult(true, c.Say("Baixando. Pode continuar usando o computador; o andamento aparece na tela.", "Downloading. You can keep using the computer; progress is on screen.")));
             })));
         });
-        yield return new DelegateTool(new("brain.mode", "trocar entre o modo rápido e o modo leve do cérebro", Risk.Reversible)
-        { Parameters = [new("mode", "o modo") { Required = true, Allowed = ["fast", "light"] }], Timeout = TimeSpan.FromMinutes(4) }, async (c, ct) =>
+        yield return new DelegateTool(new("brain.mode", "trocar entre o modo automático, o rápido e o leve do cérebro", Risk.Reversible)
+        { Parameters = [new("mode", "o modo") { Required = true, Allowed = ["auto", "fast", "light"] }], Timeout = TimeSpan.FromMinutes(4) }, async (c, ct) =>
         {
             if (!_store.Installed) return new(false, c.Say("Meu cérebro ainda não está instalado. Diga: baixa o cérebro.", "My brain isn't installed yet. Say: download the brain."));
-            var fast = c.Text("mode") == "fast"; _layers = fast ? LlamaServer.AllLayers : LlamaServer.SharedLayers; _keepLayers?.Invoke(_layers);
+            var mode = c.Text("mode"); var fast = mode == "fast"; _layers = fast ? LlamaServer.AllLayers : mode == "light" ? LlamaServer.SharedLayers : Graphics.Automatic; _keepLayers?.Invoke(_layers);
             _mind.Hush(); await _server.ReleaseAsync(ct);
             var (layers, speed) = await _server.UseAsync(s => (s.Layers, s.MeasureAsync(ct).GetAwaiter().GetResult()), ct); await Ready();
-            _log($"Modo {(fast ? "rápido" : "leve")}: {layers} camadas na placa, {speed:0.0} palavras por segundo");
+            var (pt, en) = mode switch { "fast" => ("rápido", "Fast"), "light" => ("leve", "Light"), _ => ("automático", "Automatic") };
+            _log($"Modo {pt}: {layers} camadas na placa, {speed:0.0} palavras por segundo");
             var pace = speed >= 10 ? $"{speed:0}" : $"{speed:0.0}"; var ptPace = pace.Replace('.', ',');
             return fast && layers < LlamaServer.AllLayers
                 ? new(true, c.Say($"Não coube tudo na placa de vídeo agora. Fiquei com o que deu: {ptPace} palavras por segundo. Feche jogos ou programas pesados e peça de novo.", $"It didn't all fit on the graphics card right now. I'm at {pace} words per second. Close games or heavy apps and ask again."))
-                : new(true, c.Say($"Modo {(fast ? "rápido" : "leve")} ligado. Estou escrevendo {ptPace} palavras por segundo.", $"{(fast ? "Fast" : "Light")} mode on. I'm writing {pace} words per second."));
+                : new(true, c.Say($"Modo {pt} ligado. Estou escrevendo {ptPace} palavras por segundo.", $"{en} mode on. I'm writing {pace} words per second."));
         });
         yield return new ConfirmedTool(new("brain.remove", "apagar o cérebro local", Risk.Sensitive), (c, _) => Task.FromResult(
             _store.Progress is not null ? Prepared.Done(new(false, c.Say("Ele ainda está baixando.", "It's still downloading.")))
@@ -115,5 +129,5 @@ public sealed class LocalBrain : IMind, ILanguageModel, IDisposable
         catch (Exception e) { _log("Download do cérebro parou: " + e.Message); Notice?.Invoke(e.Message + " Diga \"baixa o cérebro\" para continuar."); }
     }
 
-    public void Dispose() { _stop.Cancel(); try { _download?.Wait(3000); } catch (AggregateException) { } _server.Dispose(); _stop.Dispose(); }
+    public void Dispose() { _stop.Cancel(); _watch?.Dispose(); try { _download?.Wait(3000); } catch (AggregateException) { } _server.Dispose(); _stop.Dispose(); }
 }

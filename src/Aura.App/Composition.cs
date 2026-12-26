@@ -49,7 +49,7 @@ public sealed class Composition : IDisposable
         var programs = new StartMenu(); var clock = TimeProvider.System;
         Online = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), SpeechKey.Load, new(Path.Combine(Settings.Folder, "voz-uso.txt"), OnlineVoice.FreeLetters, clock), clock, Log.Write);
         ToolExecutor? executor = null;
-        var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions, clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainIdleMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainSharedLayers, 0, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainSharedLayers = layers })) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
+        var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions, clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
         executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock), .. brain.Tools()], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 

@@ -77,14 +77,14 @@ internal static class SelfTest
             Step("Pensar", () =>
             {
                 ToolDefinition[] known = [new("volume.set", "definir o volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number) { Required = true, Min = 0, Max = 100 }] }];
-                using var brain = new LocalBrain(Composition.BrainFiles, () => known, TimeProvider.System, TimeSpan.FromMinutes(5), Environment.ProcessorCount, LlamaServer.SharedLayers, t => Say("Registro", t), ChildProcesses.Adopt);
+                using var brain = new LocalBrain(Composition.BrainFiles, () => known, TimeProvider.System, TimeSpan.FromMinutes(5), Environment.ProcessorCount, Aura.Brain.Graphics.Automatic, t => Say("Registro", t), ChildProcesses.Adopt, screen: WindowsScreen.Now);
                 var w = Stopwatch.StartNew(); var use = brain.ThinkAsync(new("deixa o som pela metade", "pt"), _ => { }, default).GetAwaiter().GetResult(); var first = w.Elapsed.TotalSeconds;
                 if (use.Call?.Tool != "volume.set") throw new InvalidOperationException("não escolheu o volume: " + use.Answer?.Speech);
                 w.Restart(); var talk = brain.ThinkAsync(new("o que é uma sprint?", "pt"), _ => { }, default).GetAwaiter().GetResult();
                 var begun = w.Elapsed.TotalSeconds; var said = talk.Answer?.Speech;
                 if (talk.Answer?.Flow is { } flow) while (flow.NextAsync(default).GetAwaiter().GetResult() is { } part) said += (said!.Length > 0 ? " " : "") + part;
                 if (said is not { Length: > 20 }) throw new InvalidOperationException("não respondeu");
-                foreach (var mode in new[] { "fast", "light" })
+                foreach (var mode in new[] { "fast", "auto" })
                     Say("Trocar de modo", ((DelegateTool)brain.Tools().Single(t => t.Definition.Name == "brain.mode")).ExecuteAsync(new("pt", new Dictionary<string, object> { ["mode"] = mode }), default).GetAwaiter().GetResult() is { Ok: true } r ? r.Speech : throw new InvalidOperationException("não trocou de modo"));
                 return $"volume {use.Call.Arguments["percent"]} em {first:0} s; começou a responder em {begun:0} s e terminou em {w.Elapsed.TotalSeconds:0} s: \"{said}\"";
             });
@@ -92,6 +92,11 @@ internal static class SelfTest
         }
         Step("Microfone", () => { using var m = new WasapiMicrophone(); using var limit = new CancellationTokenSource(4000); return $"bloco de {m.ReadAsync(limit.Token).AsTask().GetAwaiter().GetResult().Length} amostras"; }, required: false);
         // Por último: abrir uma janela muda como as esperas funcionam nesta linha de execução e travaria os testes acima.
+        Step("Atalho para reativar", () =>
+        {
+            var file = Path.Combine(folder, "AURA.lnk"); Shortcut.Ensure(file, Environment.ProcessPath!);
+            return Shortcut.Target(file) == Environment.ProcessPath ? $"abre a AURA com {Shortcut.Keys}" : throw new InvalidOperationException("o atalho aponta para " + Shortcut.Target(file));
+        });
         Step("Cofre da chave da voz", () =>
         {
             using (var form = new SpeechKeyForm()) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-chave.png")); form.Hide(); }

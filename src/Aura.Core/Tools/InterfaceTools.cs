@@ -22,6 +22,11 @@ public static class InterfaceTools
 
         yield return new DelegateTool(new("session.end", "encerrar a conversa", Risk.ReadOnly), _ => Quiet() with { EndsConversation = true });
 
+        // Pergunta antes: depois disso ela não ouve mais o nome, e um engano da escuta não pode deixar a pessoa sem ela.
+        yield return new ConfirmedTool(new("aura.off", "fechar a Aura por completo", Risk.Sensitive), (c, _) => Task.FromResult(Prepared.Ask(new(
+            c.Say("Fecho por completo? Não vou mais ouvir meu nome. Para me chamar de volta, aperte Control, Alt e A.", "Shut down completely? I won't hear my name anymore. To bring me back, press Control, Alt and A."),
+            _ => { shell.TurnOff(); return Task.FromResult(new ToolResult(true, c.Say("Até logo.", "See you soon.")) { EndsConversation = true }); }))));
+
         yield return new DelegateTool(new("ui.clear", "limpar os painéis da própria Aura", Risk.Reversible), _ => { display.Send(new ClearMessage()); return Quiet(); });
 
         yield return new DelegateTool(new("ui.remove", "tirar um painel da tela", Risk.Reversible)

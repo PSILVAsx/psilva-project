@@ -21,6 +21,9 @@ Na primeira pergunta que ela não conhece, ela oferece baixar. Você também pod
 |---|---|
 | "Baixa o cérebro" | Diz o tamanho, pergunta, baixa em segundo plano. Se a internet cair, continua de onde parou |
 | "Apaga o cérebro" | Pergunta e libera o espaço. Os comandos do computador continuam |
+| "Liga o modo rápido" | Força o modelo inteiro na placa de vídeo e diz quantas palavras escreve por segundo |
+| "Volta pro modo automático" | Volta a decidir sozinha, sem atrapalhar jogos. É o padrão |
+| "Resume isso", "explica melhor" | Continua a partir da última resposta, incluindo o que ficou na tela |
 | "Aura, cancela" | Interrompe enquanto ela pensa |
 
 Ocupa 5,8 GB em disco. Ela só baixa se sobrarem 5 GB livres para o Windows.
@@ -32,21 +35,21 @@ Ocupa 5,8 GB em disco. Ela só baixa se sobrarem 5 GB livres para o Windows.
 | Motor | [llama.cpp](https://github.com/ggml-org/llama.cpp) b13721, versão Vulkan (31 MB) | Pequeno, e a placa de vídeo pode ajudar sem instalar o CUDA, que ocupa centenas de megabytes |
 | Modelo | [Qwen3.5 9B](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF), Q4_K_M (5,7 GB) | Ver a comparação abaixo |
 
-O motor é um **processo à parte**, aberto na primeira pergunta e encerrado após 2 minutos sem conversa. Encerrar o processo devolve toda a memória. Em espera ele não existe. Se a AURA cair, o Windows encerra o motor junto.
+O motor é um **processo à parte**, aberto na primeira pergunta e encerrado após 1 minuto sem conversa. Encerrar o processo devolve toda a memória. Em espera ele não existe. Se a AURA cair, o Windows encerra o motor junto.
 
 ## Processador, memória e placa de vídeo
 
-Por escolha sua (26/12/2026), o processador faz a maior parte e a placa de vídeo é auxiliar, para gastar menos memória comum.
+Você pediu respostas quase instantâneas, sem pesar e sem atrapalhar os jogos em uma placa de 8 GB (26/12/2026). Isso substituiu a escolha anterior, de exigir mais do processador.
 
 | Situação | Memória comum | Placa de vídeo |
 |---|---|---|
 | Primeira versão, só processador | 10 GB (medido: havia duas cópias) | nada |
 | Só processador, sem a cópia | 6,3 GB (medido) | nada |
 | Só processador, com a conversa comprimida | 6,0 GB (medido) | nada |
-| **O padrão: 15 das 32 camadas e a saída na placa** | cerca de 3,2 GB (calculado) | cerca de 2,8 GB (calculado), mais a área de trabalho |
+| Dividido: 15 das 32 camadas e a saída na placa | cerca de 3,2 GB (calculado) | cerca de 2,8 GB (calculado), mais a área de trabalho |
 | Em espera | nada | nada |
 
-- Sai da memória após 2 minutos sem conversa. Podia ser antes: abrir de novo custa poucos segundos.
+- Sai da memória após 1 minuto sem conversa. Podia ser antes: abrir de novo custa poucos segundos.
 - Usa metade das linhas de processamento, no máximo 8, com prioridade abaixo do normal: o jogo ou o trabalho aberto passa na frente.
 - Se não houver espaço na placa, por causa de um jogo, abre só no processador.
 
@@ -58,7 +61,24 @@ Versões menores do modelo foram testadas e recusadas:
 | Qwen3.5 9B em 2 bits | 4,7 GB | 3 erros em 9 pedidos; mostrou a janela que era para fechar |
 | Qwen3.5 4B | 3,9 GB | Disse "vou abrir as configurações" sem abrir |
 
-Para mudar, `BrainSharedLayers` em `config.json`: 0 deixa tudo no processador, 16 é o padrão (15 camadas e a saída), 99 põe tudo na placa.
+### Como a placa é usada
+
+No **modo automático**, o padrão, ela decide a cada abertura:
+
+| Situação | Onde o cérebro roda | Memória comum | Placa de vídeo |
+|---|---|---|---|
+| Placa livre (6,1 GB ou mais) | Tudo na placa | cerca de 1 GB (estimado) | cerca de 5,4 GB (estimado), só na conversa |
+| Placa em parte ocupada (3,7 GB ou mais) | Dividido | cerca de 3,2 GB | cerca de 3 GB |
+| Jogo em tela cheia, ou placa cheia | Só processador, com prioridade baixa | 6,0 GB (medido) | nada |
+| 1 minuto sem conversa | Não roda | nada | nada |
+
+- Se um jogo abrir em tela cheia com o cérebro na memória, ele sai em até 3 segundos.
+- Jogo em janela sem borda conta como tela cheia. Em janela comum, o Windows não avisa: ela só olha quanto da placa sobra.
+- Se ela pensou nos últimos 10 minutos, já reabre ao ouvir "Aura", enquanto você fala. Comandos conhecidos, como o volume, não abrem o cérebro.
+
+"Liga o modo rápido" força tudo na placa, "modo leve" força a divisão e "modo automático" volta ao padrão. Cada troca mede e diz a velocidade. A escolha fica em `BrainLayers`, no `config.json`.
+
+**MTP recusado.** A versão do mesmo modelo que tenta prever várias palavras de uma vez escreveu 2,9 símbolos por segundo no processador, contra 3,2 sem ela.
 
 ## Velocidade
 
