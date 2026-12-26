@@ -129,5 +129,6 @@ public class MindTests
     {
         Assert.Equal(several, LocalMind.Several(said)); var m = new Model("""{"tool":"ignore"}"""); await Ask(Mind(m), said);
         var single = m.Seen[0].Schema["anyOf"]!.AsArray().Any(a => a!["properties"]!["tool"]!["const"]!.ToString() == "volume.set"); Assert.Equal(!several, single);
+        Assert.Equal(!several, m.Seen[0].Schema["anyOf"]!.AsArray().Any(a => a!["properties"]!["tool"]!["const"]!.ToString() == "answer"));
     }
 }
