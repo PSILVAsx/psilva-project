@@ -38,12 +38,12 @@ internal static class Sketch
     {
         var s = new StringBuilder("\n\n[Desenhe agora. Em vez de escolher uma ação, descreva o diagrama neste formato:");
         void Add(string k, string text) { if (kind is null || kind == k) s.Append("\n- ").Append(text); }
-        Add(DiagramKind.Flow, "\"flow\", processo: \"steps\" em ordem, numerados em \"n\" a partir de 1. Passo comum: \"next\" é o número do passo seguinte, ou 0 se o processo termina ali. Decisão: use \"question\", com uma pergunta de sim ou não curta em \"text\", e os números para onde vão \"yes\" e \"no\"; pode voltar a um passo anterior. Cada passo começa com verbo e tem no máximo seis palavras. Em \"who\", quem faz o passo, sempre com o mesmo nome; deixe vazio se a pessoa não disse e não for evidente. Não crie passos chamados Início ou Fim.");
+        Add(DiagramKind.Flow, "\"flow\", processo: \"steps\" em ordem, numerados em \"n\" a partir de 1. Passo comum: \"next\" é o número do passo seguinte, ou 0 se o processo termina ali. Decisão: use \"question\", com uma pergunta de sim ou não curta em \"text\", e os números para onde vão \"yes\" e \"no\". Toda aprovação, conferência e condição (se, quando, acima de) vira uma question, nunca \"aprova ou rejeita\" em um passo só. O \"no\" leva a algo útil: corrigir, avisar, seguir sem aquela etapa ou encerrar; nunca de volta à mesma conferência. Cada passo começa com verbo no infinitivo e tem no máximo seis palavras. Em \"who\", quem faz o passo, sempre com o mesmo nome; deixe vazio se a pessoa não disse e não for evidente. Não crie passos chamados Início ou Fim.");
         Add(DiagramKind.Sequence, "\"sequence\", conversa entre pessoas ou sistemas: \"messages\" em ordem, de quem, para quem, e o que é dito, curto. \"reply\" é true só para a resposta a uma mensagem anterior.");
         Add(DiagramKind.Mind, "\"mind\", mapa mental: o tema em \"title\", de três a seis ramos em \"branches\", cada um com dois a quatro itens curtos e concretos.");
         Add(DiagramKind.Structure, "\"structure\", partes ligadas, como organograma, arquitetura ou entidades: cada ligação em \"links\" vai de uma parte para outra, com a relação em \"text\" (um verbo curto, ou vazio em organograma). Escreva o nome de cada parte sempre igual.");
         return s.Append("\nInclua tudo o que a pessoa disse. Se ela só deu o tema, faça a versão mais comum e útil, sem inventar nomes de pessoas, valores ou prazos. \"title\" é o nome do processo ou tema, sem a palavra diagrama nem fluxo.")
-            .Append(" Em \"note\", uma frase curta e falada, dirigida à pessoa: o ponto mais importante que você supôs ou que falta definir. Se nada falta, deixe vazio.")
+            .Append(" Em \"note\", uma frase curta e falada, dirigida à pessoa: o ponto mais importante que você supôs ou que falta definir. Não descreva o que você fez. Se nada falta, deixe vazio.")
             .Append(" Só se o pedido não puder virar diagrama, como o desenho de um animal, use \"none\" e explique em \"note\".")
             .Append(language == Lang.English ? " Escreva todos os textos em inglês." : "").Append(']').ToString();
     }
@@ -113,7 +113,15 @@ internal static class Sketch
                 if (!ids.TryGetValue(to, out var there)) { if (to > last && r.TryGetProperty("note", out _) is false) continue; there = 0; }      // pela metade: esse passo ainda vai chegar
                 if (there != from) links.Add(new(from, there, raw[i].To.Length == 2 ? Lang.Pick(language, k == 0 ? "Sim" : "Não", k == 0 ? "Yes" : "No") : null));
             }
+        if (r.TryGetProperty("note", out _)) Reconnect(nodes, links);
         return new(DiagramKind.Flow, title, nodes, links);
+    }
+
+    // Ao incluir um passo, o modelo às vezes pula o vizinho: 7 vai direto ao 10, e o 9, que também vai ao 10, fica solto. O caminho volta a passar por ele.
+    private static void Reconnect(List<Node> nodes, List<Link> links)
+    {
+        foreach (var lost in nodes.Skip(1).Where(n => !n.Question && links.All(l => l.To != n.Id)))
+            if (links.Find(l => l.From == lost.Id) is { } next && links.FindLastIndex(l => l.From < lost.Id && l.To == next.To && !nodes[l.From - 1].Question) is >= 0 and var i) links[i] = links[i] with { To = lost.Id };
     }
 
     private sealed class Parts { public readonly List<Node> All = []; public int Of(string name) { var plain = IntentRouter.Normalize(name); if (All.Find(n => IntentRouter.Normalize(n.Text) == plain) is { } old) return old.Id; All.Add(new(All.Count + 1, name)); return All.Count; } }

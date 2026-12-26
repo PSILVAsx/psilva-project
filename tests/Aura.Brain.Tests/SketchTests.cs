@@ -53,6 +53,13 @@ public class SketchTests
     }
 
     [Fact]
+    public void AStepLeftBehindReturnsToThePath()
+    {
+        var d = Read("""{"kind":"flow","title":"a","steps":[{"n":1,"type":"step","who":"","text":"liberar","next":3},{"n":2,"type":"step","who":"","text":"emitir nota","next":3},{"n":3,"type":"question","who":"","text":"acima de dez mil?","yes":4,"no":0},{"n":4,"type":"step","who":"","text":"conferir contrato","next":0}],"note":""}""");
+        Assert.Equal([new(1, 2), new(2, 3), new(3, 4, "Sim"), new(3, 0, "Não"), new(4, 0)], d.Links);
+    }
+
+    [Fact]
     public void OtherKindsAreReadAndWrittenBack()
     {
         foreach (var s in new[] { """{"kind":"sequence","title":"Login","messages":[{"from":"Cliente","to":"Site","text":"Entra","reply":false},{"from":"site","to":"cliente","text":"Ok","reply":true}],"note":""}""", """{"kind":"mind","title":"Riscos","branches":[{"text":"Prazo","items":["Atraso","Férias"]},{"text":"Custo","items":[]}],"note":""}""", """{"kind":"structure","title":"Time","links":[{"from":"Ana","text":"","to":"Bruno"},{"from":"Ana","text":"Lidera","to":"Carla"}],"note":""}""" })

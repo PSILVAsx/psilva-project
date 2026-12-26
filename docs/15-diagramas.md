@@ -44,6 +44,10 @@ O que você editar no draw.io não volta para a AURA: ela reabre a versão que e
 
 O desenho cresce na tela enquanto ele escreve. Mudança simples nem passa pelo cérebro. Nada sai do PC.
 
+Medido em 26/12/2026 com o modelo real, só no processador (4 núcleos): de 1 min 10 s a 3 min 10 s por desenho. Na RTX 3070 ainda não foi medido. Com um jogo aberto o cérebro sai da placa, e o desenho fica lento assim.
+
+Os arquivos foram abertos sem aviso no bpmn.io, no Mermaid e no visualizador do draw.io.
+
 ## Decisões
 
 | Decisão | Motivo |

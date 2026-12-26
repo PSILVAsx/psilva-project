@@ -65,7 +65,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     public async Task<Draft> DraftAsync(DraftOrder order, Action<Diagram> partial, CancellationToken cancellation)
     {
         _writing?.Cancel(); var language = order.Heard.Language; var ask = Request(order.Heard, Usable(), deep: false, screen: false);
-        var before = order.Current is { } d ? $"[O diagrama que está na tela:\n{Sketch.Write(d)}\nDevolva ele inteiro com a mudança pedida e o resto igual. Se entrar um passo, refaça a numeração e as ligações.]\n" : "";
+        var before = order.Current is { } d ? $"[O diagrama que está na tela:\n{Sketch.Write(d)}\nDevolva ele inteiro com a mudança pedida e o resto igual. Se entrar um passo, refaça a numeração e as ligações. Se a mudança só vale em um caso, ponha antes uma question; o no segue pelo caminho de hoje.]\n" : "";
         ask = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", before + ask.Messages[^1].Content + Sketch.Instructions(order.Kind, language))], Schema = Sketch.Schema(order.Kind), MaxTokens = 1600 };
         var shown = 0;
         var text = await model.CompleteAsync(ask, soFar =>
