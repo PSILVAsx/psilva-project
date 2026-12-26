@@ -24,6 +24,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         ("temperatura|temperature", "temperature"), ("processo|process|memoria|memory", "processes"),
         ("erro|error|alerta|alert|ocorrencia", "incidents"), ("disco|disk|ssd|armazenamento|storage|drive", "disks"),
         (@"diagnos\w*", "diagnosis"), ("hora|relogio|clock|time|data|date", "clock"), ("ajuda|comandos|help|commands", "help"),
+        ("anotacao|anotacoes|note", "memory"), ("projetos|projects", "projects"),
         ("sistema|computador|pc|maquina|system|computer|machine", "system"),
     ];
 

@@ -11,7 +11,7 @@ public static class MemoryTools
     public static IEnumerable<ITool> Create(IMemories memory, IDisplay display, TimeProvider clock)
     {
         ToolParameter Text(string what) => new("text", what) { Required = true, MaxLength = Letters };
-        ToolParameter Kind(bool must = false) => new("kind", "tipo") { Allowed = MemoryKind.All, Required = must };
+        ToolParameter Kind(bool must = false) => new("kind", "tipo; preference é só gosto da própria pessoa, exigência de cliente é decision") { Allowed = MemoryKind.All, Required = must };
         ToolParameter Project(bool must = true) => new("name", "nome do projeto") { Required = must, MaxLength = 80 };
 
         ToolResult Save(ToolContext c)
@@ -34,7 +34,7 @@ public static class MemoryTools
         { Parameters = [Text("o que guardar, em uma frase completa, sem inventar nada"), Kind(true)] }, (c, _) => Task.FromResult(Refused(c) is { } no ? Prepared.Done(no)
             : Prepared.Ask(new(c.Say($"Guardo na memória, como {MemoryKind.Name(c.Text("kind")!, c.Language).ToLowerInvariant()}: {c.Text("text")}?", $"Should I remember, as a {MemoryKind.Name(c.Text("kind")!, c.Language).ToLowerInvariant()}: {c.Text("text")}?"), _ => Task.FromResult(Save(c))))));
 
-        yield return new DelegateTool(new("memory.recall", "mostrar na tela a lista do que foi guardado", Risk.ReadOnly)
+        yield return new DelegateTool(new("memory.recall", "mostrar na tela a lista do que foi guardado, só quando a pessoa pede para ver", Risk.ReadOnly)
         { Parameters = [new("about", "assunto") { MaxLength = 120 }, Kind(), new("else", "se não houver nada, o cérebro responde", ParameterKind.Flag)] }, c =>
         {
             var about = c.Text("about"); var kind = c.Text("kind"); var project = kind is null or MemoryKind.Preference || about is not null ? null : memory.Current;

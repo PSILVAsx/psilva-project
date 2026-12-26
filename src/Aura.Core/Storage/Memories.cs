@@ -59,7 +59,7 @@ public static class MemorySearch
     }
 
     public static string? ProjectName(this IMemories store, Memory m) => m.Project is { } id ? store.Projects.FirstOrDefault(p => p.Id == id)?.Name : null;
-    private static string Full(IMemories store, Memory m) => $"{m.Text} {store.ProjectName(m)}";
+    private static string Full(IMemories store, Memory m) => $"{m.Text} {store.ProjectName(m)} {MemoryKind.Name(m.Kind, Lang.Portuguese)} {MemoryKind.Name(m.Kind, Lang.English)}";
 
     /// <summary>O projeto com esse nome; senão, o único que contém todas as palavras ditas.</summary>
     public static Project? FindProject(this IMemories store, string name)

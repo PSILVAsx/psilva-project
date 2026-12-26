@@ -78,12 +78,12 @@ public static class InterfaceTools
             c => vocabulary.Forget(c.Text("phrase")!) ? new(true, c.Say("Esquecido.", "Forgotten.")) : new(false, c.Say("Essa expressão eu não tinha aprendido.", "I hadn't learned that phrase.")));
 
         yield return new DelegateTool(new("aura.help", "dizer o que sabe fazer", Risk.ReadOnly), c =>
-            new(true, c.Say("Eu cuido do seu computador, abro programas, controlo o som, a música e as janelas, procuro seus arquivos e instalo programas, sempre perguntando antes.",
-                            "I look after your computer, open programs, control sound, music and windows, find your files and install programs, always asking first."))
+            new(true, c.Say("Eu cuido do seu computador, abro programas, controlo o som, a música e as janelas, procuro seus arquivos, instalo programas perguntando antes e lembro do que você mandar guardar.",
+                            "I look after your computer, open programs, control sound, music and windows, find your files, install programs after asking, and remember what you tell me to."))
             {
                 Panel = new("help", c.Say("Você pode pedir", "You can ask"), [new RowsBlock(c.Language == Lang.English
-                    ? [new("“How is my computer?”"), new("“Open Spotify”"), new("“Volume at forty”"), new("“Pause the music”"), new("“Find my latest photos”"), new("“Install VLC”"), new("“Close Chrome”"), new("“Clear the screen”")]
-                    : [new("“Como está o computador?”"), new("“Abre o Spotify”"), new("“Volume em quarenta”"), new("“Pausa a música”"), new("“Procura as fotos de ontem”"), new("“Instala o VLC”"), new("“Fecha o Chrome”"), new("“Limpa a tela”")])])
+                    ? [new("“How is my computer?”"), new("“Open Spotify”"), new("“Volume at forty”"), new("“Pause the music”"), new("“Find my latest photos”"), new("“Install VLC”"), new("“Close Chrome”"), new("“Remember that...”"), new("“Clear the screen”")]
+                    : [new("“Como está o computador?”"), new("“Abre o Spotify”"), new("“Volume em quarenta”"), new("“Pausa a música”"), new("“Procura as fotos de ontem”"), new("“Instala o VLC”"), new("“Fecha o Chrome”"), new("“Lembra que...”"), new("“Cria o projeto...”"), new("“Limpa a tela”")])])
             });
     }
 

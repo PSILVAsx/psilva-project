@@ -38,7 +38,7 @@ public sealed class MemoryTests : IDisposable
 
     [Theory]
     [InlineData("esquece", "session.end")] [InlineData("esquece tudo", "session.end")] [InlineData("deixa pra lá", "session.end")] [InlineData("esquece o que é raio x", "vocabulary.forget")]
-    [InlineData("como está a memória", "system.overview")] [InlineData("quem está usando a memória", "system.processes")] [InlineData("o que você sabe fazer", "aura.help")] [InlineData("fecha a memória", "ui.remove")]
+    [InlineData("como está a memória", "system.overview")] [InlineData("quem está usando a memória", "system.processes")] [InlineData("o que você sabe fazer", "aura.help")] [InlineData("fecha a memória", "ui.remove")] [InlineData("tira as anotações", "ui.remove")]
     [InlineData("o que você sabe sobre mim", "memory.recall")] [InlineData("quais são as decisões do projeto", "memory.recall")] [InlineData("mostra minhas anotações", "memory.recall")] [InlineData("esquece que o João está de férias", "memory.forget")]
     [InlineData("apaga a anotação sobre café", "memory.forget")] [InlineData("apaga tudo o que você sabe", "memory.forget")] [InlineData("cria um projeto chamado Portal do Cliente", "project.create")] [InlineData("vamos falar do projeto Portal", "project.open")]
     [InlineData("abre o projeto Portal", "project.open")] [InlineData("fecha o projeto", "project.close")] [InlineData("quais são meus projetos", "project.list")] [InlineData("como está o projeto", "project.summary")]
