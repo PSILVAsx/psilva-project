@@ -112,6 +112,8 @@ public sealed class LlamaServer : IDisposable
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(request.Reason ? DeepPatience : Patience);
         try { await PrepareAsync(request.Messages[0].Content, limit.Token); return await StreamAsync(request, partial, limit.Token); }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
+        // Um raciocínio longo tira da memória o ponto de volta às instruções: o próximo pedido recomeça do arquivo.
+        finally { if (request.Reason) _ready = null; }
     }
 
     private async Task<string> StreamAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)
