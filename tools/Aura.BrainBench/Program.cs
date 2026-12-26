@@ -32,7 +32,13 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     ("quando a gente entrega o portal mesmo", "answer"), ("o que está travando o time", "answer|project.summary|memory.recall"), ("qual o nome do meu cachorro", "answer|memory.recall"),
     ("ah, o cliente falou que só aceita boleto, nada de cartão", "memory.suggest"), ("tenho medo de o João sair no meio do projeto", "memory.suggest|answer|think"), ("qual o aniversário da minha mãe", "answer|memory.recall"), ("o que é um product backlog", "answer"), ("me lembra de ligar para o João às três da tarde", "answer"),
 ];
-string[] talk = ["o que é um MVP, em poucas palavras?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?"];
+// Contar um problema e pedir conselho não é pedir para guardar.
+(string Said, string Want)[] advice =
+[
+    ("meu time estoura a sprint toda vez, o que eu faço", "answer|think"), ("o cliente quer mudar o escopo no meio da sprint, como eu respondo", "answer|think"), ("tenho dois desenvolvedores de férias em janeiro, será que mudo o prazo", "answer|think"),
+    ("a gente decidiu lançar só em abril", "memory.suggest"), ("tira tudo isso da frente, quero ver a área de trabalho", "windows.desktop"),
+];
+string[] talk = ["o que é um MVP, em poucas palavras?", "e no caso de um aplicativo de delivery?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?", "resume isso em uma frase"];
 string[] deep = ["me ajuda a priorizar três coisas: login social, relatório mensal pro diretor e corrigir um erro que derruba dois por cento dos pagamentos. Tenho só uma sprint e dois desenvolvedores."];
 
 Console.WriteLine($"{tools.Length} ferramentas"); if (args.Length < 2) return;
@@ -51,14 +57,14 @@ async Task<Thought> Ask(string said)
     watch.Restart(); var t = await mind.ThinkAsync(new(said, "pt"), n => Console.WriteLine($"   ({n} {watch.Elapsed.TotalSeconds:0.0}s)"), default); first = watch.Elapsed.TotalSeconds;
     if (t.Answer?.Flow is { } flow) await flow.Panel; return t;
 }
-var chosen = part switch { "rota" => routes, "novos" => fresh, _ => memory };
+var chosen = part switch { "rota" => routes, "novos" => fresh, "conselho" => advice, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
-if (part is "rota" or "novos" or "memoria")
+if (part is "rota" or "novos" or "memoria" or "conselho")
 {
     foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
 }
-else foreach (var said in part == "pensar" ? deep : talk) { await Ask(said); Console.WriteLine($"[{first:0.0}s, fim {watch.Elapsed.TotalSeconds:0.0}s] {said}\n{string.Join("\n---\n", probe.All)}\n"); }
+else foreach (var said in part == "pensar" ? deep : talk) { await Ask(said); if (System.Text.Json.JsonDocument.Parse(probe.All[^1]).RootElement.TryGetProperty("speech", out var told)) mind.Remember(said, told.GetString()!); Console.WriteLine($"[{first:0.0}s, fim {watch.Elapsed.TotalSeconds:0.0}s] {said}\n{string.Join("\n---\n", probe.All)}\n"); }
 
 /// <summary>Repassa ao motor e guarda o texto cru. Em "rota" não segue para a segunda etapa.</summary>
 sealed class Probe(LlamaServer server) : ILanguageModel
@@ -66,7 +72,7 @@ sealed class Probe(LlamaServer server) : ILanguageModel
     public List<string> All { get; } = [];
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
-        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "novos" or "memoria")) return """{"tool":"ignore"}""";
+        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "novos" or "memoria" or "conselho")) return """{"tool":"ignore"}""";
         var text = await server.CompleteAsync(r, partial, c); All.Add(text); return text;
     }
 }

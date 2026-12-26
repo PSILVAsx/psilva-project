@@ -22,7 +22,7 @@ public static class InterfaceTools
 
         yield return new DelegateTool(new("session.end", "encerrar a conversa", Risk.ReadOnly), _ => Quiet() with { EndsConversation = true });
 
-        yield return new DelegateTool(new("ui.clear", "limpar a tela", Risk.Reversible), _ => { display.Send(new ClearMessage()); return Quiet(); });
+        yield return new DelegateTool(new("ui.clear", "limpar os painéis da própria Aura", Risk.Reversible), _ => { display.Send(new ClearMessage()); return Quiet(); });
 
         yield return new DelegateTool(new("ui.remove", "tirar um painel da tela", Risk.Reversible)
         { Parameters = [new("panel", "identificador do painel") { Required = true }] },

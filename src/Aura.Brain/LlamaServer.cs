@@ -26,8 +26,8 @@ public interface ILanguageModel
 public sealed class LlamaServer : IDisposable
 {
     public const int Context = 8192;
-    /// <summary>14 das 32 camadas na placa: tira 2,6 GB da memória comum e o processador ainda faz a maior parte.</summary>
-    public const int SharedLayers = 14;
+    /// <summary>A saída e 15 das 32 camadas na placa: tira 2,8 GB da memória comum, e o processador fica com as outras 17.</summary>
+    public const int SharedLayers = 16;
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
     private const string State = "estado"; private readonly string _stateFolder; private readonly string _model; private string? _ready;
@@ -46,8 +46,9 @@ public sealed class LlamaServer : IDisposable
         var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
         var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(program)! };
         // "-ctxcp 2": o padrão guarda 32 cópias do estado da conversa, 50 MB cada.
+        // "-ctk/-ctv q8_0" e "-ub 256": a conversa ocupa metade; 210 MB a menos, medidos, sem ficar mais lento.
         // "-lm none": sem isso o arquivo do modelo e a cópia preparada para o processador ficam os dois na memória.
-        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "-lm", "none", "--cache-ram", "0", "-ctxcp", "2", "--offline", "--no-ui", "--no-slots", "-lv", "2", "--slot-save-path", State }) start.ArgumentList.Add(a);
+        foreach (var a in new[] { "-m", model, "--host", "127.0.0.1", "--port", $"{port}", "-c", $"{Context}", "-np", "1", "-t", $"{threads}", "-fit", "off", "-ngl", $"{gpuLayers}", "-lm", "none", "--cache-ram", "0", "-ctxcp", "2", "-ub", "256", "-fa", "on", "-ctk", "q8_0", "-ctv", "q8_0", "--offline", "--no-ui", "--no-slots", "-lv", "2", "--slot-save-path", State }) start.ArgumentList.Add(a);
         // O caminho é relativo à pasta do motor: ele não abre pastas com acento, e o nome do usuário pode ter.
         _stateFolder = Directory.CreateDirectory(Path.Combine(start.WorkingDirectory, State)).FullName; _model = Path.GetFileName(model);
         start.Environment["LLAMA_API_KEY"] = key;                     // por variável: argumentos aparecem no Gerenciador de Tarefas

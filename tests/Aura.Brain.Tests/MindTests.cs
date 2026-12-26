@@ -81,4 +81,13 @@ public class MindTests
             """.Trim(), g);
         Assert.Contains("char{0,500}", g); Assert.DoesNotContain("space", g);
     }
+
+    [Theory]
+    [InlineData("o cliente quer mudar o escopo no meio da sprint, como eu respondo", true)] [InlineData("meu time estoura a sprint toda vez, o que eu faço", true)] [InlineData("tenho dois de férias, será que mudo o prazo", true)] [InlineData("my team is late, what should I do", true)]
+    [InlineData("a gente decidiu lançar só em abril", false)] [InlineData("ah, o cliente falou que só aceita boleto, nada de cartão", false)] [InlineData("tenho medo de o João sair no meio do projeto", false)]
+    public async Task AskingForAdviceIsNeverTurnedIntoSomethingToKeep(string said, bool asks)
+    {
+        var m = new Model("""{"tool":"ignore"}"""); var mind = new LocalMind(m, () => [.. Tools, new("memory.suggest", "guardar", Risk.Sensitive)], Time); await Ask(mind, said);
+        Assert.Equal(!asks, m.Seen[0].Schema.ToJsonString().Contains("memory.suggest")); Assert.Contains("memory.suggest", m.Seen[0].Messages[0].Content);
+    }
 }

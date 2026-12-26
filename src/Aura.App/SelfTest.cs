@@ -45,6 +45,8 @@ internal static class SelfTest
             Composition.Models.RemoveReplaced();
             foreach (var pack in Composition.Packs) Step("Pacote " + pack.Id, () => { Composition.Models.InstallAsync(pack, null, default).GetAwaiter().GetResult(); return "instalado"; });
             Say("Disco usado pelos modelos", $"{Composition.Models.InstalledBytes / 1_000_000} MB");
+            // O caso comum com a voz da internet: só a escuta em português aberta.
+            Step("Só a escuta em português", () => { using var ears = new Recognizers(Composition.Models, TimeSpan.FromMinutes(1), 4); ears.TranscribeAsync(new float[16000], "pt", default).GetAwaiter().GetResult(); return Megabytes(); });
             Step("Falar e ouvir", () =>
             {
                 using var recognizers = new Recognizers(Composition.Models, TimeSpan.FromMinutes(1), 4); using var speaker = new Recorder(); using var mouth = new Mouth(speaker, Composition.Models, Composition.Sounds, _ => { }, TimeSpan.FromMinutes(1), 4);
