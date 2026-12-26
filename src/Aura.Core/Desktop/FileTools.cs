@@ -1,4 +1,5 @@
 using Aura.Core.Display;
+using Aura.Core.Intents;
 using Aura.Core.Tools;
 
 namespace Aura.Core.Desktop;
@@ -44,13 +45,15 @@ public static class FileTools
 
         yield return new DelegateTool(new("files.find", "procurar arquivos nas pastas pessoais", Risk.Reversible)
         {
-            Parameters = [new("name", "nome") { MaxLength = 60 }, new("kind", "tipo") { Allowed = FileFinder.AllKinds }, new("when", "época") { Allowed = FileFinder.AllTimes }, new("open", "abrir se for um só", ParameterKind.Flag)],
+            Parameters = [new("name", "palavra do nome do arquivo, só se a pessoa disse uma; nunca o tipo") { MaxLength = 60 }, new("kind", "tipo") { Allowed = FileFinder.AllKinds }, new("when", "época") { Allowed = FileFinder.AllTimes }, new("open", "abrir o arquivo, só se a pessoa pediu para abrir", ParameterKind.Flag)],
             Timeout = TimeSpan.FromSeconds(25),
         }, (c, ct) =>
         {
-            var found = finder.Find(new(c.Text("name"), c.Text("kind"), c.Text("when")), 8, ct);
-            if (found.Count == 0) return Task.FromResult(new ToolResult(false, c.Text("name") is { } n ? c.Say($"Não achei nada com o nome {n} nas suas pastas.", $"I found nothing called {n} in your folders.") : c.Say("Não achei nada assim nas suas pastas.", "I found nothing like that in your folders.")));
-            return Task.FromResult(c.Flag("open") && found.Count == 1 ? Open(c, found[0]) : List(c, found, c.Text("name") is { } name ? c.Say($"Busca: {name}", $"Search: {name}") : c.Say("Arquivos", "Files")));
+            string? name = c.Text("name"), kind = c.Text("kind");
+            if (name is not null && IntentRouter.KindOnly(name) is { } only) (name, kind) = (null, kind ?? (only == "any" ? null : only));
+            var found = finder.Find(new(name, kind, c.Text("when")), 8, ct);
+            if (found.Count == 0) return Task.FromResult(new ToolResult(false, name is not null ? c.Say($"Não achei nada com o nome {name} nas suas pastas.", $"I found nothing called {name} in your folders.") : c.Say("Não achei nada assim nas suas pastas.", "I found nothing like that in your folders.")));
+            return Task.FromResult(c.Flag("open") && found.Count == 1 ? Open(c, found[0]) : List(c, found, name is not null ? c.Say($"Busca: {name}", $"Search: {name}") : c.Say("Arquivos", "Files")));
         });
 
         yield return new DelegateTool(new("folders.open", "abrir uma pasta pessoal", Risk.Reversible) { Parameters = [new("name", "pasta") { Required = true, MaxLength = 60 }], Timeout = TimeSpan.FromSeconds(25) }, (c, ct) =>

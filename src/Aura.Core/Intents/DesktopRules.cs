@@ -94,6 +94,8 @@ public sealed partial class IntentRouter
         ("image", W("fotos?|imagens|imagem|prints?|capturas? de tela|screenshots?|photos?|pictures?|images?")), ("video", W("videos?|gravac(?:ao|oes)|recordings?")), ("audio", W("musicas?|audios?|songs?|music")),
         ("zip", W("zips?|compactados?|zipados?")), ("document", W("documentos?|docs?|word|documents?")), ("any", W("arquivos?|files?")),
     ];
+    /// <summary>O tipo de arquivo, quando o nome dito é só isso: "fotos" quer imagens, não arquivos chamados "fotos".</summary>
+    internal static string? KindOnly(string name) => Kinds.FirstOrDefault(k => k.Words.Match(IntentRouter.Normalize(name)) is { Success: true } m && m.Length == IntentRouter.Normalize(name).Length).Kind;
     private static readonly (string When, Regex Words)[] Times =
     [
         ("today", W("(?:de |from )?(?:hoje|today)")), ("yesterday", W("(?:de |from )?(?:ontem|yesterday)")), ("lastweek", W("(?:d?a |from )?(?:semana passada|ultima semana|last week)")), ("week", W("(?:dessa|desta|essa|nessa|this|from this) (?:semana|week)")),

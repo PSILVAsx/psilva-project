@@ -45,6 +45,7 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `files.find`, `folders.open`, `list.open`, `list.reveal` | Procura e abre arquivos e pastas pessoais | Reversível |
 | `settings.open` | Abre uma página das Configurações | Reversível |
 | `programs.install` | Instala pelo WinGet | **Sensível** |
+| `brain.install`, `brain.remove` | Baixa e apaga o cérebro local | **Sensível** |
 
 O módulo de controle está descrito em [09](09-controle-do-windows.md).
 

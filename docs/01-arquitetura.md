@@ -1,6 +1,6 @@
 # 1. Arquitetura geral
 
-A AURA é **um único processo** no Windows. Quanto menos processos, menos memória parada e menos coisa para falhar.
+A AURA é **um único processo** no Windows. Quanto menos processos, menos memória parada e menos coisa para falhar. A exceção é o cérebro local, que abre à parte só enquanto pensa ([12](12-cerebro-local.md)).
 
 ```mermaid
 flowchart LR
@@ -8,6 +8,8 @@ flowchart LR
   ouvido --> sessao[Aura.Core<br/>conversa]
   sessao --> intencao[Intenções<br/>regras PT e EN]
   intencao --> executor[Executor<br/>valida, permite, registra]
+  sessao --> cerebro[Aura.Brain<br/>só o que as regras não entendem]
+  cerebro --> executor
   executor --> ferramentas[Ferramentas<br/>computador, programas, arquivos, tela]
   sessao --> voz[Aura.Voice<br/>texto → fala]
   sessao --> tela[Tela<br/>rosto e painéis]
@@ -17,6 +19,7 @@ flowchart LR
 |---|---|---|
 | `src/Aura.Core` | Conversa, intenções, permissões, diagnóstico, banco local | Não |
 | `src/Aura.Voice` | Nome "Aura", fala para texto, texto para fala | Não |
+| `src/Aura.Brain` | Cérebro local: baixa, abre e fecha o motor, decide | Não |
 | `src/Aura.App` | Microfone, alto-falante, sensores, janela, ícone | Sim |
 | `ui/` | Rosto em 3D e painéis (HTML e WebGL locais) | Não |
 | `tools/` | Geração dos sons e treino do nome; não vai para o usuário | Não |
@@ -56,5 +59,6 @@ Falta medir com a janela aberta no seu PC. A tela usa o WebView2, que tem proces
 | Entender inglês | 136 MB |
 | Voz (os dois idiomas) | 146 MB (eram 96 MB; o pacote novo não embola frases curtas) |
 | **Total** | **cerca de 540 MB** |
+| Cérebro local, opcional | 5,8 GB |
 
 O aplicativo compactado para baixar tem cerca de 55 MB. Os modelos (343 MB de download) são baixados uma vez, na primeira abertura.

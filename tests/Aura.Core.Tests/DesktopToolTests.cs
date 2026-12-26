@@ -177,4 +177,12 @@ public sealed class DesktopToolTests : IDisposable
     [Theory]
     [InlineData("VideoLAN.VLC", true)] [InlineData("Notepad++.Notepad++", true)] [InlineData("--override", false)] [InlineData("a b", false)] [InlineData("a;calc", false)] [InlineData("", false)]
     public void PackageIdMustHaveTheOfficialShape(string id, bool ok) => Assert.Equal(ok, WinGetOutput.IsId(id));
+
+    [Fact]
+    public async Task AFileTypeSaidAsANameIsStillAType()
+    {
+        var choices = new Choices(_clock); var tools = FileTools.Create(Files(("praia.jpg", 0), ("gastos.xlsx", 0), ("foto do time.docx", 0)), [], new FakeOpener(), choices, _clock).Concat([]).ToArray();
+        var photos = (await Run(tools, "files.find", ("name", "Fotos"))).Speech; Assert.Contains("praia", photos);
+        var team = (await Run(tools, "files.find", ("name", "foto do time"))).Speech; Assert.Contains("foto do time", team);
+    }
 }

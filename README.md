@@ -6,7 +6,7 @@ A tela começa vazia: só um rosto feito de luz, que pisca, olha em volta e fala
 
 ## Situação
 
-Duas fases prontas para teste: ouvir o nome, conversar em português e inglês, cuidar do computador e controlar o Windows. O que vem depois está no [roteiro](docs/08-roteiro.md).
+Três fases prontas para teste: ouvir o nome em português e inglês, cuidar do computador, controlar o Windows e conversar sobre qualquer assunto com um cérebro local. O que vem depois está no [roteiro](docs/08-roteiro.md).
 
 ## Instalar
 
@@ -14,7 +14,7 @@ Duas fases prontas para teste: ouvir o nome, conversar em português e inglês, 
 2. Abra `Aura.exe`. O Windows pode avisar que o programa não é reconhecido, porque ele não tem assinatura digital paga.
 3. Aceite baixar a escuta e a voz (343 MB, uma única vez).
 
-Precisa de Windows 10 ou 11 de 64 bits, microfone e cerca de 600 MB livres.
+Precisa de Windows 10 ou 11 de 64 bits, microfone e cerca de 600 MB livres. O [cérebro local](docs/12-cerebro-local.md), opcional, ocupa mais 5,8 GB: diga "baixa o cérebro".
 
 Para ela abrir junto com o Windows: botão direito no ícone azul ao lado do relógio, "Iniciar com o Windows".
 
@@ -76,6 +76,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Contratos](docs/03-contratos.md) | [Voz e nome](docs/07-voz.md) |
 | [Permissões](docs/04-permissoes.md) | [Roteiro](docs/08-roteiro.md) |
 | [Controle do Windows](docs/09-controle-do-windows.md) | [Projetos parecidos](docs/10-projetos-parecidos.md) |
-| [Braço direito em projetos](docs/11-braco-direito-em-projetos.md) | |
+| [Braço direito em projetos](docs/11-braco-direito-em-projetos.md) | [Cérebro local](docs/12-cerebro-local.md) |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).

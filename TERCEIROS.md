@@ -12,6 +12,8 @@
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores | MPL 2.0 |
 | [NAudio](https://github.com/naudio/NAudio) | Microfone e alto-falante | MIT |
 | Microsoft Edge WebView2 | Janela | Licença Microsoft |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | Motor do cérebro local, baixado à parte | MIT |
+| [Qwen3.5 9B](https://huggingface.co/Qwen/Qwen3.5-9B), convertido por Unsloth | Modelo do cérebro local, baixado à parte | Apache 2.0 |
 | [Azure Speech](https://azure.microsoft.com/pricing/details/speech/), voz William | Fala pela internet, opcional, com a conta da pessoa | Termos da Microsoft |
 | SQLite, Microsoft.Data.Sqlite | Banco local | Domínio público; MIT |
 | SharpZipLib | Extrai os modelos | MIT |
