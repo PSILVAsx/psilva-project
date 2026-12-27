@@ -7,7 +7,7 @@ Tudo fica em uma pasta só. Apagá-la apaga tudo o que ela guardou.
 | No disco do Windows | `%LOCALAPPDATA%\Aura` |
 | Em outro disco fixo, como `D:\aura` | `D:\aura\dados`: escuta, voz, cérebro, memórias e registro |
 
-Se já houver dados no disco do Windows, ela pergunta antes de mover, confere a cópia e só então apaga a origem. A escolha vale também para as próximas versões. Se o disco escolhido não estiver ligado, ela avisa e não abre vazia. No disco do Windows continuam só coisas dele: o atalho, a opção de iniciar junto, o endereço dessa pasta, as chaves no cofre e arquivos temporários.
+Se já houver dados no disco do Windows, ela pergunta antes de mover, confere a cópia e só então apaga a origem. A escolha vale também para as próximas versões. Se a pasta tiver sido criada por um administrador, ela pede ao Windows para liberar só essa pasta, só para o seu usuário. Se o disco escolhido não estiver ligado, ela avisa e não abre vazia. No disco do Windows continuam só coisas dele: o atalho, a opção de iniciar junto, o endereço dessa pasta, as chaves no cofre e arquivos temporários.
 
 | Arquivo | Conteúdo | Limite |
 |---|---|---|

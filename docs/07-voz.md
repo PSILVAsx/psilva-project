@@ -34,6 +34,12 @@ Com gravação limpa e o limite baixo, o acerto em vozes novas ficou entre 67% e
 
 Foi testado usar o reconhecedor de fala para confirmar o "talvez". Subia o acerto de 62% para 67% só, e foi descartado.
 
+**Com ela à vista, "talvez" já basta.** Ficar calada na frente da pessoa parece defeito. Escondida ou minimizada, continua exigindo certeza.
+
+**Sem o nome.** O botão de falar vale como dizer "Aura". Os pedidos prontos do pop-up passam pelo mesmo caminho e pelas mesmas permissões da voz.
+
+**Microfone.** No automático ela usa o padrão do Windows e, se ele não mandar som, tenta os outros. **Testar microfones...**, no menu, abre todos e mostra qual se mexe. O registro guarda qual está em uso, o volume e a nota do nome, nunca o que foi dito. O primeiro teste em um PC levou a corrigir três defeitos: um limite de volume que deixava microfones baixos surdos (com 1,5% do volume, duas de três gravações nem eram analisadas), a reabertura sem fim de um microfone que demorasse mais de 3 s para ligar, e o aviso de um microfone já fechado que derrubava o novo.
+
 **O que falta provar:** as vozes do teste são sintéticas. A fala comum usada para contar disparos à toa é humana. A sua voz dizendo "Aura" no seu microfone ainda não foi testada. Se falhar muito, o próximo passo é gravar algumas repetições suas, no seu PC, e ajustar o detector com elas.
 
 ### Custo em espera

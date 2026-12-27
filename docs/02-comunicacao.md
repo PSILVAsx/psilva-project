@@ -24,17 +24,17 @@ A tela recebe mensagens JSON e só desenha. Ela não executa nada no computador,
 | `type` | Campos | Efeito |
 |---|---|---|
 | `state` | `state` | Postura do rosto: `standby`, `activating`, `listening`, `thinking`, `executing`, `confirming`, `speaking`, `error` |
-| `level` | `value` de 0 a 1 | A boca e a onda dos lábios seguem o som |
+| `level` | `value` de 0 a 1 | A onda da voz segue o som |
 | `caption` | `who`, `text`, `durationMs` | Legenda. Com `who: notice` (falha, download), aparece mesmo com as legendas desligadas |
 | `panel` | `panel` | Cria ou atualiza um painel |
 | `removePanel` | `id` | Tira um painel |
 | `controls` | `muted` | A conversa está pronta; mostra os botões e se o microfone está desligado |
 | `ear` | `value` | Volume do microfone em espera, no anel do botão de falar |
 | `clear` | | Volta a ser só o rosto |
-| `mode` | `full`, `compact` | Tamanho |
+| `mode` | `full`, `window`, `compact` | Tamanho |
 | `captions` | `on` | Liga ou desliga as legendas. Começam desligadas: a conversa é só por voz |
 
-A única mensagem da tela para o aplicativo é `{"type":"ready"}`.
+Da tela para o aplicativo há só `{"type":"ready"}` e `{"press":"nome"}`, um botão. O aplicativo aceita apenas os nomes de uma lista fechada (`AuraWindow.Buttons`), e as frases dos pedidos prontos estão nele, não na página.
 
 ## Ciclo da conversa
 

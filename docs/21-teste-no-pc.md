@@ -21,8 +21,9 @@ Fale normalmente, a uns 50 centímetros do microfone. Só a primeira frase preci
 | "Abre a calculadora" | A calculadora abre |
 | "Fecha a calculadora" | Ela **pergunta** antes; diga "sim" |
 | "Limpa a tela" | Sobra só o rosto |
+| "Vira pop-up" | Fica pequena no canto, com botões |
 
-Se ela não responder ao nome, siga para o passo 4: a medição mostra se é o microfone.
+Se ela não responder ao nome, mexa o mouse sobre a janela e clique no **microfone azul**: vale como dizer "Aura". Se nem assim ela ouvir, abra o menu (três linhas) e **Testar microfones...**: fale e escolha o que se mexer.
 
 ## 3. Cérebro
 
@@ -59,8 +60,9 @@ Com o cérebro instalado, abra um jogo em tela cheia e jogue alguns minutos. Ela
 
 | Problema | O que fazer |
 |---|---|
-| Não ouve | Configurações do Windows, Privacidade, Microfone: permita para aplicativos da área de trabalho. Confira também o microfone padrão |
+| Não ouve | Menu, **Testar microfones...**. Se nenhuma barra se mexer, use o botão dessa janela que abre a permissão do Windows |
+| "Posso liberar a pasta?" | Ela foi criada como administrador. Clique em **Liberar a pasta** e em **Sim** na janela do Windows |
 | "Acesso negado à pasta de destino" ao extrair | A raiz do disco pede permissão de administrador. Cancele e extraia dentro de **Documentos**. O tamanho que o aviso mostra é o do disco, não o da Aura |
 | Não abre | Copie o texto do aviso. O registro é o `aura.log`, na [pasta de dados](05-armazenamento.md) |
-| Quer parar | Botão direito no ícone azul, **Desativar** |
+| Quer parar | O **X** da janela encerra. **Desativar**, no menu, também impede que ela abra com o Windows |
 | Quer remover tudo | Desative, apague a pasta `Aura` que você criou e a [pasta de dados](05-armazenamento.md) (ela também tem suas memórias e lembretes) |
