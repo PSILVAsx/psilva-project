@@ -63,9 +63,11 @@ public sealed class PcTuning(IPcSettings pc, Func<string?> load, Action<string?>
 
     private static PcItem Item(string id) => Items.First(i => i.Id == id);
     private static string Name(ToolContext c, PcItem i) => c.Say(i.Pt, i.En);
+    private static string Ending(PcItem i) => i.Id switch { "game.mode" => "o", "animations" => "as", _ => "a" };
     internal static string Said(ToolContext c, PcItem i, string? value) => (i.Id, value) switch
     {
-        (_, null) => c.Say("não disponível", "not available"), (_, "on") => c.Say(i.Id is "extensions" or "hidden" ? "à mostra" : "ligado", i.Id is "extensions" or "hidden" ? "shown" : "on"), (_, "off") => c.Say(i.Id is "extensions" or "hidden" ? "escondido" : "desligado", i.Id is "extensions" or "hidden" ? "hidden" : "off"),
+        (_, null) => c.Say("não disponível", "not available"), ("extensions" or "hidden", "on") => c.Say(i.Id == "hidden" ? "à mostra" : "visível", "shown"), ("extensions" or "hidden", "off") => c.Say(i.Id == "hidden" ? "escondidos" : "escondido", "hidden"),
+        (_, "on") => c.Say("ligad" + Ending(i), "on"), (_, "off") => c.Say("desligad" + Ending(i), "off"),
         (_, "dark") => c.Say("escuro", "dark"), (_, "light") => c.Say("claro", "light"), (_, "saver") => c.Say("economia", "power saver"), (_, "balanced") => c.Say("equilibrado", "balanced"), (_, "performance") => c.Say("alto desempenho", "high performance"), (_, "left") => c.Say("à esquerda", "on the left"), (_, "center") => c.Say("no centro", "centered"),
         ("refresh", _) => value + " Hz", ("screen.off" or "sleep", "0") => c.Say("nunca", "never"), ("screen.off" or "sleep", _) => value + " min", ("theme", _) => c.Say("misto", "mixed"), ("power", _) => c.Say("plano do fabricante", "manufacturer's plan"), _ => value!,
     };
