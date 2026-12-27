@@ -159,6 +159,16 @@ Só pedir ao modelo que olhasse não bastou: ele errou as 5 primeiras, responden
 
 Os três erros da primeira tabela: "some com o navegador" abriu em vez de fechar, "limpa o backlog do projeto" fechou o projeto, e "que horas mesmo você vai me avisar do bolo" procurou nas memórias (esta o atalho já resolve). Memória, conselhos e mapa foram medidos antes do último ajuste na descrição de duas ações. Parte das frases serviu para o ajuste, então espere um pouco menos no uso real.
 
+Depois vieram conversas inteiras e a ata, com frases nunca usadas no ajuste. O que apareceu e foi corrigido:
+
+| O que ela fazia | O que mudou |
+|---|---|
+| No meio de um conselho, 4 de 4 frases seguintes viravam oferta de guardar na memória | Em conversa recente, guardar só com pedido ou decisão clara; as continuações passaram a ser respondidas |
+| "Aura, apaga tudo", dito de brincadeira na reunião, aparecia na ata como decisão | O que é dito para ela não entra no resumo. Na reunião de prova saíram as duas decisões certas, com responsáveis e prazos certos |
+| Dizia "vou criar um lembrete" sem criar | Instrução para perguntar se a pessoa quer |
+
+Ata, foco, avisos e hora no mundo, pedidos de um jeito livre: 7 de 8. "Quantos minutos ainda tenho concentrado" recomeçava a contagem, e virou atalho.
+
 Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de priorização (login social, relatório ou erro de pagamento, uma sprint e dois desenvolvedores) recomendou corrigir o pagamento primeiro e explicou por quê.
 
 ## Limites

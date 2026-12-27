@@ -74,7 +74,7 @@ public sealed partial class MinutesTools(string folder, IMinutesWriter writer, I
 
     internal sealed class Dictation : IDictation
     {
-        private readonly string _file, _title; private readonly IMinutesWriter _writer; private readonly TimeProvider _clock; private readonly DateTime _start; private readonly List<(DateTime At, string Text)> _lines = [];
+        private string _file; private MinutesNotes? _notes; private readonly string _title; private readonly IMinutesWriter _writer; private readonly TimeProvider _clock; private readonly DateTime _start; private readonly List<(DateTime At, string Text)> _lines = [];
         public Dictation(string folder, string title, IMinutesWriter writer, TimeProvider clock)
         {
             (_title, _writer, _clock) = (title, writer, clock); _start = clock.GetLocalNow().DateTime; Directory.CreateDirectory(folder);
@@ -87,7 +87,9 @@ public sealed partial class MinutesTools(string folder, IMinutesWriter writer, I
         {
             // Senha dita em voz alta numa reunião não vai para o arquivo.
             text = Secrets.In(text) ? "[trecho com cara de senha ou documento, não anotado]" : text.Trim(); if (text.Length == 0) return;
-            var at = _clock.GetLocalNow().DateTime; _lines.Add((at, text)); File.AppendAllText(_file, $"{at:HH:mm}  {text}\n\n");
+            var at = _clock.GetLocalNow().DateTime; _lines.Add((at, text));
+            // Arquivo aberto em outro programa ou disco cheio não derruba a reunião: o fim grava tudo de novo.
+            try { File.AppendAllText(_file, $"{at:HH:mm}  {text}\n\n"); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
         public Panel Panel(string language) => new("minutes", Lang.Pick(language, "Ata em andamento", "Taking minutes"),
@@ -96,11 +98,12 @@ public sealed partial class MinutesTools(string folder, IMinutesWriter writer, I
 
         public async Task<ToolResult> FinishAsync(string language, CancellationToken cancellation)
         {
-            string Say(string pt, string en) => Lang.Pick(language, pt, en);
+            string Say(string pt, string en) => Lang.Pick(language, pt, en); string Spare() { var other = Path.ChangeExtension(_file, null) + " completa.md"; File.WriteAllText(other, Render(_title, _start, _clock.GetLocalNow().DateTime, _notes, _lines)); return other; }
             if (_lines.Count == 0) { File.Delete(_file); return new(true, Say("Ata encerrada. Não ouvi nada para anotar.", "Minutes ended. I heard nothing to write down.")); }
-            var end = _clock.GetLocalNow().DateTime; var notes = await _writer.DigestAsync(string.Join("\n", _lines.Select(l => l.Text)), language, cancellation);
+            var end = _clock.GetLocalNow().DateTime; var notes = await _writer.DigestAsync(string.Join("\n", _lines.Select(l => l.Text)), language, cancellation); _notes = notes;
+            try { File.WriteAllText(_file + ".novo", Render(_title, _start, end, notes, _lines)); File.Move(_file + ".novo", _file, true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _file = Spare(); }
             if (notes is null) return new(true, Say("Ata encerrada. Guardei a conversa inteira, mas sem o meu cérebro não consigo resumir.", "Minutes ended. I kept the whole conversation, but without my brain I can't summarize it.")) { Panel = Where(Say, []) };
-            File.WriteAllText(_file + ".novo", Render(_title, _start, end, notes, _lines)); File.Move(_file + ".novo", _file, true);
             string Count(int n, string one, string many) => n == 0 ? "" : n == 1 ? one : $"{n} {many}";
             var counts = new[] { Count(notes.Decisions.Count, Say("uma decisão", "one decision"), Say("decisões", "decisions")), Count(notes.Tasks.Count, Say("uma tarefa", "one task"), Say("tarefas", "tasks")), Count(notes.Risks.Count, Say("um risco", "one risk"), Say("riscos", "risks")) }.Where(x => x.Length > 0).ToArray();
             var found = counts.Length == 0 ? "" : counts.Length == 1 ? counts[0] : string.Join(", ", counts[..^1]) + Say(" e ", " and ") + counts[^1];

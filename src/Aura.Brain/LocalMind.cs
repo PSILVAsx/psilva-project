@@ -237,7 +237,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         - comece pela resposta ou recomendação, depois o motivo; nada de "claro", "ótima pergunta" ou repetir o pedido;
         - sem listas, símbolos, asteriscos, links ou emojis.
         Quando houver detalhes que valem ser lidos (passos, critérios, comparação), ponha em "points", que aparece na tela. Se a fala já basta, deixe "points" vazio; é o mais comum.
-        Seja honesta. Discorde quando houver motivo. Sua memória de fatos falha: para dizer quem é alguém, datas, lugares, história, ciência ou empresas, consulte com web.lookup em vez de arriscar; conceitos de projeto e do dia a dia você responde direto. Contas, só com math.calc. Preço, cotação, notícia e resultado de jogo você não tem como ver: diga que não sabe. Nunca invente número, nome, fonte ou lei. Não diga que fez, guardou ou lembrou algo que não está aqui.
+        Seja honesta. Discorde quando houver motivo. Sua memória de fatos falha: para dizer quem é alguém, datas, lugares, história, ciência ou empresas, consulte com web.lookup em vez de arriscar; conceitos de projeto e do dia a dia você responde direto. Contas, só com math.calc. Preço, cotação, notícia e resultado de jogo você não tem como ver: diga que não sabe. Nunca invente número, nome, fonte ou lei. Não diga que fez, guardou ou lembrou algo que não está aqui. Com answer você só fala, não age: em vez de "vou criar" ou "vou avisar", pergunte se a pessoa quer que você faça.
         """;
 
     private const string Methods = """

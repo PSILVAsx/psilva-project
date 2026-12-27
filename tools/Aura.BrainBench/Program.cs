@@ -39,7 +39,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 (string Said, string Want)[] company =
 [
     ("vai começar a reunião com o fornecedor, vai anotando tudo aí", "minutes.start"), ("preciso de silêncio pra trabalhar no relatório por uma horinha", "focus.start"), ("fica de olho na placa de vídeo e grita se ela passar dos oitenta e cinco", "pc.alert"),
-    ("se eu ligar pro pessoal do Japão agora vou acordar alguém", "world.time"), ("como eu faço uma boa ata de reunião", "answer"), ("não entendi, fala de novo mais devagar", "session.repeat|answer"), ("quantos minutos ainda tenho concentrado", "focus.left"), ("vai fazer sol no domingo pra eu ir à praia", "weather.now"),
+    ("se eu ligar pro pessoal do Japão agora vou acordar alguém", "world.time"), ("como eu faço uma boa ata de reunião", "answer"), ("não entendi, fala de novo mais devagar", "session.repeat|answer"), ("quantos minutos ainda tenho concentrado", "focus.left"), ("deixa o som pela metade", "volume.set"), ("bota esse som bem baixinho, tipo uns dez", "volume.set"), ("dá uma abaixadinha nesse som", "volume.change"), ("vai fazer sol no domingo pra eu ir à praia", "weather.now"),
 ];
 // Contar um problema e pedir conselho não é pedir para guardar.
 (string Said, string Want)[] advice =

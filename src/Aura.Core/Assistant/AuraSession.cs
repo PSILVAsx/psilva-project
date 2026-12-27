@@ -114,7 +114,10 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         display.Send(new PanelMessage(dictation.Panel(language))); Enter(AssistantState.Listening);
         for (var quiet = 0; quiet < 20; )
         {
-            var heard = await ears.TakeDownAsync(_options.MinutesSilence, cancellation);
+            Utterance? heard;
+            // Microfone que cai no meio da reunião costuma voltar. Se não voltar, a ata é encerrada com o que já tem.
+            try { heard = await ears.TakeDownAsync(_options.MinutesSilence, cancellation); }
+            catch (Exception e) when (e is not OperationCanceledException) { heard = null; await Task.Delay(_options.MinutesSilence < TimeSpan.FromSeconds(3) ? _options.MinutesSilence : TimeSpan.FromSeconds(3), cancellation); }
             // Um lembrete no meio da reunião aparece na tela e no aviso do Windows, sem falar por cima de ninguém.
             if (alerts?.Take() is { Panel: { } reminder }) display.Send(new PanelMessage(reminder));
             if (heard is null) { quiet++; continue; }

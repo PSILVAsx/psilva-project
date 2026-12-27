@@ -47,7 +47,7 @@ public sealed class CompanionTests : IDisposable
     private sealed class Room(params string[] lines) : IEars
     {
         private readonly Queue<string> _lines = new(lines); public async Task<bool> WaitForWakeWordAsync(CancellationToken c) { await Task.Delay(-1, c); return true; }
-        public Task<Utterance?> ListenAsync(TimeSpan s, CancellationToken c) => Task.FromResult(_lines.TryDequeue(out var t) ? new Utterance(t, "pt") : null);
+        public Task<Utterance?> ListenAsync(TimeSpan s, CancellationToken c) => Task.FromResult(_lines.TryDequeue(out var t) ? t == "!" ? throw new InvalidOperationException("microfone sumiu") : new Utterance(t, "pt") : null);
     }
     private static readonly SessionOptions Fast = new() { FirstSilence = TimeSpan.FromMilliseconds(20), FollowUpSilence = TimeSpan.FromMilliseconds(20), MinutesSilence = TimeSpan.FromMilliseconds(5) };
 
@@ -75,6 +75,12 @@ public sealed class CompanionTests : IDisposable
     public async Task WithoutTheBrainTheConversationIsStillKept()
     {
         var (voice, _, file) = await Meet(new Writer(null), "começa a ata", "Só isso mesmo.", "encerra a ata"); Assert.Contains("Só isso mesmo.", file); Assert.Contains("sem o meu cérebro", voice.Said[^1]);
+    }
+
+    [Fact]
+    public async Task AMicrophoneThatBlinksDoesNotEndTheMeeting()
+    {
+        var (_, _, file) = await Meet(new Writer(new("Ok.", [], [], [], [])), "começa a ata", "antes da queda", "!", "depois da queda", "Aura, encerra a ata"); Assert.Contains("antes da queda", file); Assert.Contains("depois da queda", file);
     }
 
     [Fact]

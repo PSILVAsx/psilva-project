@@ -19,6 +19,7 @@ O arquivo fica em `Atas`, ao lado da pasta `dados`, em texto simples (`.md`).
 - Só começa quando você manda. **Avise quem estiver na conversa:** ela lembra disso ao começar.
 - Enquanto anota, nada do que é dito vira comando. "Apaga tudo", dito na reunião, é só mais uma frase na ata.
 - Trecho com cara de senha, cartão ou CPF não é anotado.
+- Para uma pausa particular, desligue o microfone no botão e ligue de novo depois: a ata continua de onde estava. Desligado por mais de vinte minutos, ela encerra.
 - O texto vai para o arquivo na hora. Se faltar luz, fica o que já foi dito.
 - Se um lembrete tocar durante a ata, ele aparece escrito, sem voz.
 
