@@ -14,7 +14,7 @@ public sealed record MailAccount(string Service, Action Connect, Action Disconne
 
 /// <summary>E-mails e conversas do Teams por voz. Nada é enviado nem apagado: uma mensagem escrita aqui abre pronta no navegador, e quem envia é a pessoa.</summary>
 /// <param name="study">Entrega o texto ao cérebro como documento: ele responde sobre o que está escrito, e nada dali vira ação.</param>
-public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<ToolContext, Reading, ToolResult> study, IOpener opener, Choices choices, IReadOnlyList<MailAccount> accounts, TimeProvider clock, Func<ILetterWriter?>? writer = null, IClipboard? clipboard = null)
+public sealed partial class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<ToolContext, Reading, ToolResult> study, IOpener opener, Choices choices, IReadOnlyList<MailAccount> accounts, TimeProvider clock, Func<ILetterWriter?>? writer = null, IClipboard? clipboard = null)
 {
     private const int Shown = 8; private static readonly TimeSpan Keep = TimeSpan.FromMinutes(15); private static readonly string[] Hosts = [MicrosoftAccount.Host, MicrosoftSignIn.Host, GmailBox.Host];
     private readonly Lock _gate = new(); private (DateTimeOffset At, (IMailbox Box, MailItem Item)[] Items)? _last; private (DateTimeOffset At, IMailbox Box, MailItem Item, Reading Text)? _read;
@@ -78,11 +78,12 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
     private async Task<ToolResult> WriteAsync(ToolContext c, CancellationToken ct)
     {
         if (!Mail) return Missing(c); if (writer?.Invoke() is not { } pen) return new(false, c.Say("Para escrever eu preciso do meu cérebro local. Diga: baixa o cérebro.", "To write I need my local brain. Say: download the brain."));
-        var to = Someone(c.Text("to")); var reply = c.Flag("reply") || c.Number("position") is not null; IMailbox? box = null; MailItem? item = null; Reading? received = null;
+        // "Fala pro fornecedor por e-mail que…" é mensagem nova, com assunto próprio.
+        var to = Someone(c.Text("to")); var reply = (c.Flag("reply") || c.Number("position") is not null) && (to is null || c.Said.Length == 0 || Answering().IsMatch(c.Said)); IMailbox? box = null; MailItem? item = null; Reading? received = null;
         if (reply)
         {
             // "Responde esse e-mail": o último que ela leu. Com nome ou posição, o que foi dito.
-            if (to is null && c.Number("position") is null) lock (_gate) if (_read is { } r && clock.GetUtcNow() - r.At < Keep) (box, item, received) = (r.Box, r.Item, r.Text);
+            lock (_gate) if (_read is { } r && clock.GetUtcNow() - r.At < Keep && (to is null ? c.Number("position") is null : IntentRouter.Normalize(r.Item.From).Contains(IntentRouter.Normalize(to), StringComparison.Ordinal))) (box, item, received) = (r.Box, r.Item, r.Text);
             if (item is null) { if (to is null && c.Number("position") is null) return new(false, c.Say("Responder qual e-mail? Diga de quem é, ou peça para eu ler um primeiro.", "Reply to which e-mail? Tell me who it's from, or ask me to read one first.")); (box, item, var no) = await PickAsync(c, to, null, ct); if (no is not null) return no; received = await OpenAsync(c, box!, item!, ct); }
         }
         else if (to is not null && !to.Contains('@') && (await FetchAsync(new(From: to, Most: 1), ct)).Items is [var known, ..]) (box, item) = known;
@@ -95,6 +96,8 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
             + (whole ? "" : c.Say("O texto é longo, então copiei: é só colar. ", "The text is long, so I copied it: just paste it. ")) + (address.Length == 0 ? c.Say("Falta pôr o endereço de quem recebe.", "You still need to add the recipient.") : c.Say("Confira e envie você.", "Check it and send it yourself."));
         return new(true, speech) { Private = true, Recall = speech + "\n" + letter.Body, Panel = new("letter", letter.Subject, [new TextBlock(letter.Body)]) { Source = address } };
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(?:respond|resposta|retorn|repl|answer|respuesta)", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)] private static partial System.Text.RegularExpressions.Regex Answering();
 
     private async Task<(IMailbox? Box, MailItem? Item, ToolResult? No)> PickAsync(ToolContext c, string? from, string? about, CancellationToken ct)
     {

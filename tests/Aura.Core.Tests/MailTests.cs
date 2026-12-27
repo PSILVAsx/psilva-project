@@ -154,6 +154,13 @@ public sealed class MailTests : IDisposable
     }
 
     [Fact]
+    public async Task ANewMatterIsNotAReply()
+    {
+        var pen = new Pen(new("Reunião na quinta", "Oi, Ana.")); await Do(Writing(pen, new()), Call("mail.write", ("reply", true), ("to", "Ana"), ("position", 1d)) with { Said = "fala pra Ana por e-mail que a reunião mudou pra quinta" });
+        Assert.Null(pen.Order!.Answering); var q = Query(_opener.Page!.Query); Assert.Equal("Reunião na quinta", q["subject"]); Assert.Equal("ana@example.com", q["to"]);
+    }
+
+    [Fact]
     public async Task ALongLetterGoesThroughTheClipboard()
     {
         var board = new Board(); var body = string.Concat(Enumerable.Repeat("Informação. ", 200)); var r = await Do(Writing(new(new("Ata", body)), board), Call("mail.write", ("to", "Ana")));

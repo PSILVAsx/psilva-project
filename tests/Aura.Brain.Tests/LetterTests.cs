@@ -21,6 +21,6 @@ public sealed class LetterTests
     public void LeavesNoBlankToFillIn(string body, string clean) => Assert.Equal(clean, LetterWriter.Unsigned(body));
 
     [Theory]
-    [InlineData("responde pra Ana que eu mando amanhã", true)] [InlineData("escreve um e-mail cobrando o fornecedor", true)] [InlineData("como está o tempo", false)]
+    [InlineData("responde pra Ana que eu mando amanhã", true)] [InlineData("escreve um e-mail cobrando o fornecedor", true)] [InlineData("como está o tempo", false)] [InlineData("alguém me respondeu sobre o orçamento", false)]
     public void RemindsThatItCanWrite(string said, bool reminded) => Assert.Equal(reminded, Able.For(said, [new("mail.write", "escrever", Risk.Network)]).Contains("mail.write", StringComparison.Ordinal));
 }

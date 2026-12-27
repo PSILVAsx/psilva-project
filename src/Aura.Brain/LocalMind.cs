@@ -160,9 +160,12 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     /// <summary>Ligar e desligar contas ficam fora da escolha quando a frase não fala disso: "chegou algo no meu e-mail?" com a conta já ligada é ver e-mails.</summary>
     internal static bool Misplaced(string tool, string said, IReadOnlyList<ToolDefinition> usable) =>
         tool.EndsWith(".disconnect", StringComparison.Ordinal) ? !Unlinking().IsMatch(said)
+        : tool is "mail.list" or "mail.read" or "mail.write" or "chat.show" ? OnlyOpens(said) && Program().IsMatch(said) && !Messages().IsMatch(said)   // "abre o Outlook" é o programa; "abre o e-mail da Ana" é a mensagem
         : tool.EndsWith(".connect", StringComparison.Ordinal) && (OnlyOpens(said) || !Joining().IsMatch(said) && usable.Any(t => t.Name == tool switch { "gmail.connect" => "mail.list", "microsoft.connect" => said.Contains("teams", StringComparison.OrdinalIgnoreCase) ? "chat.show" : "mail.list", "calendar.connect" => "calendar.show", _ => "" }));
     [GeneratedRegex(@"\b(?:re)?(?:conect|vincul|integr|lig(?:a|ar|ue|o)\b|configur|sincroniz|autoriz|adicion|cadastr|connect|link|sync|set up|add\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Joining();
+    [GeneratedRegex(@"\b(?:outlook|gmail|teams)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Program();
+    [GeneratedRegex(@"\b(?:e-?mails?|mensage(?:m|ns)|conversas?|caixa|resposta|inbox|messages?|chats?)\b|\b(?:d[aeo]|com|from|with) (?!outlook|gmail|teams|computador|empresa)\p{L}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Messages();
     [GeneratedRegex(@"\b(?:desconect|desvincul|deslig|desfaz|remov|tir[ae]|apag|esque[cç]|cancel|revog|par[ae]|sai[ar]?\b|não quero|não precisa|sem acesso|disconnect|unlink|remove|stop|forget|sign out|log ?out|don't want|no longer)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Unlinking();
     /// <summary>"Abre o Outlook" é abrir o programa, e não a janela de ligar a conta. "Tenho e-mail novo?", sem conta ligada, continua levando a ela.</summary>

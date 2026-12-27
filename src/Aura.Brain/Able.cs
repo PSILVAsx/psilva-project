@@ -49,6 +49,6 @@ internal static partial class Able
     [GeneratedRegex(@"\b(?:quant[oa]s?|em que dia|quando|qual|quem|certo|vai levar|how (?:many|much|long))\b", Loose)] private static partial Regex Amount();
     [GeneratedRegex(@"\bnão\b[^,.;]{0,30}[,;] *(?:abre|abra|instala|coloca|põe|bota|fecha|toca|aumenta|abaixa|deixa|é|quero)\b|,\s*(?:não|espera|pera|peraí|ops|quer dizer|ou melhor|na verdade|aliás)\s*,|\b(?:quer dizer|ou melhor|I mean|no wait)\b", Loose)] private static partial Regex Mended();
     [GeneratedRegex(@"\b[A-Z][A-Z0-9]{1,9}-\d{1,6}\b", RegexOptions.CultureInvariant)] private static partial Regex Item();
-    [GeneratedRegex(@"\b(?:respond[aeoi]\w*|resposta (?:pra|para|ao?)|reply|(?:escrev|redij|redig|prepar|mand|envi|mont|faz|faç|write|send|draft)\w*\b.*\be-?mails?)\b", Loose)] private static partial Regex Reply();
+    [GeneratedRegex(@"\b(?:respond(?:e|a|o|er|endo|am|em)|resposta (?:pra|para|ao?)|reply|(?:escrev|redij|redig|prepar|mand|envi|mont|faz|faç|write|send|draft)\w*\b.*\be-?mails?)\b", Loose)] private static partial Regex Reply();
     [GeneratedRegex(@"\b(?:quadro|cartões|trello|jira|board)\b", Loose)] private static partial Regex Board();
 }

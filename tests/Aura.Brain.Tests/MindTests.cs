@@ -54,7 +54,7 @@ public class MindTests
 
     [Theory]
     [InlineData("gmail.connect", "chegou alguma coisa do banco na minha caixa de entrada", true, true)] [InlineData("gmail.connect", "chegou alguma coisa do banco na minha caixa de entrada", false, false)] [InlineData("gmail.connect", "liga também o meu Gmail", true, false)]
-    [InlineData("microsoft.disconnect", "abre o Outlook pra mim", true, true)] [InlineData("gmail.disconnect", "não quero mais que você veja o meu Gmail", true, false)] [InlineData("mail.list", "tenho e-mail novo", true, false)] [InlineData("microsoft.connect", "a Marina falou comigo no Teams", true, false)]
+    [InlineData("microsoft.disconnect", "abre o Outlook pra mim", true, true)] [InlineData("gmail.disconnect", "não quero mais que você veja o meu Gmail", true, false)] [InlineData("mail.list", "tenho e-mail novo", true, false)] [InlineData("mail.list", "abre o Outlook pra mim", true, true)] [InlineData("mail.list", "abre meus e-mails no Outlook", true, false)] [InlineData("chat.show", "abre a conversa com a Marina no Teams", true, false)] [InlineData("microsoft.connect", "a Marina falou comigo no Teams", true, false)]
     public void AccountsOnlyChangeWhenAsked(string tool, string said, bool linked, bool hidden) => Assert.Equal(hidden, LocalMind.Misplaced(tool, said, linked ? [new("mail.list", "ver e-mails", Risk.Network)] : []));
 
     [Theory]
