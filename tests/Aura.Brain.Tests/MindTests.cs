@@ -31,6 +31,13 @@ public class MindTests
     [InlineData("quanto é dois mais dois", "")] [InlineData("não quero mais o Discord", "")] [InlineData("me lembra às nove de ligar", "")]
     public void PointsAtReasoningAndAtTheLastWord(string said, string note) { var got = Able.For(said, Tools); if (note.Length == 0) Assert.Equal("", got); else Assert.Contains(note, got); }
 
+    [Theory]
+    [InlineData("escreve os critérios de aceite do login", "Vou escrever os critérios de aceite. Precisa de algo específico?", true)]
+    [InlineData("me sugere três nomes para o time", "Claro! Posso sugerir alguns nomes.", true)]
+    [InlineData("escreve os critérios de aceite do login", "São quatro critérios, começando pelo e-mail válido.", false)]
+    [InlineData("como você está", "Vou preparar o que você precisar.", false)]
+    public void NoticesWhenItOnlyAnnouncesTheText(string said, string speech, bool promises) => Assert.Equal(promises, LocalMind.Promises(said, speech));
+
     [Fact]
     public async Task ASumThatIsNotASumIsThoughtThrough()
     {

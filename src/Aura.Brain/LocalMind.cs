@@ -119,9 +119,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             var usable = Usable();
             var ask = Request(heard, usable, deep: false); var held = false;
             // "Posso abrir para você, quer que eu abra?" no lugar de abrir: a fala é segurada e ele escolhe de novo, avisado de que a ação existe.
-            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && Offers(SpeechFlow.Speech(soFar).Text, usable); if (!held) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
-            if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && Offers(only.Speech, usable)))
-                read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + DoIt)] }, flow.Feed, flow.Token), heard.Language, usable);
+            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
+            if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && (Offers(only.Speech, usable) || Promises(heard.Text, only.Speech))))
+                read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + (Writing().IsMatch(heard.Text) ? WriteIt : DoIt))] }, flow.Feed, flow.Token), heard.Language, usable);
             // Quando a "conta" veio com letras ou texto, o pedido era para raciocinar, não para a calculadora.
             if (read.Thought.Call is { Tool: "math.calc" } sum && Calculator.Solve(sum.Arguments.GetValueOrDefault("expression") as string ?? "") is null) read = (read.Thought, true);
             if (read.Deep)
@@ -138,6 +138,14 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     }
 
     private const string DoIt = "\n[Você consegue fazer isso agora com uma ação da lista. Se a pessoa quer que aconteça, escolha a ação em vez de oferecer ou de dizer que não faz: a confirmação, quando precisa, vem depois. Se ela só fez uma pergunta, use answer.]";
+    private const string WriteIt = "\n[Escreva agora, já nesta resposta, com o conteúdo inteiro em points. Se faltar um detalhe, suponha o mais comum e diga o que supôs. Não anuncie que vai escrever nem pergunte antes.]";
+
+    /// <summary>Pediram um texto e a fala só anuncia que vai escrever, ou pergunta antes de começar.</summary>
+    internal static bool Promises(string said, string speech) => Writing().IsMatch(said) && Announcing().IsMatch(speech);
+    [GeneratedRegex(@"^(?:aura,? )?(?:(?:por favor|agora|então|me|pode|você pode|consegue|please|can you),? )*(?:escrev|redij|redig|elabor|list[ae]\b|mont[ae]\b|cri[ae]\b|prepar[ae]\b|sug[ei]r|write|draft|list\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Writing();
+    [GeneratedRegex(@"^\W*(?:(?:claro|certo|ok|tudo bem|sure)\W+)?(?:(?:eu )?(?:vou|posso|consigo)(?: te)? (?:escrever|redigir|elaborar|listar|montar|criar|preparar|sugerir|ajudar)|I(?:'ll| will| can) (?:write|draft|list|create|prepare|help))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Announcing();
     private static readonly (string Verb, string[] Tools)[] Doable = [("abr", ["programs.open", "folders.open", "settings.open"]), ("instal", ["programs.install"]), ("baix", ["volume.change", "programs.install"]), ("abaix", ["volume.change"]), ("aument", ["volume.change"]), ("diminu", ["volume.change"]), ("fech", ["windows.close"]), ("paus", ["media.pause"]), ("procur", ["files.find"])];
 
     /// <summary>A fala oferece, promete ou nega uma ação que ela sabe fazer. Os cérebros menores faziam isso em vez de agir.</summary>

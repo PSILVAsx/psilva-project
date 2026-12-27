@@ -271,8 +271,8 @@ internal static class SelfTest
         {
             if (failure is not null) throw failure;
             using var core = new Bitmap(Path.Combine(folder, "tela-rosto.png")); using var panel = new Bitmap(Path.Combine(folder, "tela-painel.png"));
-            // Sozinho: rosto aceso no meio e nenhum texto. Com painel: letras claras no lugar que a página diz ter usado.
-            double face = Share(core, .35, .65, .2, .75, 60), before = Share(core, place[0], place[1], place[2], place[3], 215), after = Share(panel, place[0], place[1], place[2], place[3], 215);
+            // Sozinho: rosto aceso no meio e nenhum texto. Com painel: letras claras no lugar que a página diz ter usado (o azul dos arcos não passa de 150 no vermelho).
+            double face = Share(core, .35, .65, .2, .75, 60), before = Share(core, place[0], place[1], place[2], place[3], 150), after = Share(panel, place[0], place[1], place[2], place[3], 150);
             var seen = $"{core.Width}x{core.Height}, {frames} quadros, rosto {face:P1}, texto antes {before:P2} e depois {after:P2}";
             return frames > 0 && face > .05 && after > before + .0015 ? seen : throw new InvalidDataException("a tela não saiu como esperado: " + seen);
         });

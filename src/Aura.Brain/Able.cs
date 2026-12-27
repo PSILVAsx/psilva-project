@@ -25,7 +25,7 @@ internal static partial class Able
         var story = Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 11;
         var notes = Notes.Where(n => n.About.IsMatch(said) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note)
             .Concat(story ? ["É um problema para raciocinar, e a primeira conta que vem à cabeça costuma estar errada: use think, a não ser que seja uma ordem ou uma conta direta."] : [])
-            .Concat(Mended().IsMatch(said) ? ["A pessoa se corrigiu ou disse o que não quer: vale só o que ela quer por último."] : []).ToArray();
+            .Concat(Mended().IsMatch(said) ? ["A pessoa se corrigiu ou disse o que não quer: vale só o que ela quer por último. É um pedido para você: não use ignore."] : []).ToArray();
         return notes.Length == 0 ? "" : $"\n[{string.Join(" ", notes)}]";
     }
 

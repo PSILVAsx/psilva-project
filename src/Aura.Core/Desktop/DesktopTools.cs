@@ -102,7 +102,7 @@ public static class DesktopTools
             var targets = action == WindowAction.Minimize ? found : found.Take(1);
             return targets.Select(w => windows.Do(w, action)).ToList().Contains(true) ? Quiet : new(false, c.Say("O Windows não deixou mexer nessa janela.", "Windows didn't let me change that window."));
         });
-        yield return Do("windows.focus", "trazer uma janela para a frente", WindowAction.Focus);
+        yield return Do("windows.focus", "trazer para a frente uma janela que já está aberta; para abrir um programa, use programs.open", WindowAction.Focus);
         yield return Do("windows.minimize", "minimizar uma janela", WindowAction.Minimize);
         yield return Do("windows.maximize", "maximizar uma janela", WindowAction.Maximize);
         yield return new DelegateTool(new("windows.desktop", "mostrar a área de trabalho", Risk.Reversible), _ => { windows.MinimizeAll(); return Quiet; });
