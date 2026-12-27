@@ -42,7 +42,7 @@ public sealed class WorkTools(IReadOnlyList<IWorkService> services, Board? board
         yield return new DelegateTool(new("work.show", "mostrar os cartões e tarefas do Trello ou do Jira: como está o quadro ou a sprint, o que está atrasado, parado, sem responsável ou é da pessoa", Risk.Network)
         { Parameters = [new("what", "all: visão geral; mine: da pessoa; late: atrasados; stuck: parados; free: sem responsável; doing: em andamento; todo: por fazer; sprint: a sprint aberta") { Allowed = ["all", "mine", "late", "stuck", "free", "doing", "todo", "sprint"] }, Place()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, ShowAsync));
 
-        yield return new DelegateTool(new("work.advise", "analisar o quadro do Trello ou do Jira e aconselhar: riscos, o que priorizar, o que dizer na daily", Risk.Network) { Parameters = [Place()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, AdviseAsync));
+        yield return new DelegateTool(new("work.advise", "analisar o quadro do Trello ou do Jira e aconselhar: riscos, se a sprint fecha no prazo, o que priorizar, o que dizer na daily", Risk.Network) { Parameters = [Place()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, AdviseAsync));
 
         yield return new DelegateTool(new("work.places", "listar os quadros do Trello e projetos do Jira", Risk.Network) { Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, async (_, t) =>
         {
@@ -53,18 +53,18 @@ public sealed class WorkTools(IReadOnlyList<IWorkService> services, Board? board
         yield return new ConfirmedTool(new("work.add", "criar um cartão ou tarefa no Trello ou no Jira", Risk.Sensitive)
         { Parameters = [new("title", "título curto, com as palavras da pessoa") { Required = true, MaxLength = 200 }, new("detail", "descrição, só se a pessoa disser") { MaxLength = 1000 }, Place()], Hosts = Hosts, PrepareTimeout = TimeSpan.FromSeconds(45), Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Ready(c, ct, async (_, t) =>
         {
-            var title = Tidy(c.Text("title")!); var detail = c.Text("detail")?.Trim() ?? ""; if (title.Length == 0) return Prepared.Done(new(false, c.Say("Qual é o título do cartão?", "What's the card's title?")));
+            var title = Tidy(c.Text("title")!); var detail = Dictated(c.Text("detail"), c.Said); if (title.Length == 0) return Prepared.Done(new(false, c.Say("Qual é o título do cartão?", "What's the card's title?")));
             if (Secrets.In(title) || Secrets.In(detail)) return Prepared.Done(Private(c));
             var place = await PlaceAsync(c, t); var into = await Of(place.Service).IntakeAsync(place, t); var same = (await ReadAsync(place, false, t)).Items.Any(i => Same(i.Title, title));
-            return Prepared.Ask(new((same ? c.Say("Já existe um cartão aberto com esse título. ", "An open card with that title already exists. ") : "") + c.Say($"Crio \"{title}\"{At(c, into)} no {Full(c, place)}?", $"Create \"{title}\"{At(c, into)} in {Full(c, place)}?"), async run =>
+            return Prepared.Ask(new((same ? c.Say("Já existe um cartão aberto com esse título. ", "An open card with that title already exists. ") : "") + c.Say($"Crio \"{title}\"{At(c, into)} no {Full(c, place)}{(detail.Length > 0 ? $", com a descrição: {detail.TrimEnd('.')}" : "")}?", $"Create \"{title}\"{At(c, into)} in {Full(c, place)}{(detail.Length > 0 ? $", with the description: {detail.TrimEnd('.')}" : "")}?"), async run =>
             {
                 try { await into.CreateAsync(new(title, detail), run); } catch (WorkException e) { return Trouble(c, e, place); } finally { Forget(); }
                 return new(true, c.Say("Criado.", "Created."));
             }));
         }));
 
-        yield return new ConfirmedTool(new("work.move", "mudar a etapa de um cartão ou tarefa do Trello ou do Jira, como começar ou concluir", Risk.Sensitive)
-        { Parameters = [Which(), new("to", "para qual coluna ou etapa") { Required = true, MaxLength = 80 }, Place()], Hosts = Hosts, PrepareTimeout = TimeSpan.FromSeconds(45), Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Ready(c, ct, async (_, t) =>
+        yield return new ConfirmedTool(new("work.move", "mudar a etapa de um cartão ou tarefa do Trello ou do Jira; também quando a pessoa conta que começou ou terminou um item, como o ABC-12", Risk.Sensitive)
+        { Parameters = [Which(), new("to", "para qual coluna ou etapa; começou: em andamento; terminou: concluído") { Required = true, MaxLength = 80 }, Place()], Hosts = Hosts, PrepareTimeout = TimeSpan.FromSeconds(45), Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Ready(c, ct, async (_, t) =>
         {
             var (place, found) = await FindAsync(c, t); if (One(c, found, place) is { } no) return Prepared.Done(no); var item = found[0]; var service = Of(place.Service);
             var targets = await service.TargetsAsync(place, item, t); var said = c.Text("to")!; var hits = Targets(targets, said);
@@ -168,7 +168,7 @@ public sealed class WorkTools(IReadOnlyList<IWorkService> services, Board? board
     private async Task<WorkPlace> PlaceAsync(ToolContext c, CancellationToken ct)
     {
         var all = await PlacesAsync(ct); var said = c.Text("place") is { } t ? IntentRouter.Normalize(t) : ""; WorkPlace? one = null; string? only = null;
-        foreach (var s in services) { var bare = System.Text.RegularExpressions.Regex.Replace(said, $@"\s*\b(?:(?:n[oa]|do|da|de|on|in) )?(?:o |the )?{s.Id}\b\s*", " ").Trim(); if (bare != said) { only = s.Id; said = bare; if (!s.Connected) throw new NoPlace(c.Say($"O {s.Name} não está conectado. Diga: conecta o {s.Name}.", $"{s.Name} isn't connected. Say: connect {s.Name}.")); } }
+        foreach (var s in services) { var bare = System.Text.RegularExpressions.Regex.Replace(said, $@"\s*\b(?:(?:n[oa]|do|da|de|on|in) )?(?:o |the )?{s.Id}\b\s*", " ").Trim(); if (bare != said) { said = bare; /* O cérebro às vezes completa com o serviço errado, que a pessoa não citou. */ if (!s.Connected && c.Said.Length > 0 && !IntentRouter.Normalize(c.Said).Contains(s.Id, StringComparison.Ordinal)) continue; only = s.Id; if (!s.Connected) throw new NoPlace(c.Say($"O {s.Name} não está conectado. Diga: conecta o {s.Name}.", $"{s.Name} isn't connected. Say: connect {s.Name}.")); } }
         said = System.Text.RegularExpressions.Regex.Replace(said, @"^(?:(?:o|a|do|da|no|na|the|my|meu) )*(?:quadro|projeto|board|project|sprint|kanban)\b ?(?:(?:do|da|de|of) )?", ""); if (only is not null) all = [.. all.Where(p => p.Service == only)];
         if (all.Count == 0) throw new NoPlace(c.Say("A conta está conectada, mas não vi nenhum quadro.", "The account is connected, but I saw no boards."));
         if (said.Length > 0)
@@ -231,6 +231,12 @@ public sealed class WorkTools(IReadOnlyList<IWorkService> services, Board? board
     private static string Cut(string s, int most) => s.Length <= most ? s : s[..most].TrimEnd() + "…";
     private static string Tidy(string s) { s = s.Trim().Trim('"', '.', ':', ',').Trim(); return s.Length == 0 ? s : char.ToUpper(s[0], Lang.Culture(Lang.Portuguese)) + s[1..]; }
     private static bool Same(string a, string b) => IntentRouter.Normalize(a) == IntentRouter.Normalize(b);
+    /// <summary>O cérebro às vezes escreve uma descrição que ninguém ditou. Só fica a que saiu da fala.</summary>
+    private static string Dictated(string? detail, string? said)
+    {
+        if (string.IsNullOrWhiteSpace(detail)) return ""; if (string.IsNullOrWhiteSpace(said)) return detail.Trim(); var heard = IntentRouter.Normalize(said).Split(' ').ToHashSet(); string[] words = [.. IntentRouter.Normalize(detail).Split(' ').Where(w => w.Length > 3)];
+        return words.Length > 0 && words.Count(heard.Contains) >= words.Length * 0.7 ? detail.Trim() : "";
+    }
     private static ToolResult Private(ToolContext c) => new(false, c.Say("Isso parece ter uma senha ou número de documento. Não vou mandar para fora do computador.", "That looks like a password or ID number. I won't send it off this computer."));
 
     private WorkItem[] Offer(ToolContext c, WorkPlace place, WorkItem[] items)

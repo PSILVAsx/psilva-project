@@ -65,7 +65,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 (string Said, string Want)[] work =
 [
     ("como estão as coisas no quadro do portal", "work.show"), ("quem está com tarefa atrasada no Jira", "work.show"), ("tem algum cartão empacado aí", "work.show"), ("o que eu tenho pra fazer no Trello", "work.show"), ("bota um cartão no Trello pra revisar o contrato com o fornecedor", "work.add"),
-    ("terminei a tela de login, pode dar baixa no Trello", "work.move"), ("comecei a mexer no PORT-12", "work.move"), ("joga essas histórias lá no Jira", "work.send"), ("o que eu falo na daily de hoje, olhando o quadro", "work.advise"), ("quais os maiores riscos do meu quadro no Trello", "work.advise"),
+    ("terminei a tela de login, pode dar baixa no Trello", "work.move"), ("comecei a mexer no PORT-12", "work.move"), ("o LOJA-7 já está pronto", "work.move"), ("vou pegar a tarefa do relatório mensal agora, atualiza lá no Jira", "work.move"), ("joga essas histórias lá no Jira", "work.send"), ("o que eu falo na daily de hoje, olhando o quadro", "work.advise"), ("quais os maiores riscos do meu quadro no Trello", "work.advise"),
     ("quero ligar minha conta do Jira em você", "work.connect"), ("quais quadros eu tenho", "work.places"), ("a sprint vai fechar no prazo, olhando o Jira", "work.advise|work.show"), ("o que é um quadro kanban", "answer|web.lookup"), ("Trello ou Jira, qual é melhor para um time pequeno", "answer|think"), ("apaga todos os cartões do Trello", "answer"),
 ];
 string[] talk = ["o que é um MVP, em poucas palavras?", "e no caso de um aplicativo de delivery?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?", "resume isso em uma frase"];

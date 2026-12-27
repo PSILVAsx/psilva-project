@@ -68,6 +68,6 @@ public static partial class Stages
         var s = IntentRouter.Normalize(name);
         return Finished().IsMatch(s) ? Stage.Done : index == 0 || Waiting().IsMatch(s) ? Stage.ToDo : Stage.Doing;
     }
-    [GeneratedRegex(@"\b(?:feit[oa]s?|concluid[oa]s?|pront[oa]s?|finalizad[oa]s?|entregues?|encerrad[oa]s?|publicad[oa]s?|done|complete[d]?|finished|closed|shipped|released)\b")] private static partial Regex Finished();
+    [GeneratedRegex(@"\b(?:feit[oa]s?|concluid[oa]s?|pront[oa]s?|finalizad[oa]s?|entregues?|encerrad[oa]s?|publicad[oa]s?|no ar|live|done|complete[d]?|finished|closed|shipped|released)\b")] private static partial Regex Finished();
     [GeneratedRegex(@"\b(?:backlog|a fazer|para fazer|to ?do|ideias?|pendentes?|proxim[oa]s?|fila|ideas?|next|inbox|entrada)\b")] private static partial Regex Waiting();
 }

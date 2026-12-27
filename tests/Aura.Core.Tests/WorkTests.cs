@@ -75,6 +75,16 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatTheMindMadeUpDoesNotGoToTheBoard()
+    {
+        Task<ToolResult> Said(string said, string tool, params (string, object)[] a) => _tools.RunAsync(new(tool, a.ToDictionary(x => x.Item1, x => x.Item2)) { Said = said, Origin = CallOrigin.LanguageModel }, "pt", (p, _) => { _question = p.Question; return Task.FromResult(true); }, default);
+        await Said("bota um cartão no portal pra revisar o contrato", "work.add", ("title", "Rever contrato"), ("detail", "Garantir conformidade e melhores condições."), ("place", "portal")); Assert.DoesNotContain("descrição", _question); Assert.EndsWith("desc=", _net.Writes.Single().Url);
+        await Said("cria revisar proposta no portal, com a descrição falar com a Ana primeiro", "work.add", ("title", "Revisar proposta"), ("detail", "Falar com a Ana primeiro."), ("place", "portal")); Assert.EndsWith(", com a descrição: Falar com a Ana primeiro?", _question);
+        // Só o Trello está ligado: o Jira que ninguém citou não atrapalha, o que foi citado é avisado.
+        Assert.StartsWith("Portal do Cliente tem", (await Said("como anda o quadro", "work.show", ("place", "jira"))).Speech); Assert.StartsWith("O Jira não está conectado", (await Said("como anda o Jira", "work.show", ("place", "jira"))).Speech);
+    }
+
+    [Fact]
     public async Task SendsTheStoryMapWithoutRepeatingWhatExists()
     {
         _board.Put(new Diagram(DiagramKind.Stories, "Portal", [new(1, "Entrar"), new(2, "Tela de login", "MVP", Parent: 1), new(3, "Recuperar senha", "MVP", Parent: 1), new(4, "Entrar com Google", "Entrega 2", Parent: 1)], []) { Releases = ["MVP", "Entrega 2"] });
