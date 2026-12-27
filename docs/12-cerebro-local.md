@@ -110,6 +110,7 @@ O que mudou:
 - O modelo não executa nada. Ele devolve uma escolha, em formato imposto pelo motor e conferido de novo pela AURA.
 - A lista de ações vem do código. As proibidas nem aparecem para ele; as sensíveis continuam pedindo o seu "sim".
 - Para investigar, só existem 15 consultas, em uma lista fechada no código (`src/Aura.Core/Assistant/Evidence.cs`). Nenhuma muda nada. Depois de ler, ele só pode falar: um texto lido não vira ação.
+- Cidade, projeto ou quadro que ninguém citou é descartado: ela usa a sua cidade, o projeto aberto ou o último quadro.
 - Apagar lembranças não está na lista dele: só o seu pedido direto, reconhecido pelas regras, faz isso.
 - Pergunta, pedido de conselho ou de texto nunca vira anotação: nesse caso as ações de memória saem das opções.
 - O registro marca o que foi escolhido pelo modelo, sem guardar o que foi dito.
@@ -141,7 +142,16 @@ Em 27/12/2026, com frases ditas livremente em todas as áreas, o 9B acertou 83 d
 | Conselhos | 5 de 5 |
 | Mapa e mundo | 15 de 15 |
 
-Os três erros: "some com o navegador" abriu em vez de fechar, "limpa o backlog do projeto" fechou o projeto, e "que horas mesmo você vai me avisar do bolo" procurou nas memórias (esta o atalho já resolve). Memória, conselhos e mapa foram medidos antes do último ajuste na descrição de duas ações. Parte das frases serviu para o ajuste, então espere um pouco menos no uso real.
+Depois, com Trello, Jira e a investigação somados (parte das frases serviu para o ajuste):
+
+| Conjunto | Acertos |
+|---|---|
+| Trello e Jira | 17 de 18 |
+| Perguntas que exigem olhar antes de concluir | 14 de 14 |
+
+Só pedir ao modelo que olhasse não bastou: ele errou as 5 primeiras, respondendo de cabeça ou só abrindo o painel. Agora, em um julgamento sobre o computador, o dia, o quadro ou o tempo, responder sem olhar não é uma opção.
+
+Os três erros da primeira tabela: "some com o navegador" abriu em vez de fechar, "limpa o backlog do projeto" fechou o projeto, e "que horas mesmo você vai me avisar do bolo" procurou nas memórias (esta o atalho já resolve). Memória, conselhos e mapa foram medidos antes do último ajuste na descrição de duas ações. Parte das frases serviu para o ajuste, então espere um pouco menos no uso real.
 
 Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de priorização (login social, relatório ou erro de pagamento, uma sprint e dois desenvolvedores) recomendou corrigir o pagamento primeiro e explicou por quê.
 

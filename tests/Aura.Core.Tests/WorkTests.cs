@@ -113,7 +113,7 @@ public sealed class WorkTests : IDisposable
     [Fact]
     public async Task AdviceCarriesFactsAndTheirSource()
     {
-        var r = await Run("work.advise", true, ("place", "portal")); Assert.Equal("Trello, Portal do Cliente", r.NotesFrom); Assert.Contains("- Revisar contrato [Backlog] Ana Souza, venceu em 08/01", r.Notes); Assert.Contains("- Tela de login [Em andamento] Pessoa Teste, parado há 10 dias", r.Notes); Assert.DoesNotContain("Logo novo", r.Notes);
+        var r = await Run("work.advise", true, ("place", "portal")); Assert.Equal("Trello, Portal do Cliente", r.NotesFrom); Assert.Contains("- Revisar contrato [Backlog] Ana Souza, ATRASADO há 5 dias", r.Notes); Assert.Contains("- Tela de login [Em andamento] Pessoa Teste, parado há 10 dias", r.Notes); Assert.DoesNotContain("Logo novo", r.Notes);
     }
 
     [Fact]

@@ -124,7 +124,7 @@ public sealed class WorkTools(IReadOnlyList<IWorkService> services, Board? board
         var s = new StringBuilder(view.Speech).Append('\n'); foreach (var g in open.Where(i => i.Column.Stage == Stage.Doing).SelectMany(i => i.Who).GroupBy(w => w).OrderByDescending(g => g.Count()).Take(6)) s.Append(g.Key).Append(": ").Append(g.Count()).Append(" em andamento. ");
         foreach (var i in open.OrderByDescending(i => (Late(i) ? 4 : 0) + (Stuck(i) ? 2 : 0) + (i.Column.Stage == Stage.Doing ? 1 : 0)))
         {
-            var line = $"\n- {Cut(i.Title, 90)} [{i.Column.Name}] {(i.Who.Count == 0 ? "sem responsável" : string.Join(", ", i.Who))}{(Late(i) ? $", venceu em {i.Due:dd/MM}" : i.Due is { } d ? $", prazo {d:dd/MM}" : "")}{(Stuck(i) ? $", parado há {Idle(i)} dias" : "")}"; if (s.Length + line.Length > 2300) break; s.Append(line);
+            var line = $"\n- {Cut(i.Title, 90)} [{i.Column.Name}] {(i.Who.Count == 0 ? "sem responsável" : string.Join(", ", i.Who))}{(Late(i) ? $", ATRASADO há {Today.DayNumber - i.Due!.Value.DayNumber} dias" : i.Due is { } d ? $", prazo {d:dd/MM}" : "")}{(Stuck(i) ? $", parado há {Idle(i)} dias" : "")}"; if (s.Length + line.Length > 2300) break; s.Append(line);
         }
         return view with { Notes = s.ToString(), NotesFrom = $"{Of(place.Service).Name}, {place.Name}" };
     }
