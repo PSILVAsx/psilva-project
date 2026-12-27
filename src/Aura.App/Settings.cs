@@ -26,6 +26,8 @@ public sealed record Settings
     public bool Captions { get; init; }
     /// <summary>Qual voz ela usa: 0 é a original; 1, 2 e 3 são as novas; 4 é a William, pela internet. "Usa a voz dois" muda e guarda aqui.</summary>
     public int Voice { get; init; }
+    /// <summary>Com a voz da internet, deixar que ela também leia e-mails, conversas e agenda. Desligado: esses textos são falados pela voz do computador.</summary>
+    public bool OnlineVoiceForPrivate { get; init; }
     /// <summary>Com a janela escondida, mostrar o rosto no canto quando ela for chamada.</summary>
     public bool ShowOnWake { get; init; } = true;
 

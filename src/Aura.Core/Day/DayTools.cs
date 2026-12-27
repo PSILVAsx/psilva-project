@@ -66,7 +66,7 @@ public sealed class DayTools(ReminderBook book, Func<ToolCall, string, Cancellat
         // O que não veio é dito: silêncio pareceria "nada de novo".
         if (missing.Count > 0) said.Add(c.Say($"Não consegui ver {string.Join(" nem ", missing)} agora.", $"I couldn't get {string.Join(" or ", missing)} right now."));
         if (blocks.Count == 0) blocks.Add(new TextBlock(said[^1]));
-        return new(true, string.Join(" ", said)) { Panel = new("day", tomorrow ? c.Say("Amanhã", "Tomorrow") : c.Say("Hoje", "Today"), blocks) { Updated = now.ToString("t", Lang.Culture(c.Language)) } };
+        return new(true, string.Join(" ", said)) { Private = await meetings is not null, Panel = new("day", tomorrow ? c.Say("Amanhã", "Tomorrow") : c.Say("Hoje", "Today"), blocks) { Updated = now.ToString("t", Lang.Culture(c.Language)) } };
 
         async Task<ToolResult?> PartAsync(ToolCall call, string name)
         {

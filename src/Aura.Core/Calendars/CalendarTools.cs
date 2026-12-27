@@ -37,7 +37,7 @@ public sealed class CalendarTools(CalendarReader reader, Func<IReadOnlyList<ICal
             if (!Connected) return Missing(c); var now = Now; var (all, lost) = await ReadAsync(now, now.Date.AddDays(1), ct);
             // Primeiro a que começa já ou começou há pouco; uma longa que está quase no fim fica para depois.
             var near = all.Where(m => !m.AllDay && m.End > now && m.Start <= now + Soon).OrderBy(m => (m.Start - now).Duration()).ToArray();
-            if (near.FirstOrDefault(m => m.Join is not null) is { Join: { } link } go) { opener.OpenPage(link); return new(true, c.Say($"Abrindo {go.Title}.", $"Opening {go.Title}.")); }
+            if (near.FirstOrDefault(m => m.Join is not null) is { Join: { } link } go) { opener.OpenPage(link); return new(true, c.Say($"Abrindo {go.Title}.", $"Opening {go.Title}.")) { Private = true }; }
             if (near.Length > 0) return new(false, c.Say($"{near[0].Title} não tem endereço para entrar{(near[0].Place.Length > 0 ? $". O local é {near[0].Place}" : "")}.", $"{near[0].Title} has no link to join{(near[0].Place.Length > 0 ? $". The place is {near[0].Place}" : "")}."));
             return all.FirstOrDefault(m => !m.AllDay && m.Start > now) is { } later ? new(false, c.Say($"Nenhuma reunião agora. A próxima é {later.Title}, {At(c, later.Start)}.", $"No meeting right now. The next is {later.Title}, {At(c, later.Start)}."))
                 : new(lost.Count == 0, c.Say("Nenhuma reunião por perto hoje.", "No meeting coming up today.") + Lost(c, lost));
@@ -59,10 +59,10 @@ public sealed class CalendarTools(CalendarReader reader, Func<IReadOnlyList<ICal
         if (ahead is not null) said.Add(timed.Length == 1 ? $"{ahead.Title}, {When(c, ahead.Start, day == "week")}." : c.Say($"{(day == "today" && ahead != timed[0] ? "O próximo" : "O primeiro")} é {ahead.Title}, {When(c, ahead.Start, day == "week")}.", $"The {(day == "today" && ahead != timed[0] ? "next" : "first")} is {ahead.Title}, {When(c, ahead.Start, day == "week")}."));
         else if (timed.Length > 0 && day == "today") said.Add(c.Say("Já passaram todos.", "They're all done."));
         if (clash is { } two) said.Add(c.Say($"Atenção: {two.A.Title} e {two.B.Title} batem de horário{(day == "week" ? $" {two.B.Start.ToString("dddd", Lang.Culture(c.Language))}" : "")}.", $"Careful: {two.A.Title} and {two.B.Title} overlap{(day == "week" ? $" on {two.B.Start.ToString("dddd", Lang.Culture(c.Language))}" : "")}."));
-        var speech = string.Join(" ", said) + Lost(c, lost); if (all.Count == 0) return new(true, speech) { Notes = speech };
+        var speech = string.Join(" ", said) + Lost(c, lost); if (all.Count == 0) return new(true, speech) { Private = true, Notes = speech };
         List<Block> blocks = []; if (days == 1 && timed.Length > 0) blocks.Add(new AgendaBlock(day == "today" ? now.TimeOfDay.TotalHours : null, [.. timed.Where(m => m.Start >= from).Select(m => m.Start.TimeOfDay.TotalHours)]));
         blocks.Add(new RowsBlock([.. all.Take(Shown).Select(m => new Row(m.Title, Hours(c, m, days > 1), m.Place.Length > 0 && !m.Place.Contains("://", StringComparison.Ordinal) ? m.Place : null)), .. all.Count > Shown ? [new Row(c.Say($"e mais {all.Count - Shown}", $"and {all.Count - Shown} more"))] : Array.Empty<Row>()]));
-        return new(true, speech) { Panel = new("calendar", c.Say("Agenda", "Calendar"), blocks) { Source = string.Join(", ", all.Select(m => m.From).Distinct()), Updated = now.ToString("t", Lang.Culture(c.Language)) }, Notes = Notes(speech, all, from, days, now), NotesFrom = c.Say("agenda da pessoa", "the person's calendar") };
+        return new(true, speech) { Private = true, Panel = new("calendar", c.Say("Agenda", "Calendar"), blocks) { Source = string.Join(", ", all.Select(m => m.From).Distinct()), Updated = now.ToString("t", Lang.Culture(c.Language)) }, Notes = Notes(speech, all, from, days, now), NotesFrom = c.Say("agenda da pessoa", "the person's calendar") };
     }
 
     private async Task<ToolResult> NextAsync(ToolContext c, DateTime now, CancellationToken ct)
@@ -72,7 +72,7 @@ public sealed class CalendarTools(CalendarReader reader, Func<IReadOnlyList<ICal
         var wait = next.Start - now; var minutes = (int)Math.Ceiling(wait.TotalMinutes);
         var when = minutes < 60 ? c.Say($"em {minutes} {(minutes == 1 ? "minuto" : "minutos")}", $"in {minutes} {(minutes == 1 ? "minute" : "minutes")}") : When(c, next.Start, next.Start.Date != now.Date);
         return new(true, c.Say($"O próximo é {next.Title}, {when}.", $"Next is {next.Title}, {when}.") + (next.Join is not null && minutes <= 20 ? c.Say(" Quando quiser, diga: entra na reunião.", " When you're ready, say: join the meeting.") : "") + Lost(c, lost))
-        { Panel = new("calendar", c.Say("Próximo compromisso", "Next event"), [new RowsBlock([new Row(next.Title, Hours(c, next, next.Start.Date != now.Date), next.Place.Length > 0 && !next.Place.Contains("://", StringComparison.Ordinal) ? next.Place : null)])]) { Source = next.From } };
+        { Private = true, Panel = new("calendar", c.Say("Próximo compromisso", "Next event"), [new RowsBlock([new Row(next.Title, Hours(c, next, next.Start.Date != now.Date), next.Place.Length > 0 && !next.Place.Contains("://", StringComparison.Ordinal) ? next.Place : null)])]) { Source = next.From } };
     }
 
     /// <summary>Uma agenda fora do ar não esconde a outra.</summary>

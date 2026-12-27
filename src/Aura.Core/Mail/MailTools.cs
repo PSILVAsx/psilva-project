@@ -63,7 +63,7 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
         var count = what == "unread" && of.Length == 0 ? unread : all.Length; var said = wider + c.Say($"{(count == 1 ? "Um e-mail" : $"{count} e-mails")} {(count == 1 ? sort.Replace("lidos", "lido").Replace("marcados", "marcado").Replace("importantes", "importante") : sort)}{of}".TrimEnd().Replace("  ", " ") + ". ", $"{count} {sort} {(count == 1 ? "e-mail" : "e-mails")}{of}. ")
             + string.Join(". ", all.Take(3).Select(m => c.Say($"De {m.Item.From}: {Title(c, m.Item)}", $"From {m.Item.From}: {Title(c, m.Item)}"))) + "." + (all.Length > 3 ? c.Say(" O resto está na tela.", " The rest is on screen.") : "") + gap;
         var notes = said + string.Concat(all.Select((m, i) => $"\n{i + 1}. De {m.Item.From}, {m.Item.At:dd/MM HH:mm}{(m.Item.Unread ? ", não lido" : "")}{(m.Item.Important ? ", importante" : "")}. Assunto: {Title(c, m.Item)}. {(Secrets.In(m.Item.Preview) ? "" : m.Item.Preview)}"));
-        return new(true, said) { Notes = notes.Length <= 3200 ? notes : notes[..3200], NotesFrom = c.Say("caixa de entrada da pessoa", "the person's inbox"), Panel = new("mail", c.Say("E-mails", "E-mail"), [new RowsBlock([.. all.Take(Shown).Select((m, i) => new Row($"{i + 1}. {Title(c, m.Item)}", When(c, m.Item.At, today), m.Item.From, m.Item.Important ? "warn" : null))])]) { Source = string.Join(", ", all.Select(m => m.Box.Name).Distinct()), Updated = clock.GetLocalNow().ToString("t", Lang.Culture(c.Language)) } };
+        return new(true, said) { Private = true, Notes = notes.Length <= 3200 ? notes : notes[..3200], NotesFrom = c.Say("caixa de entrada da pessoa", "the person's inbox"), Panel = new("mail", c.Say("E-mails", "E-mail"), [new RowsBlock([.. all.Take(Shown).Select((m, i) => new Row($"{i + 1}. {Title(c, m.Item)}", When(c, m.Item.At, today), m.Item.From, m.Item.Important ? "warn" : null))])]) { Source = string.Join(", ", all.Select(m => m.Box.Name).Distinct()), Updated = clock.GetLocalNow().ToString("t", Lang.Culture(c.Language)) } };
     }
 
     private async Task<ToolResult> ReadAsync(ToolContext c, CancellationToken ct)
@@ -73,7 +73,7 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
         if (from is not null || about is not null || list.Length == 0) { list = (await FetchAsync(new(From: from, About: about), ct)).Items; if (list.Length == 0) return new(false, c.Say("Não achei esse e-mail.", "I couldn't find that e-mail.")); }
         var (box, item) = list[Math.Min((int)(c.Number("position") ?? 1), list.Length) - 1]; string body; try { body = Clean(await box.ReadAsync(item, ct)); } catch (WorkException e) { throw new BoxException(box, e); }
         var text = $"De: {item.From} <{item.Address}>\nData: {item.At:dd/MM/yyyy HH:mm}\nAssunto: {item.Subject}\n\n{body}"; if (body.Length == 0) return new(true, c.Say($"O e-mail de {item.From}, {Title(c, item)}, não tem texto.", $"The e-mail from {item.From}, {Title(c, item)}, has no text."));
-        var whole = text.Length <= DocumentReader.MostLetters; return study(c, new(c.Say($"o e-mail de {item.From}, {Title(c, item)}", $"the e-mail from {item.From}, {Title(c, item)}"), whole ? text : text[..DocumentReader.MostLetters], whole));
+        var whole = text.Length <= DocumentReader.MostLetters; return study(c, new(c.Say($"o e-mail de {item.From}, {Title(c, item)}", $"the e-mail from {item.From}, {Title(c, item)}"), whole ? text : text[..DocumentReader.MostLetters], whole) { Private = true });
     }
 
     private async Task<ToolResult> ChatAsync(ToolContext c, CancellationToken ct)
@@ -84,12 +84,12 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
             // Quem fala a dois vem antes do grupo em que a pessoa também está.
             var ranked = NameMatcher.Rank(who, all, x => x.With); var near = ranked.Count > 0 ? ranked[0].Item : all.Where(x => IntentRouter.Normalize(x.With).Contains(IntentRouter.Normalize(who), StringComparison.Ordinal)).OrderBy(x => x.With.Length).FirstOrDefault();
             if (near is null) return new(false, c.Say($"Não achei conversa recente com {who} no Teams.", $"I found no recent Teams chat with {who}.")); var lines = await chats.ReadAsync(near, ct);
-            return lines.Count == 0 ? new(true, c.Say($"A conversa com {near.With} não tem texto recente.", $"The chat with {near.With} has no recent text.")) : study(c, new(c.Say($"a conversa do Teams com {near.With}", $"the Teams chat with {near.With}"), string.Join('\n', lines.Select(l => $"[{l.At:dd/MM HH:mm}] {l.Who}: {l.Text}"))));
+            return lines.Count == 0 ? new(true, c.Say($"A conversa com {near.With} não tem texto recente.", $"The chat with {near.With} has no recent text.")) : study(c, new(c.Say($"a conversa do Teams com {near.With}", $"the Teams chat with {near.With}"), string.Join('\n', lines.Select(l => $"[{l.At:dd/MM HH:mm}] {l.Who}: {l.Text}"))) { Private = true });
         }
         var talk = all.Where(x => x.Last is not null).Take(Shown).ToArray(); if (talk.Length == 0) return new(true, c.Say("Nenhuma conversa recente no Teams.", "No recent Teams chats."));
         choices.Offer([.. talk.Select(x => new Choices.Item(x.With, y => Page(y, x.Link)))]); string Cut(string s, int most) => s.Length <= most ? s : s[..most].TrimEnd() + "…"; string Text(Chat x) => Secrets.In(x.Last!.Text) ? c.Say("mensagem com senha ou código", "message with a password or code") : x.Last.Text;
         var said = c.Say("As últimas do Teams. ", "Latest on Teams. ") + string.Join(" ", talk.Take(3).Select(x => $"{x.With}: {Cut(Text(x), 90).TrimEnd('.', '…')}."));
-        return new(true, said) { Notes = said + string.Concat(talk.Select(x => $"\n- {x.With}, {x.Last!.At:dd/MM HH:mm}, {x.Last.Who}: {Cut(Text(x), 300)}")), NotesFrom = "Teams", Panel = new("teams", "Teams", [new RowsBlock([.. talk.Select((x, i) => new Row($"{i + 1}. {x.With}", When(c, x.Last!.At, today), $"{x.Last.Who}: {Cut(Text(x), 110)}"))])]) };
+        return new(true, said) { Private = true, Notes = said + string.Concat(talk.Select(x => $"\n- {x.With}, {x.Last!.At:dd/MM HH:mm}, {x.Last.Who}: {Cut(Text(x), 300)}")), NotesFrom = "Teams", Panel = new("teams", "Teams", [new RowsBlock([.. talk.Select((x, i) => new Row($"{i + 1}. {x.With}", When(c, x.Last!.At, today), $"{x.Last.Who}: {Cut(Text(x), 110)}"))])]) };
     }
 
     private sealed class BoxException(IMailbox box, WorkException why) : Exception(why.Message, why) { public IMailbox Box => box; public WorkException Why => why; }

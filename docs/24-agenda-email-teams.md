@@ -58,6 +58,7 @@ Diga "conecta a conta da empresa". A janela mostra os passos:
 | Permissões | `User.Read`, `Mail.Read`, `Calendars.Read` e, só se você marcar, `Chat.Read` | Sem permissão de escrever, nem um defeito da Aura conseguiria enviar ou apagar. O Teams é separado para um bloqueio não derrubar o resto |
 | Chave de acesso | Cofre do Windows, em pedaços; nunca vai para o registro | Cada credencial do Windows guarda até 2560 bytes |
 | Texto de e-mail e de conversa | Vai ao cérebro como documento: ele só responde, sem poder agir. Linhas com senha ou código são tiradas | Um e-mail pode trazer ordens escondidas |
+| Voz | E-mail, conversa e agenda são falados pela voz do computador, mesmo com a William ligada. Dá para mudar no menu perto do relógio | A William é feita na internet: o texto falado iria para fora do computador |
 | O que foi lido | Só na memória; o e-mail aberto some em 30 minutos | Nada da empresa fica no disco |
 | Identidade | Cadastro próprio; nunca o de outro programa | Fingir ser outro aplicativo seria contornar a autenticação |
 

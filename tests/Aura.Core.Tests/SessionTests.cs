@@ -26,8 +26,9 @@ public class SessionTests
     private sealed class FakeVoice(TimeSpan length = default) : IVoice
     {
         public List<string> Said { get; } = []; public List<string> Finished { get; } = []; public Action? Speaking;
-        public async Task SpeakAsync(string text, string lang, Action<TimeSpan> started, CancellationToken c) { Said.Add(text); started(length); Speaking?.Invoke(); await Task.Delay(length, c); Finished.Add(text); }
+        public async Task SpeakAsync(string text, string lang, Action<TimeSpan> started, CancellationToken c) { Said.Add(text); Sealed.Add(Private); started(length); Speaking?.Invoke(); await Task.Delay(length, c); Finished.Add(text); }
         public List<Cue> Played { get; } = [];
+        public bool Private { get; set; } public List<bool> Sealed { get; } = [];
         public void Play(Cue cue) => Played.Add(cue);
     }
     private sealed class FakeDisplay : IDisplay
@@ -52,6 +53,14 @@ public class SessionTests
         Assert.Equal([AssistantState.Activating, AssistantState.Listening, AssistantState.Thinking, AssistantState.Executing, AssistantState.Speaking, AssistantState.Listening], _screen.States);
         Assert.Equal("clock", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id);
         Assert.Equal(["São dez horas."], voice.Finished);
+    }
+
+    [Fact]
+    public async Task PrivateTextIsMarkedForTheVoiceAndTheMarkDoesNotStick()
+    {
+        var voice = new FakeVoice(); var mail = new DelegateTool(new("mail.list", "ver e-mails", Risk.ReadOnly) { Parameters = [new("what", "quais")] }, _ => new(true, "De Ana: Demissão.") { Private = true });
+        await Session(new FakeEars("tenho e-mail novo", "que horas são", "repete", null), voice, Clock(), mail, new DelegateTool(new("session.repeat", "repetir", Risk.ReadOnly), _ => new(true, "") { Repeats = true })).ConverseAsync(true, default);
+        Assert.Equal("De Ana: Demissão.", voice.Said[0]); Assert.Equal([true, false, true], voice.Sealed);
     }
 
     [Fact]

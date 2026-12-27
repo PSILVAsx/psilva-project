@@ -27,7 +27,7 @@ public interface IPictureReader
 }
 
 /// <summary>Um texto lido, para o cérebro estudar antes de responder.</summary>
-public sealed record Reading(string Title, string Text, bool Whole = true);
+public sealed record Reading(string Title, string Text, bool Whole = true) { /** <summary>Veio de um e-mail ou de uma conversa.</summary> */ public bool Private { get; init; } }
 
 /// <summary>Ler um documento ou o que foi copiado, e copiar a última resposta. O texto não sai do computador nem fica guardado.</summary>
 public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadOnlyList<FoundFile>> find, IClipboard clipboard, TimeProvider clock, IPictureReader? pictures = null)

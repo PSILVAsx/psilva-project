@@ -120,7 +120,9 @@ internal sealed class AuraContext : ApplicationContext, IShell
         var startup = new ToolStripMenuItem("Iniciar com o Windows") { CheckOnClick = true, Checked = Startup.Enabled };
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
         var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam());
-        menu.Items.AddRange([_mute, new ToolStripMenuItem("Testar microfones...", null, (_, _) => TestMicrophones()), Microphones(), startup, william, new ToolStripMenuItem("Conectar a agenda...", null, (_, _) => ConnectWork("calendar")), new ToolStripMenuItem("Conectar o Gmail...", null, (_, _) => ConnectWork("gmail")), new ToolStripMenuItem("Conectar a conta da empresa...", null, (_, _) => ConnectWork("microsoft")), new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
+        var aloud = new ToolStripMenuItem("William também lê e-mails e agenda (o texto vai à internet)") { CheckOnClick = true, Checked = _settings.OnlineVoiceForPrivate };
+        aloud.CheckedChanged += (_, _) => { Settings.Change(s => s with { OnlineVoiceForPrivate = aloud.Checked }); if (_aura is not null) _aura.Mouth.PrivateOnline = aloud.Checked; };
+        menu.Items.AddRange([_mute, new ToolStripMenuItem("Testar microfones...", null, (_, _) => TestMicrophones()), Microphones(), startup, william, aloud, new ToolStripMenuItem("Conectar a agenda...", null, (_, _) => ConnectWork("calendar")), new ToolStripMenuItem("Conectar o Gmail...", null, (_, _) => ConnectWork("gmail")), new ToolStripMenuItem("Conectar a conta da empresa...", null, (_, _) => ConnectWork("microsoft")), new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
         menu.Items.Add("Medir neste PC...", null, (_, _) => Measure());
         menu.Items.Add($"Desativar (volta com {Shortcut.Keys})", null, (_, _) => Deactivate());
         return menu;
@@ -170,7 +172,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
             if (!await InstallModelsAsync()) { ExitThread(); return; }
             Composition.Models.RemoveReplaced();
             var display = new WakeWatcher(_window, _settings.ShowOnWake, () => { if (_leaving) _window.BeginInvoke(Deactivate); });
-            _aura = new Composition(_settings, display, this, () => _window.OnScreen); _aura.Microphone.Muted = _mute.Checked;
+            _aura = new Composition(_settings, display, this, () => _window.OnScreen); _aura.Microphone.Muted = _mute.Checked; _aura.Mouth.PrivateOnline = Settings.Load().OnlineVoiceForPrivate;
             var shown = 0.0; _aura.Microphone.Heard += v => { if (Math.Abs(v - shown) < .04) return; shown = v; _window.Send(new EarMessage(Math.Round(v, 2))); };
             if (!background)
             {

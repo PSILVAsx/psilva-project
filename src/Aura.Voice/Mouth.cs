@@ -11,6 +11,9 @@ public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder
     private volatile int _style = Math.Clamp(style, 0, VoiceStyle.All.Length - 1);
     /// <summary>Qual das vozes de <see cref="VoiceStyle.All"/>. Vale a partir da próxima fala.</summary>
     public int Style { get => _style; set => _style = Math.Clamp(value, 0, VoiceStyle.All.Length - 1); }
+    public bool Private { get => _private; set => _private = value; } private volatile bool _private;
+    /// <summary>A pessoa autorizou a voz da internet também para e-mail, conversa e agenda.</summary>
+    public bool PrivateOnline { get; set; }
     private readonly OnDemand<OfflineTts> _tts = new(() => Load(store.PathOf(ModelStore.Voice), threads), idle);
 
     public async Task SpeakAsync(string text, string language, Action<TimeSpan> started, CancellationToken cancellation)
@@ -24,7 +27,7 @@ public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder
 
     internal async Task<(float[] Samples, int Rate)> SynthesizeAsync(string text, string language, CancellationToken cancellation)
     {
-        if (VoiceStyle.All[_style].Online && online is not null && await online.SynthesizeAsync(Pronunciation.Prepare(text, language), language, cancellation) is { } remote) return (remote, OnlineVoice.Rate);
+        if (VoiceStyle.All[_style].Online && online is not null && (!Private || PrivateOnline) && await online.SynthesizeAsync(Pronunciation.Prepare(text, language), language, cancellation) is { } remote) return (remote, OnlineVoice.Rate);
         return await LocalAsync(text, language, cancellation);
     }
 

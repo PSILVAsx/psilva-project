@@ -79,6 +79,8 @@ public sealed record ToolResult(bool Ok, string Speech)
     public string? NotesFrom { get; init; }
     /// <summary>Um documento lido, para o cérebro estudar e responder. Sem cérebro, vale <see cref="Speech"/>.</summary>
     public Documents.Reading? Reading { get; init; }
+    /// <summary>Traz e-mail, conversa ou agenda da pessoa: a voz da internet não recebe esse texto.</summary>
+    public bool Private { get => field || Reading?.Private == true; init; }
     /// <summary>Recebe a última resposta inteira, fala e painel, e devolve o que dizer.</summary>
     public Func<string, ToolResult>? WithLast { get; init; }
     /// <summary>Em vez de falar, toca o som de concluído. Falar por cima da música só atrapalha.</summary>
