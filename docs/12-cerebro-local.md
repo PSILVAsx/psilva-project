@@ -126,6 +126,20 @@ O que mudou:
 
 Depois disso, os textos de algumas ações ficaram mais claros. O 9B passou a acertar os 16 e também 8 de 8 pedidos inéditos, que não serviram para o ajuste. Os outros dois não foram medidos de novo. Em 26/12/2026, com o formato mais rápido, o 9B acertou 37 de 37: os 16, os 8 inéditos, 8 com memória guardada e 5 de conselho. Estes últimos e um dos inéditos serviram para corrigir erros, então não são prova independente. É uma amostra pequena: mostra a direção, não garante o dia a dia.
 
+Em 27/12/2026, com frases ditas livremente em todas as áreas, o 9B acertou 83 de 86:
+
+| Conjunto | Acertos |
+|---|---|
+| Conversa e pedidos livres | 21 de 22 |
+| Pedidos indiretos | 16 de 16 |
+| Inéditos | 8 de 8 |
+| Limpeza, vírus e notícias | 9 de 10 |
+| Memória e lembretes | 9 de 10 |
+| Conselhos | 5 de 5 |
+| Mapa e mundo | 15 de 15 |
+
+Os três erros: "some com o navegador" abriu em vez de fechar, "limpa o backlog do projeto" fechou o projeto, e "que horas mesmo você vai me avisar do bolo" procurou nas memórias (esta o atalho já resolve). Memória, conselhos e mapa foram medidos antes do último ajuste na descrição de duas ações. Parte das frases serviu para o ajuste, então espere um pouco menos no uso real.
+
 Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de priorização (login social, relatório ou erro de pagamento, uma sprint e dois desenvolvedores) recomendou corrigir o pagamento primeiro e explicou por quê.
 
 ## Limites
