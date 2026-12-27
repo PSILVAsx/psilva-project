@@ -39,6 +39,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     // O que ela leu para concluir: a pergunta seguinte costuma ser sobre os mesmos números.
     private (string Said, string Text, string[] Tools)? _found;
 
+    /// <summary>As duas últimas trocas, se foram há pouco: "manda isso por e-mail" fala delas.</summary>
+    public string Lately() { lock (_gate) return string.Concat(_talk.Where(t => clock.GetUtcNow() - t.At < Forget).TakeLast(2).Select(t => $"Pessoa: {t.Said}\nVocê: {t.Answered}\n")); }
+
     public void ForgetTalk() { lock (_gate) { _talk.Clear(); _shown = null; _found = null; _document = null; } _writing?.Cancel(); }
 
     private SpeechFlow? _writing;

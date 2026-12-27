@@ -46,6 +46,7 @@ Diga "conecta a conta da empresa". A janela mostra os passos:
 |---|---|
 | "Tenho e-mail novo?", "Tem e-mail importante?", "Mostra meus e-mails de hoje" | Diz quantos são, fala os três primeiros e lista o resto |
 | "Lê o segundo e-mail", "Resume o e-mail da Ana" | Lê o e-mail inteiro e o cérebro responde sobre ele. Dá para continuar perguntando |
+| "Responde pra Ana que mando na sexta", "Escreve um e-mail cobrando o fornecedor" | O cérebro local escreve, e a página do Gmail ou do Outlook abre preenchida. **Quem confere e envia é você** |
 | "Tem mensagem no Teams?", "O que a Marina falou no Teams?" | Mostra as conversas recentes, ou lê uma delas |
 | "Como está minha agenda?" | Passa a incluir a agenda da empresa, sem precisar do endereço secreto |
 | "Desconecta a conta da empresa" | Apaga o acesso deste computador, depois do "sim" |
@@ -59,6 +60,8 @@ Diga "conecta a conta da empresa". A janela mostra os passos:
 | Chave de acesso | Cofre do Windows, em pedaços; nunca vai para o registro | Cada credencial do Windows guarda até 2560 bytes |
 | Texto de e-mail e de conversa | Vai ao cérebro como documento: ele só responde, sem poder agir. Linhas com senha ou código são tiradas | Um e-mail pode trazer ordens escondidas |
 | Voz | E-mail, conversa e agenda são falados pela voz do computador, mesmo com a William ligada. Dá para mudar no menu perto do relógio | A William é feita na internet: o texto falado iria para fora do computador |
+| Escrever | Abre a página de escrever do próprio serviço, já preenchida. Texto longo vai pela área de transferência. A resposta abre como mensagem nova, fora da conversa original | Assim a Aura não precisa de permissão para enviar |
+| Destinatário | Vem da sua caixa de entrada, nunca do cérebro nem do texto recebido. Sem endereço conhecido, o campo fica vazio | Um e-mail com ordem escondida não consegue desviar a resposta |
 | O que foi lido | Só na memória; o e-mail aberto some em 30 minutos | Nada da empresa fica no disco |
 | Identidade | Cadastro próprio; nunca o de outro programa | Fingir ser outro aplicativo seria contornar a autenticação |
 

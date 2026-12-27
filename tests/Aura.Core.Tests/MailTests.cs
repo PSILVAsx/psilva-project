@@ -139,6 +139,34 @@ public sealed class MailTests : IDisposable
     [Fact]
     public async Task SomeoneIsNotAName() { await Run(Call("mail.list", ("what", "unread"), ("from", "alguém"))); Assert.DoesNotContain(_net.Seen, s => s.Address.Query.Contains("search")); }
 
+    private sealed class Pen(Letter? letter) : ILetterWriter { public LetterOrder? Order; public Task<Letter?> WriteAsync(LetterOrder o, CancellationToken c) { Order = o; return Task.FromResult(letter); } }
+    private sealed class Board : Aura.Core.Documents.IClipboard { public string? Held; public string? Read() => Held; public void Write(string text) => Held = text; }
+    private ToolExecutor Writing(Pen pen, Board board) => new([.. new MailTools([_account], _account, (_, r) => { _studied = r; return new(true, "lido") { Reading = r }; }, _opener, _choices, [], _clock, () => pen, board).Create()], new PermissionPolicy(), _db);
+    private static Task<ToolResult> Do(ToolExecutor e, ToolCall call) => e.RunAsync(call, "pt", (_, _) => Task.FromResult(false), default);
+
+    [Fact]
+    public async Task WritesAReplyOnTheOfficialPageAndSendsNothing()
+    {
+        var pen = new Pen(new("", "Oi, Ana.\n\nMando até sexta.\n\nObrigado,")); var run = Writing(pen, new()); Assert.Contains("Responder qual", (await Do(run, Call("mail.write", ("reply", true)))).Speech); await Do(run, Call("mail.read", ("from", "Ana"))); var seen = _net.Seen.Count;
+        var r = await Do(run, Call("mail.write", ("reply", true)) with { Said = "responde que mando até sexta" }); Assert.True(r.Ok); Assert.True(r.Private); Assert.Contains("sem enviar", r.Speech); Assert.Contains("Preciso do orçamento", pen.Order!.Answering!.Text); Assert.DoesNotContain("abc12345", pen.Order.Answering.Text);
+        Assert.Equal("outlook.office.com", _opener.Page!.Host); var q = Query(_opener.Page.Query); Assert.Equal("ana@example.com", q["to"]); Assert.Equal("Re: Orçamento", q["subject"]); Assert.Equal("Oi, Ana.\r\n\r\nMando até sexta.\r\n\r\nObrigado,", q["body"]);
+        Assert.Equal(seen, _net.Seen.Count); Assert.All(_net.Seen.Where(s => s.Address.Host == MicrosoftAccount.Host), s => Assert.Equal(HttpMethod.Get, s.Method));
+    }
+
+    [Fact]
+    public async Task ALongLetterGoesThroughTheClipboard()
+    {
+        var board = new Board(); var body = string.Concat(Enumerable.Repeat("Informação. ", 200)); var r = await Do(Writing(new(new("Ata", body)), board), Call("mail.write", ("to", "Ana")));
+        Assert.Contains("é só colar", r.Speech); Assert.Equal(body, board.Held); Assert.Equal("", Query(_opener.Page!.Query)["body"]); Assert.True(_opener.Page.AbsoluteUri.Length <= Compose.Longest);
+    }
+
+    [Fact]
+    public async Task AnUnknownRecipientIsLeftForThePerson()
+    {
+        _net.Answer = (u, b) => u.Host == MicrosoftSignIn.Host || u.Query.Contains("unreadItemCount") ? Microsoft(u, b) : (HttpStatusCode.OK, """{"value":[]}"""); var r = await Do(Writing(new(new("Oi", "Tudo bem?")), new()), Call("mail.write", ("to", "Zeca"))); Assert.Contains("Falta pôr o endereço", r.Speech); Assert.Equal("", Query(_opener.Page!.Query)["to"]);
+        Assert.False((await Do(Writing(new(null), new()), Call("mail.write", ("to", "Zeca")))).Ok);
+    }
+
     private sealed class Broken : IMailbox { public string Name => "Gmail"; public bool Connected => true; public Task<(int Unread, IReadOnlyList<MailItem> Items)> ListAsync(MailQuery q, CancellationToken ct) => throw new WorkException(WorkTrouble.Offline); public Task<string> ReadAsync(MailItem i, CancellationToken ct) => throw new WorkException(WorkTrouble.Offline); }
 
     [Fact]

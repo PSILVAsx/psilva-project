@@ -12,15 +12,15 @@ namespace Aura.Core.Mail;
 /// <summary>Uma conta que a pessoa liga e desliga por voz.</summary>
 public sealed record MailAccount(string Service, Action Connect, Action Disconnect, Func<bool> Connected);
 
-/// <summary>E-mails e conversas do Teams por voz. Só leitura: enviar, responder e apagar não existem aqui.</summary>
+/// <summary>E-mails e conversas do Teams por voz. Nada é enviado nem apagado: uma mensagem escrita aqui abre pronta no navegador, e quem envia é a pessoa.</summary>
 /// <param name="study">Entrega o texto ao cérebro como documento: ele responde sobre o que está escrito, e nada dali vira ação.</param>
-public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<ToolContext, Reading, ToolResult> study, IOpener opener, Choices choices, IReadOnlyList<MailAccount> accounts, TimeProvider clock)
+public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<ToolContext, Reading, ToolResult> study, IOpener opener, Choices choices, IReadOnlyList<MailAccount> accounts, TimeProvider clock, Func<ILetterWriter?>? writer = null, IClipboard? clipboard = null)
 {
     private const int Shown = 8; private static readonly TimeSpan Keep = TimeSpan.FromMinutes(15); private static readonly string[] Hosts = [MicrosoftAccount.Host, MicrosoftSignIn.Host, GmailBox.Host];
-    private readonly Lock _gate = new(); private (DateTimeOffset At, (IMailbox Box, MailItem Item)[] Items)? _last;
+    private readonly Lock _gate = new(); private (DateTimeOffset At, (IMailbox Box, MailItem Item)[] Items)? _last; private (DateTimeOffset At, IMailbox Box, MailItem Item, Reading Text)? _read;
 
     /// <summary>O cérebro só enxerga o que está ligado.</summary>
-    public bool Offered(ToolDefinition d) => d.Name switch { "mail.list" or "mail.read" => Mail, "chat.show" => Teams, _ when d.Name.EndsWith(".disconnect", StringComparison.Ordinal) && accounts.FirstOrDefault(a => d.Name == a.Service + ".disconnect") is { } a => a.Connected(), _ => true };
+    public bool Offered(ToolDefinition d) => d.Name switch { "mail.list" or "mail.read" or "mail.write" => Mail, "chat.show" => Teams, _ when d.Name.EndsWith(".disconnect", StringComparison.Ordinal) && accounts.FirstOrDefault(a => d.Name == a.Service + ".disconnect") is { } a => a.Connected(), _ => true };
     public bool Mail => boxes.Any(b => b.Connected); public bool Teams => chats.Connected;
 
     public IEnumerable<ITool> Create()
@@ -39,12 +39,14 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
         { Parameters = [new("what", "quais") { Allowed = ["unread", "today", "important", "all"] }, From(), About()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, ListAsync));
         yield return new DelegateTool(new("mail.read", "abrir e ler um e-mail inteiro, para resumir, explicar ou dizer o que pedem", Risk.Network)
         { Parameters = [new("position", "posição na lista mostrada", ParameterKind.Number) { Min = 1, Max = 20 }, From(), About()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, ReadAsync));
+        yield return new DelegateTool(new("mail.write", "escrever um e-mail ou a resposta de um e-mail e deixar aberto e preenchido, para a pessoa conferir e enviar; não envia", Risk.Network)
+        { Parameters = [new("reply", "é resposta a um e-mail recebido", ParameterKind.Flag), new("to", "nome de quem vai receber, só se a pessoa disser") { MaxLength = 80 }, new("position", "posição na lista, se ela disse qual e-mail responder", ParameterKind.Number) { Min = 1, Max = 20 }], Hosts = Hosts, Timeout = TimeSpan.FromMinutes(3) }, (c, ct) => Safe(c, ct, WriteAsync));
         yield return new DelegateTool(new("chat.show", "ver as conversas do Teams: as mais recentes, ou o que foi dito com uma pessoa ou grupo", Risk.Network) { Parameters = [new("who", "pessoa ou grupo, só se for dito") { MaxLength = 80 }], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, ChatAsync));
     }
 
     private void Connect(string service) => accounts.First(a => a.Service == service).Connect();
     private bool Has(string service) => accounts.First(a => a.Service == service).Connected();
-    private void Disconnect(string service) { accounts.First(a => a.Service == service).Disconnect(); lock (_gate) _last = null; }
+    private void Disconnect(string service) { accounts.First(a => a.Service == service).Disconnect(); lock (_gate) (_last, _read) = (null, null); }
 
     private async Task<ToolResult> ListAsync(ToolContext c, CancellationToken ct)
     {
@@ -68,12 +70,47 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
 
     private async Task<ToolResult> ReadAsync(ToolContext c, CancellationToken ct)
     {
-        if (!Mail) return Missing(c); string? from = Someone(c.Text("from")), about = c.Text("about"); (IMailbox Box, MailItem Item)[] list; lock (_gate) list = _last is { } l && clock.GetUtcNow() - l.At < Keep ? l.Items : [];
-        if (c.Number("position") is { } n && from is null && about is null && list.Length > 0 && n > list.Length) return new(false, c.Say($"A lista só tem {list.Length}.", $"The list only has {list.Length}."));
-        if (from is not null || about is not null || list.Length == 0) { list = (await FetchAsync(new(From: from, About: about), ct)).Items; if (list.Length == 0) return new(false, c.Say("Não achei esse e-mail.", "I couldn't find that e-mail.")); }
-        var (box, item) = list[Math.Min((int)(c.Number("position") ?? 1), list.Length) - 1]; string body; try { body = Clean(await box.ReadAsync(item, ct)); } catch (WorkException e) { throw new BoxException(box, e); }
-        var text = $"De: {item.From} <{item.Address}>\nData: {item.At:dd/MM/yyyy HH:mm}\nAssunto: {item.Subject}\n\n{body}"; if (body.Length == 0) return new(true, c.Say($"O e-mail de {item.From}, {Title(c, item)}, não tem texto.", $"The e-mail from {item.From}, {Title(c, item)}, has no text."));
-        var whole = text.Length <= DocumentReader.MostLetters; return study(c, new(c.Say($"o e-mail de {item.From}, {Title(c, item)}", $"the e-mail from {item.From}, {Title(c, item)}"), whole ? text : text[..DocumentReader.MostLetters], whole) { Private = true });
+        if (!Mail) return Missing(c); var (box, item, no) = await PickAsync(c, Someone(c.Text("from")), c.Text("about"), ct); if (no is not null) return no;
+        return await OpenAsync(c, box!, item!, ct) is { } text ? study(c, text) : new(true, c.Say($"O e-mail de {item!.From}, {Title(c, item)}, não tem texto.", $"The e-mail from {item!.From}, {Title(c, item)}, has no text."));
+    }
+
+    /// <summary>Abre no navegador a mensagem escrita. O endereço vem da caixa de entrada, nunca do cérebro nem do texto recebido.</summary>
+    private async Task<ToolResult> WriteAsync(ToolContext c, CancellationToken ct)
+    {
+        if (!Mail) return Missing(c); if (writer?.Invoke() is not { } pen) return new(false, c.Say("Para escrever eu preciso do meu cérebro local. Diga: baixa o cérebro.", "To write I need my local brain. Say: download the brain."));
+        var to = Someone(c.Text("to")); var reply = c.Flag("reply") || c.Number("position") is not null; IMailbox? box = null; MailItem? item = null; Reading? received = null;
+        if (reply)
+        {
+            // "Responde esse e-mail": o último que ela leu. Com nome ou posição, o que foi dito.
+            if (to is null && c.Number("position") is null) lock (_gate) if (_read is { } r && clock.GetUtcNow() - r.At < Keep) (box, item, received) = (r.Box, r.Item, r.Text);
+            if (item is null) { if (to is null && c.Number("position") is null) return new(false, c.Say("Responder qual e-mail? Diga de quem é, ou peça para eu ler um primeiro.", "Reply to which e-mail? Tell me who it's from, or ask me to read one first.")); (box, item, var no) = await PickAsync(c, to, null, ct); if (no is not null) return no; received = await OpenAsync(c, box!, item!, ct); }
+        }
+        else if (to is not null && !to.Contains('@') && (await FetchAsync(new(From: to, Most: 1), ct)).Items is [var known, ..]) (box, item) = known;
+        var letter = await pen.WriteAsync(new(c.Said, c.Language, item?.From ?? to, received), ct);
+        if (letter is null) return new(false, c.Say("Não consegui escrever agora. Confira se o meu cérebro está baixado.", "I couldn't write it now. Check that my brain is downloaded."));
+        if (reply) letter = letter with { Subject = item!.Subject.StartsWith("re:", StringComparison.OrdinalIgnoreCase) ? item.Subject : "Re: " + item.Subject }; else if (letter.Subject.Length == 0) letter = letter with { Subject = c.Say("Sem assunto", "No subject") };
+        box ??= boxes.First(b => b.Connected); var address = item?.Address ?? (to?.Contains('@') == true ? to : ""); var (page, whole) = Compose.In(box.Name, address, letter);
+        if (!whole) clipboard?.Write(letter.Body); opener.OpenPage(page);
+        var who = item?.From ?? to; var speech = c.Say($"Escrevi {(reply ? "a resposta" : "o e-mail")}{(who is null ? "" : $" para {who}")} e abri no {box.Name}, sem enviar. ", $"I wrote the {(reply ? "reply" : "e-mail")}{(who is null ? "" : $" to {who}")} and opened it in {box.Name}, without sending. ")
+            + (whole ? "" : c.Say("O texto é longo, então copiei: é só colar. ", "The text is long, so I copied it: just paste it. ")) + (address.Length == 0 ? c.Say("Falta pôr o endereço de quem recebe.", "You still need to add the recipient.") : c.Say("Confira e envie você.", "Check it and send it yourself."));
+        return new(true, speech) { Private = true, Recall = speech + "\n" + letter.Body, Panel = new("letter", letter.Subject, [new TextBlock(letter.Body)]) { Source = address } };
+    }
+
+    private async Task<(IMailbox? Box, MailItem? Item, ToolResult? No)> PickAsync(ToolContext c, string? from, string? about, CancellationToken ct)
+    {
+        (IMailbox Box, MailItem Item)[] list; lock (_gate) list = _last is { } l && clock.GetUtcNow() - l.At < Keep ? l.Items : [];
+        if (c.Number("position") is { } n && from is null && about is null && list.Length > 0 && n > list.Length) return (null, null, new(false, c.Say($"A lista só tem {list.Length}.", $"The list only has {list.Length}.")));
+        if (from is not null || about is not null || list.Length == 0) { list = (await FetchAsync(new(From: from, About: about), ct)).Items; if (list.Length == 0) return (null, null, new(false, c.Say("Não achei esse e-mail.", "I couldn't find that e-mail."))); }
+        var (box, item) = list[Math.Min((int)(c.Number("position") ?? 1), list.Length) - 1]; return (box, item, null);
+    }
+
+    /// <returns>O e-mail como documento, ou nulo se não tem texto.</returns>
+    private async Task<Reading?> OpenAsync(ToolContext c, IMailbox box, MailItem item, CancellationToken ct)
+    {
+        string body; try { body = Clean(await box.ReadAsync(item, ct)); } catch (WorkException e) { throw new BoxException(box, e); }
+        var text = $"De: {item.From} <{item.Address}>\nData: {item.At:dd/MM/yyyy HH:mm}\nAssunto: {item.Subject}\n\n{body}"; if (body.Length == 0) return null;
+        var whole = text.Length <= DocumentReader.MostLetters; var reading = new Reading(c.Say($"o e-mail de {item.From}, {Title(c, item)}", $"the e-mail from {item.From}, {Title(c, item)}"), whole ? text : text[..DocumentReader.MostLetters], whole) { Private = true };
+        reading = reading with { Text = string.Join('\n', reading.Text.Split('\n').Where(l => !Secrets.In(l))) }; lock (_gate) _read = (clock.GetUtcNow(), box, item, reading); return reading;
     }
 
     private async Task<ToolResult> ChatAsync(ToolContext c, CancellationToken ct)

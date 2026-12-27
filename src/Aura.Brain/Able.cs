@@ -15,6 +15,7 @@ internal static partial class Able
         (Screen(), "document.read", "Você consegue ler o que está na tela dela agora: document.read com from screen. Mensagem, aviso ou erro que apareceu está na tela. Não peça para ela ditar."),
         (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Resumir, explicar ou dizer o que consta é ler. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
         (Item(), "work.move", "Item com código é do quadro de trabalho. Se ela conta que começou, terminou ou travou nele, use work.move; se pergunta, use work.show."),
+        (Reply(), "mail.write", "Responder ou escrever um e-mail para alguém é mail.write: você escreve, deixa aberto na tela e a pessoa envia. Resposta a um e-mail recebido leva reply."),
         (Mine(), "document.read", "Números da empresa dela não estão na internet nem na sua cabeça. Se não estão no que você guardou, diga que não tem esse dado e ofereça ler uma planilha ou documento."),
         (Board(), "work.advise", "Mostrar cartões é work.show. Riscos, prazo, prioridade ou o que dizer sobre o quadro é análise: work.advise."),
     ];
@@ -48,5 +49,6 @@ internal static partial class Able
     [GeneratedRegex(@"\b(?:quant[oa]s?|em que dia|quando|qual|quem|certo|vai levar|how (?:many|much|long))\b", Loose)] private static partial Regex Amount();
     [GeneratedRegex(@"\bnão\b[^,.;]{0,30}[,;] *(?:abre|abra|instala|coloca|põe|bota|fecha|toca|aumenta|abaixa|deixa|é|quero)\b|,\s*(?:não|espera|pera|peraí|ops|quer dizer|ou melhor|na verdade|aliás)\s*,|\b(?:quer dizer|ou melhor|I mean|no wait)\b", Loose)] private static partial Regex Mended();
     [GeneratedRegex(@"\b[A-Z][A-Z0-9]{1,9}-\d{1,6}\b", RegexOptions.CultureInvariant)] private static partial Regex Item();
+    [GeneratedRegex(@"\b(?:respond[aeoi]\w*|resposta (?:pra|para|ao?)|reply|(?:escrev|redij|redig|prepar|mand|envi|mont|faz|faç|write|send|draft)\w*\b.*\be-?mails?)\b", Loose)] private static partial Regex Reply();
     [GeneratedRegex(@"\b(?:quadro|cartões|trello|jira|board)\b", Loose)] private static partial Regex Board();
 }
