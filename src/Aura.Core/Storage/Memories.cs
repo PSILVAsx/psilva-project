@@ -61,6 +61,22 @@ public static class MemorySearch
         return [.. all.Select(m => (m.Memory, Score: asked.Where(a => m.Words.Any(h => Same(a, h))).Sum(a => weight[a]))).Where(m => m.Score > 0).OrderByDescending(m => m.Score).ThenByDescending(m => m.Memory.Id).Select(m => m.Memory)];
     }
 
+    /// <summary>O que a pessoa ensinou e serve para esta frase: a mesma expressão, ou uma bem parecida.</summary>
+    internal static string Lessons(IReadOnlyDictionary<string, string> taught, string text)
+    {
+        var said = Words(text); var whole = $" {IntentRouter.Normalize(text)} ";
+        return string.Join('\n', taught.Select(t => (t.Key, t.Value, Words: Words(t.Key))).Select(t => (t.Key, t.Value, Score: whole.Contains($" {t.Key} ", StringComparison.Ordinal) ? 1 : t.Words.Length < 2 ? 0 : (double)t.Words.Count(w => said.Any(s => Same(w, s))) / t.Words.Length))
+            .Where(t => t.Score >= .6).OrderByDescending(t => t.Score).Take(3).Select(t => $"- Ela te ensinou: \"{t.Key}\" quer dizer \"{t.Value}\""));
+    }
+
+    /// <summary>Quanto cada trecho tem a ver com a pergunta, de 0 (nada) a 1 (todas as palavras). Palavra rara pesa mais.</summary>
+    public static double[] Closeness(IReadOnlyList<string> texts, string asked)
+    {
+        var words = Words(asked); if (words.Length == 0) return new double[texts.Count];
+        var has = texts.Select(Words).ToArray(); var weight = words.Select(w => Math.Log(1 + (double)texts.Count / Math.Max(1, has.Count(h => h.Any(x => Same(w, x)))))).ToArray(); var total = weight.Sum();
+        return [.. has.Select(h => words.Select((w, i) => h.Any(x => Same(w, x)) ? weight[i] : 0).Sum() / total)];
+    }
+
     public static string? ProjectName(this IMemories store, Memory m) => m.Project is { } id ? store.Projects.FirstOrDefault(p => p.Id == id)?.Name : null;
     private static string Full(IMemories store, Memory m) => $"{m.Text} {store.ProjectName(m)} {MemoryKind.Name(m.Kind, Lang.Portuguese)} {MemoryKind.Name(m.Kind, Lang.English)}";
 
@@ -100,7 +116,11 @@ public sealed partial class AuraDatabase
     public IReadOnlyList<Project> Projects { get { lock (_gate) return [.. _projects]; } }
     public Project? Current { get { lock (_gate) return _projects.FirstOrDefault(p => p.Id == _current); } }
     /// <summary>Para entregar ao cérebro sem que ele conheça o banco.</summary>
-    public string Brief(string text) => MemorySearch.Brief(this, text);
+    public string Brief(string text)
+    {
+        var lessons = MemorySearch.Lessons(All, text); var known = MemorySearch.Brief(this, text);
+        return lessons.Length == 0 ? known : known.Length == 0 ? lessons : lessons + "\n" + known;
+    }
 
     private void LoadMemories()
     {

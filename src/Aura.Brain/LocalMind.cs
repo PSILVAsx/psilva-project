@@ -38,7 +38,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     // O que ela leu para concluir: a pergunta seguinte costuma ser sobre os mesmos números.
     private (string Said, string Text, string[] Tools)? _found;
 
-    public void ForgetTalk() { lock (_gate) { _talk.Clear(); _shown = null; _found = null; } _writing?.Cancel(); }
+    public void ForgetTalk() { lock (_gate) { _talk.Clear(); _shown = null; _found = null; _document = null; } _writing?.Cancel(); }
 
     private SpeechFlow? _writing;
     /// <summary>Interrompe o que ainda estiver sendo escrito.</summary>
@@ -166,6 +166,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             if (_talk.Count > 0 && RefersBack(heard.Text))
                 before += $"[O pedido abaixo é sobre a sua última resposta, que foi:\n{_talk[^1].Answered}{(_shown is { } shown && shown.Said == _talk[^1].Said ? "\nNa tela:\n" + shown.Text : "")}]\n";
         }
+        // Com um documento aberto, "e qual é o prazo?" costuma ser sobre ele.
+        lock (_gate) if (_document is { } doc && clock.GetUtcNow() - doc.At < Forget) before = $"[Você leu há pouco o documento \"{doc.Title}\". Pergunta sobre o que está nele: use document.read, sem name.]\n" + before;
         // A hora vai no fim para o começo do texto não mudar: o motor reaproveita o que já leu.
         var now = clock.GetLocalNow().ToString("dddd, d 'de' MMMM 'de' yyyy, HH:mm", CultureInfo.GetCultureInfo("pt-BR"));
         var known = knowledge?.Invoke(heard.Text) ?? "";

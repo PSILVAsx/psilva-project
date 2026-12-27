@@ -26,6 +26,7 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 | Pedido | O que a fala pode escolher | O que ela não alcança |
 |---|---|---|
 | Abrir programa | Um item da lista do menu Iniciar, lida do Windows | Caminhos, comandos, parâmetros |
+| Ler documento | O arquivo que você pediu, nas suas pastas pessoais, ou o texto copiado ([23](23-documentos-e-aprendizado.md)) | Nada é executado; o que está escrito nele nunca vira ação |
 | Abrir arquivo | Um resultado de busca nas suas pastas pessoais, se for de um tipo que só mostra conteúdo (documento, imagem, som, vídeo) | Programas, scripts, atalhos, documentos com macro: ela só mostra a pasta |
 | Abrir configurações | Uma página de uma lista fechada | Mudar a configuração |
 | Fechar janela | Pergunta antes. É o mesmo que clicar no X: o programa ainda pode oferecer para salvar | Encerrar à força |

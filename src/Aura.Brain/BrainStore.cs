@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.Intrinsics.X86;
 using System.Security.Cryptography;
 
 namespace Aura.Brain;
@@ -9,13 +10,20 @@ namespace Aura.Brain;
 public sealed record BrainPart(string File, string Url, string Sha256, long Bytes);
 
 /// <summary>Guarda o motor e o modelo em disco. O download continua de onde parou.</summary>
-public sealed class BrainStore(string folder, BrainPart engine, BrainPart model, HttpClient? http = null)
+/// <param name="replaced">Modelos de versões anteriores: ainda servem até a pessoa trocar, e saem do disco quando o novo chega.</param>
+public sealed class BrainStore(string folder, BrainPart engine, BrainPart model, HttpClient? http = null, IReadOnlyList<string>? replaced = null)
 {
     public const string Program = "llama-server.exe";
     private const long Spare = 5_000_000_000;                                   // o Windows precisa de folga em disco
     private string Engine => Path.Combine(folder, "motor-" + engine.Sha256[..8]);
     public string ProgramPath => Path.Combine(Engine, Program);
-    public string ModelPath => Path.Combine(folder, model.File);
+    private string Newest => Path.Combine(folder, model.File);
+    private string? Older => (replaced ?? []).Select(f => Path.Combine(folder, f)).FirstOrDefault(File.Exists);
+    public string ModelPath => File.Exists(Newest) ? Newest : Older ?? Newest;
+    /// <summary>Pensa com um modelo antigo, e há um menor que faz o mesmo.</summary>
+    public bool Outdated => !File.Exists(Newest) && Older is not null;
+    /// <summary>O que o modelo antigo ocupa a mais do que o novo.</summary>
+    public long Savings => Older is { } old ? new FileInfo(old).Length - model.Bytes : 0;
     public bool Installed => File.Exists(ProgramPath) && File.Exists(ModelPath);
     public long Bytes => engine.Bytes + model.Bytes;
     /// <summary>De 0 a 1 durante o download; nulo quando não está baixando.</summary>
@@ -23,7 +31,7 @@ public sealed class BrainStore(string folder, BrainPart engine, BrainPart model,
 
     public bool HasRoom()
     {
-        Directory.CreateDirectory(folder); var partial = new FileInfo(ModelPath + ".parcial");
+        Directory.CreateDirectory(folder); var partial = new FileInfo(Newest + ".parcial");
         return new DriveInfo(Path.GetFullPath(folder)).AvailableFreeSpace > Bytes - (partial.Exists ? partial.Length : 0) + Spare;
     }
 
@@ -37,7 +45,7 @@ public sealed class BrainStore(string folder, BrainPart engine, BrainPart model,
                 var zip = Path.Combine(folder, engine.File); await FetchAsync(engine, zip, 0, cancellation);
                 try { Unpack(zip); } finally { File.Delete(zip); }
             }
-            if (!File.Exists(ModelPath)) await FetchAsync(model, ModelPath, engine.Bytes, cancellation);
+            if (!File.Exists(Newest)) await FetchAsync(model, Newest, engine.Bytes, cancellation);
         }
         finally { Progress = null; }
     }
@@ -81,17 +89,48 @@ public sealed class BrainStore(string folder, BrainPart engine, BrainPart model,
     {
         var staging = Engine + ".novo"; if (Directory.Exists(staging)) Directory.Delete(staging, true); Directory.CreateDirectory(staging);
         using (var archive = ZipFile.OpenRead(zip))
-            foreach (var entry in archive.Entries.Where(e => e.Name.Length > 0 && (e.Name == Program || Path.GetExtension(e.Name).Equals(".dll", StringComparison.OrdinalIgnoreCase))))
+            foreach (var entry in archive.Entries.Where(e => e.Name.Length > 0 && !Useless(e.Name, Avx2.IsSupported, Avx512F.IsSupported) && (e.Name == Program || Path.GetExtension(e.Name).Equals(".dll", StringComparison.OrdinalIgnoreCase))))
                 entry.ExtractToFile(Path.Combine(staging, Path.GetFileName(entry.Name)), true);
         if (!File.Exists(Path.Combine(staging, Program))) throw new InvalidDataException("O pacote do motor veio incompleto.");
         if (Directory.Exists(Engine)) Directory.Delete(Engine, true);
         Directory.Move(staging, Engine);
     }
 
+    /// <summary>
+    /// O pacote traz ferramentas de linha de comando e uma versão para cada família de processador.
+    /// Fica a deste computador, e a mais simples de reserva.
+    /// </summary>
+    internal static bool Useless(string file, bool avx2, bool avx512)
+    {
+        var name = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+        if (name.StartsWith("llama-", StringComparison.Ordinal) && name.EndsWith("-impl", StringComparison.Ordinal)) return name != "llama-server-impl";
+        if (name == "ggml-rpc") return true;
+        if (!name.StartsWith("ggml-cpu-", StringComparison.Ordinal)) return false;
+        return name["ggml-cpu-".Length..] switch
+        {
+            "skylakex" or "cannonlake" or "cascadelake" or "icelake" or "cooperlake" or "zen4" or "sapphirerapids" => !avx512,
+            "sse42" or "sandybridge" or "ivybridge" or "piledriver" => avx2,
+            _ => false,
+        };
+    }
+
+    /// <summary>Tira do disco o que ficou de versões anteriores e de downloads interrompidos. Só mexe em arquivos que esta classe cria.</summary>
+    /// <returns>Quantos bytes voltaram a ficar livres.</returns>
+    public long Tidy()
+    {
+        if (!Directory.Exists(folder) || Progress is not null) return 0; var freed = 0L;
+        void Drop(FileInfo f) { try { var n = f.Length; f.Delete(); freed += n; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* em uso: fica para a próxima vez */ } }
+        foreach (var old in new DirectoryInfo(folder).GetDirectories("motor-*").Where(d => d.FullName != Path.GetFullPath(Engine) && (File.Exists(ProgramPath) || d.Name.EndsWith(".novo", StringComparison.Ordinal))))
+        { foreach (var f in old.GetFiles("*", SearchOption.AllDirectories)) Drop(f); try { old.Delete(true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+        if (File.Exists(ProgramPath)) foreach (var f in new DirectoryInfo(Engine).GetFiles("*.dll").Where(f => Useless(f.Name, Avx2.IsSupported, Avx512F.IsSupported))) Drop(f);
+        if (File.Exists(Newest)) foreach (var f in (replaced ?? []).Append(model.File).SelectMany(n => new[] { n == model.File ? null : n, n + ".parcial" }).OfType<string>().Select(n => new FileInfo(Path.Combine(folder, n))).Where(f => f.Exists)) Drop(f);
+        return freed;
+    }
+
     /// <summary>Apaga só o que esta classe criou.</summary>
     public void Remove()
     {
-        foreach (var file in new[] { ModelPath, ModelPath + ".parcial", Path.Combine(folder, engine.File), Path.Combine(folder, engine.File + ".parcial") }) File.Delete(file);
+        foreach (var file in new[] { model.File, engine.File }.Concat(replaced ?? []).SelectMany(n => new[] { n, n + ".parcial" })) File.Delete(Path.Combine(folder, file));
         foreach (var old in Directory.Exists(folder) ? Directory.GetDirectories(folder, "motor-*") : []) Directory.Delete(old, true);
     }
 }

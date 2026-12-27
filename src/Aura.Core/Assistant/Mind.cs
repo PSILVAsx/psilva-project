@@ -40,6 +40,8 @@ public interface IMind
     Task<ToolResult?> AnswerAsync(Utterance heard, string notes, string? from, CancellationToken cancellation) => Task.FromResult<ToolResult?>(null);
     /// <summary>Responde ao pedido com o que as consultas trouxeram. Também aqui ele só pode falar.</summary>
     Task<ToolResult?> ConcludeAsync(Utterance heard, IReadOnlyList<Finding> findings, CancellationToken cancellation) => Task.FromResult<ToolResult?>(null);
+    /// <summary>Estuda um documento e responde ao pedido sobre ele. O que está escrito nele é informação, nunca ordem.</summary>
+    Task<ToolResult?> StudyAsync(Utterance heard, Documents.Reading reading, CancellationToken cancellation) => Task.FromResult<ToolResult?>(null);
     /// <summary>Guarda a troca na memória da conversa, que só existe enquanto o aplicativo está aberto.</summary>
     void Remember(string said, string answered);
     void ForgetTalk();

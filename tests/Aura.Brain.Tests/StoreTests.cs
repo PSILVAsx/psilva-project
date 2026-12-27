@@ -78,4 +78,19 @@ public sealed class StoreTests : IDisposable
     {
         Assert.Equal(7168, Graphics.Read("Available devices:\n  Vulkan0: NVIDIA GeForce RTX 3070 (8192 MiB, 7168 MiB free)\n")); Assert.Null(Graphics.Read("Available devices:\n  (none)\n")); Assert.Null(Graphics.FreeMegabytes(Path.Combine(_folder, "nada.exe")));
     }
+
+    [Theory]
+    [InlineData("llama-server-impl.dll", false)] [InlineData("llama-common.dll", false)] [InlineData("mtmd.dll", false)] [InlineData("libomp.dll", false)] [InlineData("ggml-vulkan.dll", false)] [InlineData("ggml-cpu-haswell.dll", false)] [InlineData("ggml-cpu-x64.dll", false)]
+    [InlineData("llama-cli-impl.dll", true)] [InlineData("ggml-rpc.dll", true)] [InlineData("ggml-cpu-zen4.dll", true)] [InlineData("ggml-cpu-sse42.dll", true)]
+    public void KeepsOnlyTheEnginePiecesThisComputerUses(string file, bool useless) => Assert.Equal(useless, BrainStore.Useless(file, avx2: true, avx512: false));
+
+    [Fact]
+    public async Task AnOlderModelStillThinksAndLeavesWhenTheNewOneArrives()
+    {
+        var zip = Zip("llama-server.exe"); var old = Path.Combine(_folder, "antigo.gguf"); File.WriteAllBytes(old, new byte[Weights.Length + 100]); File.WriteAllText(Path.Combine(_folder, "minha.gguf"), "fica");
+        var store = new BrainStore(_folder, new("motor.zip", "https://x.test/motor", Sha(zip), zip.Length), new("modelo.gguf", "https://x.test/modelo", Sha(Weights), Weights.Length), new HttpClient(new Server(zip, Weights)), ["antigo.gguf"]);
+        Assert.True(store.Outdated); Assert.Equal(old, store.ModelPath); Assert.Equal(100, store.Savings); store.Tidy(); Assert.True(File.Exists(old));
+        Directory.CreateDirectory(Path.Combine(_folder, "motor-velho")); File.WriteAllBytes(Path.Combine(_folder, "motor-velho", "a.dll"), new byte[50]);
+        await store.InstallAsync(default); Assert.False(store.Outdated); Assert.EndsWith("modelo.gguf", store.ModelPath); Assert.Equal(Weights.Length + 150, store.Tidy()); Assert.False(File.Exists(old)); Assert.True(File.Exists(Path.Combine(_folder, "minha.gguf"))); Assert.True(store.Installed);
+    }
 }

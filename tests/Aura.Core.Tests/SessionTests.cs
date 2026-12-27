@@ -363,4 +363,32 @@ public class SessionTests
         await Thinking(new("abre uma exceção", null), voice, new FakeMind((_, _) => { thought++; return Task.FromResult(Thought.Use(new("programs.open", new Dictionary<string, object> { ["name"] = "exceção" }) { Origin = CallOrigin.LanguageModel })); }), tool).ConverseAsync(true, default);
         Assert.Equal(1, thought); Assert.Equal(["Não achei."], voice.Finished);
     }
+
+    private sealed class Teacher : IMind
+    {
+        public Aura.Core.Documents.Reading? Read;
+        public Task<Thought> ThinkAsync(Utterance h, Action<string> n, CancellationToken c) => Task.FromResult(Thought.Say(new(true, "Não sei o que é isso.")));
+        public Task<ToolResult?> StudyAsync(Utterance h, Aura.Core.Documents.Reading r, CancellationToken c) { Read = r; return Task.FromResult<ToolResult?>(new(true, "O prazo é dia 20.") { Panel = new("mind", "Prazos", [new RowsBlock([new("Entrega", Detail: "20 de janeiro")])]) }); }
+        public void Remember(string said, string answered) { }
+        public void ForgetTalk() { }
+    }
+
+    [Theory, InlineData("sim", true), InlineData("não", false), InlineData(null, false)]
+    public async Task LearnsFromACorrectionOnlyWithAYes(string? answer, bool learns)
+    {
+        var voice = new FakeVoice(); var taught = new List<string>(); ITool[] tools = [new DelegateTool(new("volume.set", "volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number)] }, _ => new(true, "Volume no máximo.")),
+            new DelegateTool(new("vocabulary.learn", "aprender", Risk.Reversible) { Parameters = [new("phrase", "p"), new("meaning", "m")] }, c => { taught.Add($"{c.Text("phrase")}={c.Text("meaning")}"); return new(true, "ok"); })];
+        await Thinking(new("põe no talo", "não, eu queria o volume em cem por cento", answer, null), voice, new Teacher(), tools).ConverseAsync(true, default);
+        Assert.Contains("Volume no máximo.", voice.Finished); Assert.Contains(voice.Finished, f => f.Contains("põe no talo") && f.EndsWith('?')); Assert.Equal(learns ? ["põe no talo=o volume em cem por cento"] : [], taught); Assert.Equal(learns, voice.Finished.Contains("Aprendi."));
+    }
+
+    [Fact]
+    public async Task StudiesADocumentAndCopiesTheAnswer()
+    {
+        var voice = new FakeVoice(); var mind = new Teacher(); string? pasted = null; ITool[] tools = [new DelegateTool(new("document.read", "ler", Risk.ReadOnly) { Parameters = [new("from", "de onde")] }, _ => new(true, "Sem cérebro.") { Reading = new("ata.docx", "O prazo é dia 20.") }),
+            new DelegateTool(new("text.copy", "copiar", Risk.Reversible), _ => new(true, "") { WithLast = t => { pasted = t; return new(true, "Copiado."); } })];
+        await Thinking(new("resume o que eu copiei", "copia isso", null), voice, mind, tools).ConverseAsync(true, default);
+        Assert.Equal("ata.docx", mind.Read!.Title); Assert.Equal(["O prazo é dia 20.", "Copiado."], voice.Finished); Assert.Equal("O prazo é dia 20.\n\n- Entrega: 20 de janeiro", pasted);
+        voice = new(); await Thinking(new("copia isso", null), voice, mind, tools).ConverseAsync(true, default); Assert.Equal(["Ainda não disse nada."], voice.Finished);
+    }
 }

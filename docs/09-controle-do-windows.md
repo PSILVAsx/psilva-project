@@ -27,7 +27,7 @@ A fala nunca vira comando, caminho ou parâmetro. Ela só escolhe um item de uma
 | Programas | Só o que está no menu Iniciar, clássico ou da Loja | Lista confiável, com os nomes que você vê |
 | Nome mal ouvido | Compara pelo som aproximado, não pela grafia | "Discorde" é o Discord. Na dúvida, ela diz que não achou em vez de arriscar |
 | Janelas | Fechar pergunta; minimizar e maximizar, não | Fechar pode perder trabalho |
-| Arquivos | Procura na hora, por nome, tipo e data, nas pastas pessoais | Sem índice, não gasta disco nem processador em segundo plano. Nunca lê o conteúdo |
+| Arquivos | Procura na hora, por nome, tipo e data, nas pastas pessoais | Sem índice, não gasta disco nem processador em segundo plano. O conteúdo só é lido quando você pede ([23](23-documentos-e-aprendizado.md)) |
 | Abrir arquivo | Só tipos que mostram conteúdo | Um script chamado "gastos" não roda por engano |
 | Instalar | WinGet, só o repositório oficial. O código do instalador é conferido pelo próprio WinGet | Nada é baixado de site achado na hora |
 

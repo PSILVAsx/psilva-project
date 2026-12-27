@@ -41,7 +41,7 @@
   <!-- Peças de depuração, de design e de Linux que o publish autocontido copia sem necessidade. -->
   <Target Name="SlimPublish" AfterTargets="ComputeResolvedFilesToPublishList">
     <PropertyGroup>
-      <Unneeded>;System.Windows.Forms.Design;System.Windows.Forms.Design.Editors;System.Design;System.Drawing.Design;Microsoft.DiaSymReader.Native.amd64;mscordaccore;mscordbi;libMonoPosixHelper;MonoPosixHelper;Mono.Posix.NETStandard;Microsoft.VisualBasic;Microsoft.VisualBasic.Core;Microsoft.VisualBasic.Forms;createdump;System.Linq.AsyncEnumerable;System.DirectoryServices;Microsoft.CSharp;System.Threading.Tasks.Dataflow;System.Security.Cryptography.Xml;System.IO.Packaging;System.Diagnostics.EventLog.Messages;</Unneeded>
+      <Unneeded>;System.Windows.Forms.Design;System.Windows.Forms.Design.Editors;System.Design;System.Drawing.Design;Microsoft.DiaSymReader.Native.amd64;mscordaccore;mscordbi;libMonoPosixHelper;MonoPosixHelper;Mono.Posix.NETStandard;Microsoft.VisualBasic;Microsoft.VisualBasic.Core;Microsoft.VisualBasic.Forms;createdump;clrgc;clrgcexp;clretwrc;msquic;System.Security.Cryptography.Pkcs;System.Net.Mail;System.Net.HttpListener;Microsoft.Win32.Registry.AccessControl;System.Linq.AsyncEnumerable;System.DirectoryServices;Microsoft.CSharp;System.Threading.Tasks.Dataflow;System.Security.Cryptography.Xml;System.IO.Packaging;System.Diagnostics.EventLog.Messages;</Unneeded>
     </PropertyGroup>
     <ItemGroup>
       <_Slim Include="@(ResolvedFileToPublish)" Condition="$(Unneeded.Contains(';%(Filename);')) or '%(Extension)' == '.xml' or $([System.String]::Copy('%(Filename)').StartsWith('mscordaccore_'))" />

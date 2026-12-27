@@ -37,6 +37,9 @@ Diga **"Aura, baixa o cérebro"** e confirme. São 5,8 GB, e o andamento aparece
 | "Me lembra de beber água daqui a dois minutos" | Avisa na hora |
 | "Resume o meu dia" | Lembretes e notícias |
 | "Começa a ata", fale umas frases, "Aura, encerra a ata" | Um resumo e um arquivo na pasta `Atas` |
+| Copie um texto e diga "Aura, resume o que eu copiei" | Um resumo |
+| "Resume o documento" e uma palavra do nome de um PDF seu | Acha, lê e resume |
+| "Quanto espaço você ocupa?" | Cada parte, em gigabytes |
 | "Modo foco por cinco minutos" | Avisa no fim |
 
 ## 4. Medir

@@ -32,6 +32,9 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `aura.help` | O que ela sabe fazer | Só leitura |
 | `session.end` | Encerra a conversa | Só leitura |
 | `ui.clear`, `ui.remove`, `ui.mode`, `ui.captions` | Tela | Reversível |
+| `document.read` | Lê um documento ou o texto copiado, para o cérebro responder | Leitura |
+| `text.copy` | Copia a última resposta | Reversível |
+| `aura.space` | Quanto ela ocupa, e limpa as próprias sobras | Reversível |
 | `vocabulary.learn`, `vocabulary.forget` | Aprende e esquece expressões suas | Reversível |
 | `voice.choose` | Troca a voz dela | Reversível |
 | `volume.read` | Diz o volume | Só leitura |

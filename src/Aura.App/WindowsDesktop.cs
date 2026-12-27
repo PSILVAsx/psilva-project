@@ -246,6 +246,13 @@ public sealed class WinGet : IPackageManager
     }
 }
 
+/// <summary>A área de transferência, lida ou escrita só quando a pessoa pede.</summary>
+internal sealed class WindowsClipboard : Aura.Core.Documents.IClipboard
+{
+    public string? Read() => Sta.RunAsync(() => { try { return Clipboard.ContainsText() ? Clipboard.GetText() : null; } catch (System.Runtime.InteropServices.ExternalException) { return null; } }).GetAwaiter().GetResult();
+    public void Write(string text) => Sta.RunAsync(() => { Clipboard.SetDataObject(text, true, 5, 100); return true; }).GetAwaiter().GetResult();
+}
+
 /// <summary>Partes do Windows que só funcionam em uma thread com "apartment" próprio.</summary>
 internal static class Sta
 {

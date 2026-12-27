@@ -8,7 +8,7 @@ public sealed record FoundFile(string Path, bool IsFolder, DateTime Modified, lo
 public sealed record FileQuery(string? Name, string? Kind, string? When);
 
 /// <summary>
-/// Procura pelo nome, tipo e data nas pastas pessoais. Lê só nomes e datas: nunca o conteúdo.
+/// Procura pelo nome, tipo e data nas pastas pessoais. Lê só nomes e datas; o conteúdo é com DocumentReader, e só do arquivo pedido.
 /// Não mantém índice, para não gastar disco nem processador em segundo plano.
 /// </summary>
 public sealed class FileFinder(IReadOnlyList<string> roots, TimeProvider clock)

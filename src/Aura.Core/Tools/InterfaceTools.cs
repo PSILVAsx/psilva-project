@@ -16,7 +16,7 @@ public sealed class DelegateTool(ToolDefinition definition, Func<ToolContext, Ca
 /// <summary>Comandos sobre a própria AURA: tela, conversa, relógio e vocabulário aprendido.</summary>
 public static class InterfaceTools
 {
-    public static IEnumerable<ITool> Create(IDisplay display, IShell shell, IVocabulary vocabulary, IIntentInterpreter interpreter, IVoiceChoice voices, TimeProvider clock, Func<string, string?>? leaving = null)
+    public static IEnumerable<ITool> Create(IDisplay display, IShell shell, IVocabulary vocabulary, IIntentInterpreter interpreter, IVoiceChoice voices, TimeProvider clock, Func<string, string?>? leaving = null, Func<bool>? thinks = null)
     {
         static ToolResult Quiet() => new(true, "");
 
@@ -75,7 +75,8 @@ public static class InterfaceTools
             c =>
             {
                 string phrase = c.Text("phrase")!, meaning = c.Text("meaning")!;
-                if (interpreter.Interpret(meaning, c.Language) is not { } target || target.Tool.StartsWith("vocabulary.", StringComparison.Ordinal))
+                // Com o cérebro, o significado não precisa ser um comando conhecido: ele recebe a lição e interpreta.
+                var target = interpreter.Interpret(meaning, c.Language); if (target is null ? thinks?.Invoke() != true : target.Tool.StartsWith("vocabulary.", StringComparison.Ordinal))
                     return new(false, c.Say($"Entendi a expressão, mas ainda não sei fazer: {meaning}.", $"I got the phrase, but I can't do this yet: {meaning}."));
                 vocabulary.Learn(phrase, meaning);
                 return new(true, c.Say($"Aprendido. Quando você disser {phrase}, eu entendo {meaning}.", $"Learned. When you say {phrase}, I'll understand {meaning}."));

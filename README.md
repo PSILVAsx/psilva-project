@@ -41,6 +41,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Onde fica Lisboa?", "tem farmácia perto de mim?", "rota até Campinas", "vai chover amanhã?" | Globo, lugares, rotas e tempo ([o que dizer](docs/14-mapa-e-mundo.md)) |
 | "Me lembra da daily todo dia útil às nove" | Avisa por voz na hora ([o que dizer](docs/16-lembretes.md)) |
 | "Começa a ata", "encerra a ata" | Anota a reunião em texto, sem gravar som, e resume decisões e tarefas ([como funciona](docs/22-atas-e-foco.md)) |
+| "Resume o contrato do fornecedor", "traduz o que eu copiei", "copia isso" | Lê PDF, Word, Excel e PowerPoint no seu computador ([como funciona](docs/23-documentos-e-aprendizado.md)) |
 | "Modo foco por 25 minutos", "me avisa se a placa passar de 80 graus" | Avisa por voz ([detalhes](docs/22-atas-e-foco.md)) |
 | "Bom dia, Aura", "o que eu tenho amanhã?" | Lembretes, tempo, quadro e notícias em poucas frases ([o que entra](docs/20-resumo-do-dia.md)) |
 | "Notícias do dia", "fala mais da segunda" | Lê as manchetes com a fonte ([o que dizer](docs/17-noticias.md)) |
@@ -63,6 +64,8 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Instala o VLC" | Lê nome, publicador e origem, e só instala com o seu "sim" |
 | "Usa a voz dois" | Troca a voz: 1, 2, 3 ou original |
 | "Quando eu disser *raio x*, entenda *diagnóstico completo*" | Aprende a expressão |
+| "Não, eu queria..." | Faz o certo e pergunta se deve aprender |
+| "Quanto espaço você ocupa?" | Mostra cada parte e limpa as sobras |
 | "Fecha o painel de discos", "Limpa a tela" | Tira da tela |
 | "Vira pop-up", "Vira janela", "Tela cheia", "Se esconde" | Muda a janela. Os mesmos comandos estão nos botões, que aparecem ao mexer o mouse |
 | "Liga as legendas" | Mostra por escrito o que foi dito |
@@ -72,7 +75,7 @@ Em inglês também: "Aura, how is my computer?"
 
 ## Privacidade
 
-O áudio nunca é gravado nem sai do computador. A internet só é usada para baixar os modelos na primeira vez e quando você pede para instalar um programa. A busca de arquivos lê só nomes e datas, nunca o conteúdo. Tudo o que ela guarda fica em [uma pasta só](docs/05-armazenamento.md): no perfil do Windows ou, se o programa estiver em outro disco, ao lado dele.
+O áudio nunca é gravado nem sai do computador. A internet só é usada para baixar os modelos na primeira vez e quando você pede para instalar um programa. A busca de arquivos lê só nomes e datas; o conteúdo, só do documento que você mandar ler, sem sair do computador. Tudo o que ela guarda fica em [uma pasta só](docs/05-armazenamento.md): no perfil do Windows ou, se o programa estiver em outro disco, ao lado dele.
 
 ## Para quem desenvolve
 
@@ -105,6 +108,7 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Diagramas por voz](docs/15-diagramas.md) | [Lembretes com hora](docs/16-lembretes.md) |
 | [Notícias do dia](docs/17-noticias.md) | [Cuidar do computador](docs/18-cuidar-do-computador.md) |
 | [Trello e Jira](docs/19-trello-e-jira.md) | [Resumo do dia](docs/20-resumo-do-dia.md) |
-| [Atas, foco e avisos](docs/22-atas-e-foco.md) | [Teste no seu PC](docs/21-teste-no-pc.md) |
+| [Atas, foco e avisos](docs/22-atas-e-foco.md) | [Documentos, aprendizado e espaço](docs/23-documentos-e-aprendizado.md) |
+| [Teste no seu PC](docs/21-teste-no-pc.md) | |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).

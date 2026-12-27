@@ -97,6 +97,14 @@ public sealed class LocalBrain : IMind, IMinutesWriter, IDrafter, ILanguageModel
         catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao concluir: " + e.Message); return null; }
     }
 
+    public async Task<ToolResult?> StudyAsync(Utterance heard, Aura.Core.Documents.Reading reading, CancellationToken cancellation)
+    {
+        if (!_store.Installed || _store.Progress is not null) return null;
+        _lastUse = _clock.GetUtcNow();
+        try { return await _mind.StudyAsync(heard, reading, cancellation); }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao ler o documento: " + e.Message); return new(false, Lang.Pick(heard.Language, "Achei o documento, mas meu cérebro local não respondeu. O detalhe está no registro.", "I found the document, but my local brain didn't respond. The detail is in the log.")); }
+    }
+
     public async Task<MinutesNotes?> DigestAsync(string transcript, string language, CancellationToken cancellation)
     {
         if (!_store.Installed || _store.Progress is not null) return null;
@@ -127,9 +135,10 @@ public sealed class LocalBrain : IMind, IMinutesWriter, IDrafter, ILanguageModel
         {
             Prepared Done(bool ok, string pt, string en) => Prepared.Done(new(ok, c.Say(pt, en)));
             if (_store.Progress is { } p) return Task.FromResult(Done(true, $"Já estou baixando, {p * 100:0}%.", $"Already downloading, {p * 100:0}%."));
-            if (_store.Installed) return Task.FromResult(Done(true, "Meu cérebro já está instalado.", "My brain is already installed."));
+            if (_store is { Installed: true, Outdated: false }) return Task.FromResult(Done(true, "Meu cérebro já está instalado.", "My brain is already installed."));
             if (!_store.HasRoom()) return Task.FromResult(Done(false, $"Não há espaço livre suficiente no disco. O cérebro ocupa {size.Replace('.', ',')} GB e o Windows precisa de folga.", $"There isn't enough free disk space. The brain takes {size} GB and Windows needs some room."));
-            return Task.FromResult(Prepared.Ask(new(c.Say($"Para conversar sobre isso eu preciso do meu cérebro local. São {size.Replace('.', ',')} GB, de graça, e depois funciona sem internet. Baixo agora?", $"To talk about that I need my local brain. It's {size} GB, free, and works offline afterwards. Download it now?"), _ =>
+            var saved = $"{_store.Savings / 1e9:0.0}";
+            return Task.FromResult(Prepared.Ask(new(_store.Outdated ? c.Say($"Há uma versão mais leve do meu cérebro. Baixo {size.Replace('.', ',')} GB, apago a antiga e sobram {saved.Replace('.', ',')} GB a mais no disco. Troco agora?", $"There's a lighter version of my brain. I'd download {size} GB, delete the old one and free {saved} GB. Switch now?") : c.Say($"Para conversar sobre isso eu preciso do meu cérebro local. São {size.Replace('.', ',')} GB, de graça, e depois funciona sem internet. Baixo agora?", $"To talk about that I need my local brain. It's {size} GB, free, and works offline afterwards. Download it now?"), _ =>
             {
                 _download = Task.Run(DownloadAsync);
                 return Task.FromResult(new ToolResult(true, c.Say("Baixando. Pode continuar usando o computador; o andamento aparece na tela.", "Downloading. You can keep using the computer; progress is on screen.")));
@@ -165,7 +174,8 @@ public sealed class LocalBrain : IMind, IMinutesWriter, IDrafter, ILanguageModel
             var work = _store.InstallAsync(_stop.Token);
             for (var shown = -1; !work.IsCompleted; await Task.WhenAny(work, Task.Delay(1000)))
                 if ((int)((_store.Progress ?? 0) * 100) is var percent && percent != shown) Notice?.Invoke($"Baixando o cérebro: {shown = percent}%");
-            await work; Notice?.Invoke("Cérebro baixado. Lendo as instruções pela primeira vez.");
+            await work; await _server.ReleaseAsync(_stop.Token); if (_store.Tidy() is > 0 and var freed) _log($"Espaço liberado: {freed / 1_000_000} MB");
+            Notice?.Invoke("Cérebro baixado. Lendo as instruções pela primeira vez.");
             await Ready();
             Notice?.Invoke("Cérebro pronto. Pode me chamar.");
             await Task.Delay(8000, _stop.Token); Notice?.Invoke("");

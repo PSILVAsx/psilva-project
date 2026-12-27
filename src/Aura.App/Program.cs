@@ -1,6 +1,7 @@
 using Aura.Core;
 using Aura.Core.Assistant;
 using Aura.Core.Display;
+using Aura.Core.Tools;
 using Aura.Voice;
 
 namespace Aura.App;
@@ -162,6 +163,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
         try
         {
             Log.Write($"AURA {typeof(Program).Assembly.GetName().Version} em {WindowsVersion.Describe()}");
+            if (await Task.Run(() => SpaceTools.TrimBrowser(Path.Combine(Settings.Folder, "tela")) + Composition.BrainFiles.Tidy()) is > 1_000_000 and var freed) Log.Write($"Espaço liberado: {freed / 1_000_000} MB");
             await _window.LoadAsync(Path.Combine(Composition.Resources, "ui"));
             _window.Send(new CaptionsMessage(_settings.Captions));
             if (!await InstallModelsAsync()) { ExitThread(); return; }

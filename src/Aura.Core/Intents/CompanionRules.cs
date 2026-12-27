@@ -8,6 +8,10 @@ public sealed partial class IntentRouter
     private static readonly Rule[] Companion =
     [
         R("session.repeat", @"^(?:(?:pode )?(?:repet[ei]\w*|fal[ae] de novo|diz de novo|diga de novo|repeat|say (?:that|it) again)(?: (?:isso|ai|de novo|o que (?:voce|vc) (?:disse|falou)|a ultima|that))*|(?:o )?que (?:foi que )?(?:e que )?(?:voce|vc) (?:disse|falou)|what did you say)$"),
+        R("aura.space", @"^(?:quanto (?:(?:de |em |no )?(?:espaco|disco) )*(?:e que )?(?:voce|vc|a aura) (?:ocupa|gasta|usa|consome)|how much (?:disk )?space do you (?:use|take)(?: up)?)(?: (?:de |em |no |do )?(?:espaco|disco|disk))?$"),
+        R("text.copy", @"^(?:pode )?(?:copi[ae]r?|copy) (?:(?:isso|isto|ai|a|essa|sua|o|esse|this|that|the|your|ultima|last) ?)*(?:resposta|texto|mensagem|answer|text|message)?(?: (?:ai|pra eu colar|para eu colar|so i can paste it))?$"),
+        // "Resume o que eu copiei" não deixa dúvida; o resto, com nome de arquivo no meio, o cérebro entende melhor.
+        R("document.read", @"^(?:resum\w*|expliq\w*|explic\w*|le|leia|ler|analis\w*|traduz\w*|traduza|summari[sz]e|explain|read|translate) (?:(?:pra mim|o|the|esse|este|this) )*(?:que (?:eu )?copiei|texto (?:que (?:eu )?)?copi(?:ei|ado)|text i copied|copied text|what i copied)(?: .*)?$", _ => new() { ["from"] = "copied" }),
         // "Para de falar" encerra a fala e a conversa; o som do computador é outra coisa.
         R("session.end", @"^(?:(?:pode )?(?:par[ae]|parar) de falar|(?:pode )?parar|cala (?:a |essa )?boca|(?:fica|fique) quiet[oa]|chega(?: disso)?|ja (?:chega|deu)|valeu (?:demais|mesmo|aura)|muito obrigad[oa](?: mesmo)?|obrigad[oa] (?:mesmo|por enquanto)|(?:be quiet|shut up|stop talking))$"),
         R("mic.off", @"^(?:desl?ig\w*|desativ\w*|mut\w*|silenci\w*|fech\w*|turn off|disable|mute) (?:o |seu |the |your )*(?:microfone|mic|microphone)$|^(?:par[ae] de|nao) me (?:ouvir|escutar)$"),

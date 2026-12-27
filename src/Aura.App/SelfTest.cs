@@ -158,6 +158,15 @@ internal static class SelfTest
             }
             finally { try { Directory.Delete(locked, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
         }, required: Environment.GetEnvironmentVariable("CI") is not null);
+        Step("Copiar, colar e ler", () =>
+        {
+            // Lê o que estava copiado antes e devolve no fim: o teste também roda no computador da pessoa.
+            var paper = new WindowsClipboard(); var before = paper.Read(); paper.Write("ação de teste"); var back = paper.Read(); if (before is not null) paper.Write(before);
+            if (back != "ação de teste") throw new InvalidOperationException($"Voltou '{back}'.");
+            var file = Path.Combine(folder, "documento.pdf"); var b = new UglyToad.PdfPig.Writer.PdfDocumentBuilder(); b.AddPage(595, 842).AddText("Entrega em 20 de janeiro", 12, new(50, 700), b.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica)); File.WriteAllBytes(file, b.Build());
+            return Aura.Core.Documents.DocumentReader.Read(file, default).Text;
+        });
+        Say("Espaço da AURA", string.Join("; ", Composition.Parts.Select(p => $"{p.Portuguese}: {p.Bytes / 1_000_000} MB")));
         Step("Testar microfones", () => { using var form = new MicrophoneForm(""); form.Show(); Application.DoEvents(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-microfones.png")); return $"{form.Width}x{form.Height}, {WasapiMicrophone.Devices().Count} aparelhos"; });
         Step("Botões do pop-up", () => string.Join(", ", new[] { "day", "news", "pc" }.Select(b => new Aura.Core.Intents.IntentRouter().Interpret(AuraContext.Phrase(b), Lang.Portuguese)?.Tool ?? throw new InvalidDataException(b))));
         Step("Cofre da chave da voz", () =>
