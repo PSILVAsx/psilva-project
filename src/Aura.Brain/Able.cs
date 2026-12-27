@@ -13,7 +13,7 @@ internal static partial class Able
     [
         (Copied(), "document.read", "Você consegue ler o que a pessoa copiou: document.read com from copied. Não peça para ela colar."),
         (Screen(), "document.read", "Você consegue ler o que está na tela dela agora: document.read com from screen. Mensagem, aviso ou erro que apareceu está na tela. Não peça para ela ditar."),
-        (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
+        (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Resumir, explicar ou dizer o que consta é ler. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
         (Item(), "work.move", "Item com código é do quadro de trabalho. Se ela conta que começou, terminou ou travou nele, use work.move; se pergunta, use work.show."),
         (Mine(), "document.read", "Números da empresa dela não estão na internet nem na sua cabeça. Se não estão no que você guardou, diga que não tem esse dado e ofereça ler uma planilha ou documento."),
         (Board(), "work.advise", "Mostrar cartões é work.show. Riscos, prazo, prioridade ou o que dizer sobre o quadro é análise: work.advise."),

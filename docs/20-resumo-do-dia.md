@@ -6,6 +6,7 @@
 |---|---|---|
 | Lembretes | Do seu computador | Sempre |
 | Tempo | Open-Meteo | Se você contou onde mora: "eu moro em…" |
+| Agenda: compromissos e choques de horário | Google ou Outlook | Se uma agenda estiver conectada ([24](24-agenda-email-teams.md)) |
 | Quadro: aberto, atrasado e parado | Trello ou Jira | Se um deles estiver conectado |
 | Notícias: a principal na voz, três na tela | Os mesmos jornais de [Notícias do dia](17-noticias.md) | Hoje, não amanhã |
 

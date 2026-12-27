@@ -12,7 +12,8 @@ namespace Aura.Core.Day;
 /// <param name="run">O executor. Só recebe consultas de <see cref="Finding.Sources"/>.</param>
 /// <param name="home">Se a pessoa contou onde mora; sem isso, não há tempo a dizer.</param>
 /// <param name="board">Se há Trello ou Jira conectado.</param>
-public sealed class DayTools(ReminderBook book, Func<ToolCall, string, CancellationToken, Task<ToolResult>> run, Func<bool> home, Func<bool> board, TimeSpan? patience = null)
+/// <param name="calendar">Se há uma agenda conectada.</param>
+public sealed class DayTools(ReminderBook book, Func<ToolCall, string, CancellationToken, Task<ToolResult>> run, Func<bool> home, Func<bool> board, TimeSpan? patience = null, Func<bool>? calendar = null)
 {
     private const int Most = 5, Stories = 3;
     private readonly TimeSpan _patience = patience ?? TimeSpan.FromSeconds(8);
@@ -20,7 +21,7 @@ public sealed class DayTools(ReminderBook book, Func<ToolCall, string, Cancellat
 
     public IEnumerable<ITool> Create()
     {
-        yield return new DelegateTool(new("day.brief", "resumir como está ou como fica o dia da pessoa, hoje ou amanhã: lembretes, tempo, quadro de trabalho e notícias", Risk.Network)
+        yield return new DelegateTool(new("day.brief", "resumir como está ou como fica o dia da pessoa, hoje ou amanhã: agenda, lembretes, tempo, quadro de trabalho e notícias", Risk.Network)
         { Parameters = [new("day", "qual dia") { Allowed = ["today", "tomorrow"] }, new("hello", "a frase foi só um bom dia", ParameterKind.Flag)], Timeout = TimeSpan.FromSeconds(30) }, BriefAsync);
     }
 
@@ -32,12 +33,14 @@ public sealed class DayTools(ReminderBook book, Func<ToolCall, string, Cancellat
         if (!tomorrow) _greeted = today;
 
         List<string> missing = []; var weather = home() ? PartAsync(new("weather.now", new Dictionary<string, object> { ["day"] = tomorrow ? "tomorrow" : "today" }), c.Say("o tempo", "the weather")) : None;
+        var meetings = calendar?.Invoke() == true ? PartAsync(new("calendar.show", new Dictionary<string, object> { ["day"] = tomorrow ? "tomorrow" : "today" }), c.Say("a agenda", "your calendar")) : None;
         // As notícias vêm depois do quadro: a última lista lida é a que "abre a segunda" usa, e só as notícias aparecem numeradas.
         var work = board() ? PartAsync(new("work.advise"), c.Say("o quadro", "the board")) : None; await work;
-        var news = tomorrow ? None : PartAsync(new("news.today"), c.Say("as notícias", "the news")); await Task.WhenAll(weather, news);
+        var news = tomorrow ? None : PartAsync(new("news.today"), c.Say("as notícias", "the news")); await Task.WhenAll(weather, news, meetings);
 
         var due = book.All.Where(r => DateOnly.FromDateTime(r.At) == day).ToArray(); List<string> said = []; List<Block> blocks = [];
         if (!tomorrow) said.Add(Hello(c, now));
+        if (await meetings is { } plan) { said.Add(plan.Speech); if (plan.Panel is { } p) blocks.AddRange(p.Blocks); }
         var when = tomorrow ? c.Say("amanhã", "tomorrow") : c.Say("hoje", "today"); string Hour(Reminder r) => SpokenWhen.Spoken(r.At, now, c.Language, false); string What(Reminder r) => r.Text.Length > 0 ? r.Text : c.Say("um aviso sem assunto", "a reminder with no subject");
         said.Add(due.Length switch
         {

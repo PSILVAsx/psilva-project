@@ -192,14 +192,21 @@ internal static class SelfTest
             var sample = new SpeechAccount(new string('x', 32), "brazilsouth"); SpeechKey.Save(sample); var read = SpeechKey.Load(); SpeechKey.Delete();
             return read == sample && SpeechKey.Load() is null ? "guarda, lê e apaga" : throw new InvalidOperationException("a chave lida não é a guardada");
         });
-        Step("Janelas do Trello e do Jira", () =>
+        Step("Janelas do Trello, do Jira e da agenda", () =>
         {
-            foreach (var (name, form) in new (string, Form)[] { ("trello", new TrelloForm()), ("jira", new JiraForm()) })
+            foreach (var (name, form) in new (string, Form)[] { ("trello", new TrelloForm()), ("jira", new JiraForm()), ("agenda", new CalendarForm()) })
                 using (form) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, $"tela-{name}.png")); form.Hide(); }
             if (WorkKeys.Trello() is not null || WorkKeys.Jira() is not null) return "já existe uma chave; não mexi nela";
             var t = new Aura.Core.Work.TrelloAccount(new string('a', 32), new string('b', 64)); var j = new Aura.Core.Work.JiraAccount("teste.atlassian.net", "teste@example.com", new string('c', 192), null, "eu"); WorkKeys.Save(t); WorkKeys.Save(j);
             try { if (WorkKeys.Trello() != t || WorkKeys.Jira() != j) throw new InvalidOperationException("a chave lida não é a guardada"); } finally { WorkKeys.Delete("trello"); WorkKeys.Delete("jira"); }
             return WorkKeys.Trello() is null && WorkKeys.Jira() is null ? "guarda, lê e apaga" : throw new InvalidOperationException("a chave não foi apagada");
+        });
+        Step("Endereço da agenda no cofre", () =>
+        {
+            if (WorkKeys.Calendars().Count > 0) return "já existe uma agenda; não mexi nela";
+            var a = Aura.Core.Calendars.CalendarAccount.Of("https://calendar.google.com/calendar/ical/teste%40example.com/private-" + new string('a', 32) + "/basic.ics")!; WorkKeys.Save(a);
+            try { if (WorkKeys.Calendars() is not [var read] || read != a) throw new InvalidOperationException("o endereço lido não é o guardado"); } finally { WorkKeys.Delete("google"); }
+            return WorkKeys.Calendars().Count == 0 ? "guarda, lê e apaga" : throw new InvalidOperationException("o endereço não foi apagado");
         });
         Step("Janela da medição", () => { using var form = new ExamForm((_, _) => Task.FromResult("")); form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-medir.png")); form.Hide(); return $"{form.Width}x{form.Height}"; });
         Window(folder);

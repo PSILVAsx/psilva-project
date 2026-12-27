@@ -35,7 +35,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Companion, .. Reminding, .. Briefing, .. Working, .. Reading, .. Caring, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
+    private static Rule[] All => _all ??= [.. Companion, .. Reminding, .. Briefing, .. Scheduling, .. Working, .. Reading, .. Caring, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
 
     private static readonly Rule[] Own =
     [

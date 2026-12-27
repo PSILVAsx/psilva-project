@@ -33,6 +33,7 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 | Instalar | Um pacote do repositório oficial do WinGet, depois de ler nome, publicador e origem | Outras origens; pacote sem publicador ou sem origem é recusado sem perguntar |
 | Limpar | Nada: a lista de pastas está no código ([18](18-cuidar-do-computador.md)) | Seus documentos, Downloads, senhas |
 | Desinstalar | Um programa da lista do Windows, depois de ler nome e fabricante | Drivers, antivírus e peças do sistema |
+| Agenda | Só ler, com o endereço secreto que você colou. Entrar na reunião abre só Teams, Meet, Zoom ou Webex ([24](24-agenda-email-teams.md)) | Marcar, mudar, recusar ou apagar compromisso |
 | Trello e Jira | Criar e mover, um "sim" por pedido ([19](19-trello-e-jira.md)) | Apagar, arquivar, comentar, convidar pessoas |
 
 Mover, renomear e apagar arquivos seus não existem nesta versão. Pedir isso recebe "ainda não sei fazer".

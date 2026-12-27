@@ -118,8 +118,10 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         {
             var usable = Usable();
             var ask = Request(heard, usable, deep: false); var held = false;
+            // Sobre arquivo, tela ou texto copiado, espera a resposta inteira: a negação às vezes vinha só na segunda frase, já falada a primeira.
+            var careful = Able.Reads(heard.Text) && usable.Any(t => t.Name == "document.read");
             // "Posso abrir para você, quer que eu abra?" no lugar de abrir: a fala é segurada e ele escolhe de novo, avisado de que a ação existe.
-            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
+            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held && !careful) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
             // Negou ou só ofereceu ler: escolhe entre ler e procurar, sem poder responder outra vez que não consegue.
             if (!flow.Started.IsCompleted && read.Thought.Answer is { } blind && Blind(heard.Text, blind.Speech) && usable.Where(t => t.Name is "document.read" or "files.find").ToArray() is { Length: > 0 } reading)
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + ReadIt)], Schema = new JsonObject { ["anyOf"] = new JsonArray([.. reading.Select(Action)]) } }, null, flow.Token), heard.Language, usable);
@@ -144,7 +146,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private const string ReadIt = "\n[Você consegue. Quer saber o que está dentro: document.read, com from copied, screen ou file. Quer só achar onde está: files.find. Em name, só a palavra que identifica o arquivo.]";
     /// <summary>O pedido é sobre algo que ela lê, e a fala nega ou só oferece ler.</summary>
     internal static bool Blind(string said, string speech) => Able.Reads(said) && Denying().IsMatch(speech);
-    [GeneratedRegex(@"\bnão (?:tenho|possuo) (?:como|acesso)\b|\b(?:consigo|posso|quer que eu|I can|I can't|I cannot)(?: (?:te|tentar|try to))* (?:ler|leia|acess\w+|abr\w+|procur\w+|busc\w+|busqu\w+|enxergar|ver o que|read|access|open|look for)\b|\bnão consigo ver\b|\bpreciso (?:ver|ler) o que\b|\bI don't have access\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\bnão (?:tenho|possuo) (?:como|acesso)\b|\bnão (?:sei|sabe|leio|lê|consegue) (?:ler|arquivos|a tela|o que)\b|\b(?:consigo|posso|quer que eu|I can|I can't|I cannot)(?: (?:te|tentar|try to))* (?:ler|leia|acess\w+|abr\w+|procur\w+|busc\w+|busqu\w+|enxergar|ver o que|read|access|open|look for)\b|\bnão consigo ver\b|\bpreciso (?:ver|ler) o que\b|\bI don't have access\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Denying();
     private const string WriteIt = "\n[Escreva agora, já nesta resposta, com o conteúdo inteiro em points. Se faltar um detalhe, suponha o mais comum e diga o que supôs. Não anuncie que vai escrever nem pergunte antes.]";
 
@@ -264,6 +266,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private static readonly (string Tool, string About)[] Known =
     [
         ("system.overview", @"\b(?:meu|minha|esse|essa|este|esta|nesse|nessa|neste|nesta|desse|dessa|no meu|my|this) (?:pc|computador|máquina|notebook|note|disco|ssd|hd|processador|placa de vídeo|computer|machine|laptop|disk)\b|\b(?:o|do|no) (?:pc|computador|disco|ssd|hd|processador)\b|\bcab\w+\b.*\b(?:gigas?|gigabytes?|gb|teras?)\b"),
+        ("calendar.show", @"\b(?:minhas? (?:agenda|reuni(?:ão|ões)|compromissos)|(?:meu|próximo|tenho) (?:compromisso|reunião)|horários? livres?|my (?:calendar|meetings?))\b"),
         ("day.brief", @"\b(?:meu dia|minha (?:agenda|semana)|my (?:day|week))\b|\b(?:eu|i)\b.*\b(?:primeiro|começ\w+|first|start)\b.*\b(?:hoje|agora|amanhã|today|now)\b|\bpor onde (?:eu )?começ\w+ (?:hoje|o dia)\b"),
         ("work.advise", @"\b(?:quadro|board)\b|\b(?:no|do|meu|in|on|my) (?:trello|jira)\b"),
         ("weather.now", @"\b(?:com esse tempo|previsão|chov\w+|chuva|guarda-chuva|casaco|weather|rain|umbrella)\b"),

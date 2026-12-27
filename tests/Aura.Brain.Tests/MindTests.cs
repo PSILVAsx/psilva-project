@@ -38,6 +38,13 @@ public class MindTests
     public void NoticesWhenItDeniesReading(string said, string speech, bool blind) => Assert.Equal(blind, LocalMind.Blind(said, speech));
 
     [Fact]
+    public async Task AnAnswerAboutAFileIsStillSpoken()
+    {
+        ToolDefinition[] with = [.. Tools, new("document.read", "ler", Risk.ReadOnly)]; var m = new Model("""{"tool":"answer","speech":"O contrato obriga. A proposta só oferece.","title":"","points":[]}""");
+        var t = await new LocalMind(m, () => with, Time).ThinkAsync(new("qual a diferença entre contrato e proposta", "pt"), _ => { }, default); Assert.Equal("O contrato obriga. A proposta só oferece.", t.Answer!.Speech); Assert.Null(t.Answer.Flow); Assert.Single(m.Seen);
+    }
+
+    [Fact]
     public async Task DenyingToReadBecomesReading()
     {
         ToolDefinition[] with = [.. Tools, new("document.read", "ler", Risk.ReadOnly) { Parameters = [new("name", "nome")] }];

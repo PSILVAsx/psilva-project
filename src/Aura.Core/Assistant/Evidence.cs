@@ -14,7 +14,7 @@ public sealed record Finding(string Tool, string Text)
     public static readonly IReadOnlySet<string> Sources = new HashSet<string>(StringComparer.Ordinal)
     {
         "system.overview", "system.temperature", "system.processes", "system.disks", "system.incidents", "system.diagnose", "system.security", "programs.review", "windows.list",
-        "reminder.list", "day.brief", "project.summary", "work.advise", "weather.now", "news.today", "web.lookup",
+        "reminder.list", "calendar.show", "day.brief", "project.summary", "work.advise", "weather.now", "news.today", "web.lookup",
     };
     public static bool Allowed(ToolDefinition tool) => tool.Risk is Risk.ReadOnly or Risk.Network && Sources.Contains(tool.Name);
 
