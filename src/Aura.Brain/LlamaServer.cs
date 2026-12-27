@@ -34,7 +34,7 @@ public sealed class LlamaServer : IDisposable
     public const int SharedLayers = 16;
     /// <summary>O modelo inteiro na placa: o mais rápido, e quase nada na memória comum. Pede uns 6,5 GB livres de vídeo.</summary>
     public const int AllLayers = 99;
-    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4), DeepPatience = TimeSpan.FromMinutes(8);
+    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(4), DeepPatience = TimeSpan.FromMinutes(8), FirstPatience = TimeSpan.FromMinutes(12);
     private readonly Process _process; private readonly HttpClient _http; private readonly Queue<string> _tail = new();
     private const string State = "estado"; private readonly string _stateFolder; private readonly string _model; private string? _ready;
 
@@ -126,8 +126,9 @@ public sealed class LlamaServer : IDisposable
 
     public async Task<string> CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(request.Reason ? DeepPatience : Patience);
-        try { if (!request.Aside) await PrepareAsync(request.Messages[0].Content, limit.Token); return await StreamAsync(request, partial, limit.Token); }
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); // Ler as instruções pela primeira vez, só com o processador, pode passar de quatro minutos; depois disso vem do disco. A espera da resposta conta à parte.
+        limit.CancelAfter(FirstPatience);
+        try { if (!request.Aside) await PrepareAsync(request.Messages[0].Content, limit.Token); limit.CancelAfter(request.Reason ? DeepPatience : Patience); return await StreamAsync(request, partial, limit.Token); }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
         // O motor guarda só dois pontos de volta, para gastar pouca memória. Em uma conversa o das instruções logo saía da lista,
         // e ele relia tudo (3.900 peças; 110 s no processador). Voltar do arquivo leva 80 ms: todo pedido recomeça dele.

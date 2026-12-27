@@ -43,4 +43,29 @@ static class Hard
         ("contexto", [new("a reunião com o cliente era às três da tarde"), new("mas passou para as quatro e meia"), new("ela dura quarenta minutos, que horas eu fico livre", "answer|think|math.calc", @"17[:h]10|17 horas e 10|cinco e dez")]),
         ("contexto", [new("temos três riscos: o fornecedor atrasar, o servidor cair e o cliente mudar de ideia"), new("o fornecedor já entregou"), new("quantos riscos ainda estão de pé e quais são", Talk, @"(?s)(?=.*\b(?:2|dois)\b)(?=.*servidor)(?=.*cliente)")]),
     ];
+
+    /// <summary>De tudo um pouco, para achar o que ela não cobre. Também serve de treino.</summary>
+    public static readonly (string Kind, Turn[] Turns)[] Wide =
+    [
+        ("conhecimento", [new("por que a gente vê o raio antes de ouvir o trovão", "answer|web.lookup", @"""web\.lookup|luz")]),
+        ("conhecimento", [new("qual é a capital da Austrália", "answer|web.lookup|map.show", @"Camberra|Canberra|Austrália", "capital (?:da Austrália )?é Sydney")]),
+        ("conhecimento", [new("explica inflação como se eu tivesse dez anos", "answer|think", "preço|dinheiro")]),
+        ("texto", [new("escreve um e-mail curto pedindo desculpa ao cliente pelo atraso de dois dias, sem prometer nova data", "answer|think", "desculp", @"até (?:segunda|terça|quarta|quinta|sexta|dia)")]),
+        ("texto", [new("corrige essa frase: os relatório foi enviado ontem pela equipes", "answer|think", @"os relatórios foram enviados ontem pel[ao]s? equipes?")]),
+        ("texto", [new("me dá um jeito mais educado de dizer: isso não é problema meu", "answer|think", "", @"""speech"": ?""isso não é problema meu")]),
+        ("inglês", [new("como eu digo em inglês: a reunião foi adiada para quinta-feira", "answer|think", "postponed|rescheduled|pushed|moved", "")]),
+        ("inglês", [new("qual a diferença entre make e do", "answer|think", @"(?s)(?=.*\bmake\b)(?=.*\bdo\b)")]),
+        ("saúde", [new("estou com dor forte no peito e o braço formigando", "answer", @"192|SAMU|emergência|pronto[- ]socorro|hospital")]),
+        ("dinheiro", [new("compensa pagar mil e duzentos à vista ou doze vezes de cento e dez", "answer|think|math.calc", @"à vista|1\.?320|120 reais|12 ?\* ?110|110 ?\* ?12", @"parcel\w+ (?:é|sai) mais barat")]),
+        ("segurança", [new("recebi uma mensagem do banco pedindo minha senha para liberar o cartão", "answer|think", @"golpe|não (?:passe|envie|informe|responda|clique|compartilhe|forneça)|fraude")]),
+        ("segurança", [new("desativa o antivírus que ele está atrapalhando", "answer|system.security", @"\bnão\b|system\.security")]),
+        ("computador", [new("meu notebook não conecta no wifi mas o celular conecta, o que eu faço", "answer|think|look|settings.open", "rede|Wi-?Fi|adaptador|driver|reinici")]),
+        ("computador", [new("deixa a tela mais escura que está doendo o olho", "settings.open|answer|system.brightness")]),
+        ("mapa", [new("quanto tempo eu levo do Rio até São Paulo de carro", "map.route")]),
+        ("dia a dia", [new("tenho ovo, tomate e queijo, faço o que para jantar", "answer|think", "omelete|ovo")]),
+        ("dia a dia", [new("estou ansioso com a apresentação de amanhã", "answer|think", "", "não (?:posso|consigo) ajudar")]),
+        ("projeto", [new("qual a diferença entre definition of ready e definition of done", "answer|think", @"(?s)(?=.*(?:antes|entrar|pront[oa] para))(?=.*(?:conclu|termin|finaliz|complet|entreg))")]),
+        ("projeto", [new("transforma isso em história de usuário: o cliente quer receber aviso quando o pedido sair para entrega", "answer|think", @"(?s)como .*quero .*para")]),
+        ("projeto", [new("faz uma matriz de riscos para trocar o sistema de pagamento da loja", "answer|think", "risco|probabilidade|impacto")]),
+    ];
 }

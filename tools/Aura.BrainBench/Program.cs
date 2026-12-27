@@ -224,10 +224,10 @@ if (part == "ata")
     }
     return;
 }
-if (part is "dificil" or "reserva")
+if (part is "dificil" or "reserva" or "detudo")
 {
     var good = 0; var total = 0; var number = 0; const System.Text.RegularExpressions.RegexOptions loose = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
-    foreach (var (kind, turns) in part == "reserva" ? Hard.Reserve : Hard.Practice)
+    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, _ => Hard.Practice })
     {
         number++; if (args.ElementAtOrDefault(3) is { } only_ && !only_.Split('|').Contains(number.ToString())) continue; mind.ForgetTalk();
         foreach (var turn in turns)
