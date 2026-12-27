@@ -249,7 +249,7 @@ internal static class SelfTest
             // Sozinho: rosto aceso no meio e nenhum texto. Com painel: letras claras no lugar que a página diz ter usado.
             double face = Share(core, .35, .65, .2, .75, 60), before = Share(core, place[0], place[1], place[2], place[3], 215), after = Share(panel, place[0], place[1], place[2], place[3], 215);
             var seen = $"{core.Width}x{core.Height}, {frames} quadros, rosto {face:P1}, texto antes {before:P2} e depois {after:P2}";
-            return frames > 0 && face > .10 && after > before + .0015 ? seen : throw new InvalidDataException("a tela não saiu como esperado: " + seen);
+            return frames > 0 && face > .05 && after > before + .0015 ? seen : throw new InvalidDataException("a tela não saiu como esperado: " + seen);
         });
     }
     /// <summary>Parte da área com pontos acima do brilho dado, medido no canal mais escuro (texto) ou no mais claro (rosto).</summary>

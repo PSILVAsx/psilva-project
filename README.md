@@ -2,7 +2,7 @@
 
 Assistente pessoal por voz para Windows. Roda no seu computador e sem custo. A única parte que pode usar a internet para falar é a voz William, opcional: envia só o texto da resposta, nunca o microfone.
 
-A tela começa vazia: só uma máscara de luz, com um visor no lugar dos olhos e uma onda no lugar da boca. Conforme você pergunta, os painéis nascem ao lado dela. Tudo por voz.
+A tela começa vazia: só uma máscara robótica feita de milhares de pontos minúsculos de energia, soltos no vazio, que vibram com a voz. Conforme você pergunta, os painéis nascem ao lado dela. Tudo por voz.
 
 ## Situação
 

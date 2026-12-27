@@ -1,127 +1,53 @@
-// O rosto da AURA: energia que se junta e sugere uma máscara, quase invisível e sem traço humano (WebGL 2).
+// O rosto da AURA: milhares de partículas minúsculas de energia, soltas no vazio, que se juntam em uma máscara (WebGL 2).
 //
-// Um arco de luz no lugar do olhar, um fio que ondula com a voz e um ponto na testa.
-// A onda é o nível de áudio de verdade (microfone ou fala).
-// Não há modelo 3D em arquivo: a forma é um relevo suave, resolvido na placa de vídeo.
+// Não há superfície, contorno nem cor sólida: só pontos. Os traços existem porque mais pontos correm por ali.
+// Ao falar, a voz sai da boca e atravessa o rosto: cada ponto se afasta conforme o volume de verdade (microfone ou fala).
+// A forma é desenho próprio: sobrancelha em V, olhos inclinados, placas no rosto e boca em lâminas.
 //
 // Custo: em espera desenha poucos quadros por segundo; com a janela oculta, nenhum.
 const V3 = '#version 300 es\nprecision highp float;\n';
-// A máscara. Não há contorno desenhado: correntes de luz seguem um relevo invisível, e é o caminho delas que sugere a forma.
-const CASCO_F = V3 + `
-in vec2 v; uniform mat3 uGira; uniform vec4 uGesto; uniform vec2 uMira; uniform float uT, uFase, uNivel, uPulso, uFino, uBrilho, uOlho, uAmbar, uNiveis[16];
-uniform vec3 uFrio, uLuz, uQuente; out vec4 cor;
-float acaso(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
-float bruma(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6. - 15.) + 10.);
-  return mix(mix(acaso(i), acaso(i + vec2(1., 0.)), f.x), mix(acaso(i + vec2(0., 1.)), acaso(i + 1.), f.x), f.y); }
-float nuvem(vec2 p){ return bruma(p)*.62 + bruma(p*2.07 + 7.3)*.38; }
-// Meia largura da máscara em cada altura: testa redonda, maçãs largas, queixo que afina sem quina.
-float largura(float y){ float t = clamp((y + 1.06)/2.10, 0., 1.); return 1.27*pow(t, .60)*pow(1. - t, .37); }
-float forma(vec2 p){ return p.y > 1.03 || p.y < -1.05 ? 2. : abs(p.x)/max(largura(p.y), .001); }
-float relevo(vec2 p){ float e = min(forma(p), 1.); return .62*sqrt(1. - e*e*.96) - .10*p.y*p.y; }
-float seda(float d, float w){ return exp(-d*d/(w*w)); }
+// Grupos: 0 traço, 1 pele, 2 olho, 3 boca, 4 órbita, 5 fuga (pontos que se soltam da borda).
+const PONTO_V = V3 + `
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aVai; layout(location=2) in vec4 aD;
+uniform vec2 uCentro, uEsc, uMira; uniform vec4 uGesto; uniform mat3 uGira; uniform float uT, uFase, uPx, uNivel, uPulso, uBrilho, uOlho, uAmbar, uFora, uNiveis[16]; uniform vec3 uFrio, uLuz, uQuente;
+out vec3 vCor;
 void main(){
-  vec2 t0 = (v - vec2(0., .035))/.80; vec3 olho = transpose(uGira)*vec3(0., 0., 7.5), d = normalize(transpose(uGira)*vec3(t0, 0.) - olho);
-  // Três passos bastam para achar o relevo: ele é suave.
-  vec3 p = olho + d*((.35 - olho.z)/d.z); for(int i = 0; i < 3; i++) p = olho + d*((relevo(p.xy) - olho.z)/d.z);
-  float x = abs(p.x), y = p.y, e = forma(p.xy), dentro = smoothstep(1.10, .93, e);
-  // A névoa que move tudo. É a mesma nos dois lados, para a máscara continuar simétrica; só um sopro a desfaz.
-  vec2 u = vec2(x, y); float t = uFase*.16, n1 = nuvem(u*2.1 + vec2(0., -t)), n2 = nuvem(u*3.4 + vec2(4.7 + n1*1.6, t*.7)), solto = nuvem(p.xy*1.5 + vec2(t*.5, 9.)) - .5;
-  float vivo = smoothstep(.30, .78, nuvem(u*1.7 + vec2(n2*.8, -t*1.7)));                         // onde a corrente está acesa agora
-  // Relevos do rosto, como declives e não como linhas: arco sobre o visor, maçãs, descida ao queixo.
-  float arco = y - (.36 - .16*x*x), maca = y - (-.02 - .62*(x - .20)), queixo = e - .60;
-  float desvio = .30*seda(arco, .16) + .24*seda(maca, .15)*smoothstep(.12, .34, x) - .26*seda(y + .46, .22)*seda(x, .30);
-  float veio = e*6.5 + desvio*1.5 + (n1 - .5)*1.5 + solto*.7;
-  // Correntes: névoa esticada ao longo do caminho, nunca uma linha inteira. Uma mais larga e uma fina por cima.
-  float larga = smoothstep(.42, .95, bruma(vec2(veio*1.25, y*.85 - uFase*.10))), fina = smoothstep(.55, 1., bruma(vec2(veio*3.6 + 11., y*1.5 - uFase*.22)));
-  float perto = smoothstep(.10, .85, e)*(1. - .35*smoothstep(.85, 1.05, e));                     // no meio quase nada: ali falam o visor e a voz
-  vec3 c = uFrio*(larga*.14*(.35 + vivo) + fina*(.25 + larga)*.26*vivo)*perto*dentro;
-  // A borda é uma aura larga que respira, mais densa de um lado e rala do outro.
-  float pele = seda(e - .985 - .035*(n2 - .5), .075), sopro = exp(-max(e - .97, 0.)*7.)*smoothstep(.86, 1.0, e);
-  c += uFrio*(pele*(.035 + .12*vivo) + sopro*.060*(.4 + n1))*smoothstep(-1.06, -.80, y)*smoothstep(1.04, .86, y);
-  // Volume: luz fraca do alto, que dá corpo sem mostrar superfície.
-  c += uFrio*(.018 + .040*seda(arco - .10, .24)*(1. - e*.5) + .040*seda(maca, .17)*smoothstep(.10, .40, x) + .020*n2)*dentro*dentro;
-  // Faíscas que sobem pelas correntes.
-  vec2 q = vec2(veio, y*5. - uFase*.55); float k = acaso(floor(q) + 3.1); vec2 qf = fract(q) - .5; c += uLuz*step(.93, k)*exp(-dot(qf*vec2(5., 7.), qf*vec2(5., 7.))*9.)*.22*perto*dentro*(.4 + uPulso + uNivel);
-  float onda = exp(-pow((y - 1.5 + mod(uT*.30, 5.))*3.6, 2.)); c *= 1. + .9*onda + .8*uPulso + .20*uNivel;     // de tempos em tempos a energia passa por ela
-  // Visor: um só arco de luz, que nasce do nada nas pontas. O foco se move: é para onde ela olha. Piscar o apaga por um instante.
-  float foco = uMira.x*9., curva = y - (.175 + .10*x*x) - .010*(n1 - .5), some = smoothstep(.50, .04, x)*(1. - .85*uGesto.x), junto = exp(-pow((p.x - foco)*3.1, 2.));
-  float corre = seda(p.x - .46*sin(uFase*.42), .12)*clamp(uAmbar - .5, 0., 1.)*.8;                // pensando, uma luz vai e volta
-  c += (mix(uFrio, uLuz, .35 + .45*junto)*seda(curva, .0085 + uFino*.7 + .010*junto*clamp(uOlho, 0., 1.5))*(.30 + .75*junto + corre) + uFrio*seda(curva, .055)*(.16 + .20*junto) + uFrio*seda(curva, .17)*.055)*some*uOlho;
-  // Voz: um fio que ondula. Em silêncio, só um brilho.
-  float a = min(x/.29, 1.), cai = (1. - a*a)*(1. - a*a), av = a*12., nivel = mix(uNiveis[int(av)], uNiveis[int(av) + 1], fract(av)); float b = y + .485, alt = cai*nivel*.062;
-  // Dois fios que se cruzam: lembra uma onda de som, e não uma boca.
-  float w1 = b - alt*sin(p.x*38. - uT*8.), w2 = b + alt*sin(p.x*31. + uT*6.5), linhas = seda(w1, .0052 + uFino*.7) + seda(w2, .0052 + uFino*.7)*.55;
-  c += (mix(uFrio, uLuz, .30 + .4*nivel)*linhas*(.10 + .62*nivel) + uFrio*seda(b, .045 + alt)*(.05 + .22*nivel))*cai;
-  // Centro da testa: um ponto de luz difusa.
-  vec2 h = vec2(p.x, y - .64); float pulsa = .72 + .28*sin(uT*1.3) + uPulso + uNivel*.5; c += (mix(uFrio, uLuz, .7)*exp(-dot(h, h)*1500.)*.55 + uFrio*exp(-length(h)*13.)*.20)*pulsa;
-  cor = vec4(c*uBrilho, .22*dentro*dentro);                                                  // por trás dela o fundo ainda se adivinha
-}`;
-
-// Poeira de luz em volta.
-const PO_V = V3 + `
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aD; uniform vec2 uCentro, uEsc; uniform float uT, uPx, uSopro; out float vB; out float vS;
-void main(){
-  float s = aD.z*6.2832; vec3 p = aPos*(1. + .10*uSopro) + .05*vec3(sin(uT*.55 + s), cos(uT*.43 + s*1.7), 0.);
-  vB = aD.x; vS = aD.z; gl_Position = vec4(uCentro + (p.xy*7.5/(7.5 - p.z)*.77 + vec2(0., .055))*uEsc, 0., 1.); gl_PointSize = uPx*aD.y;
-}`;
-const PO_F = V3 + `
-in float vB; in float vS; uniform float uT, uBrilho; uniform vec3 uFrio, uLuz; out vec4 cor;
-void main(){ float b = vB*uBrilho*smoothstep(.5, .1, length(gl_PointCoord - .5))*(.7 + .3*sin(uT*1.7 + vS*50.)); cor = vec4(mix(uFrio, uLuz, clamp(b, 0., 1.))*b, 0.); }`;
-
-// Anéis e marcas em volta.
-const ANEL_F = V3 + `
-in vec2 v; uniform float uT, uFase, uNivel, uPulso, uFino, uBrilho, uAmbar, uFora; uniform vec3 uFrio, uLuz, uQuente; out vec4 cor;
-const float G = .0174532925;
-float traco(float d, float w){ return smoothstep(w + uFino, w, abs(d)); }
-float arco(float r, float a, float R, float ini, float fim, float w, float giro){
-  float t = mod(a - (ini + giro*uFase)*G, 6.2831853); return traco(r - R, w)*step(t, fim*G); }
-float pica(float a, float n, float cheio, float giro){ return smoothstep(cheio, cheio - .12, abs(fract((a/G - giro*uFase)/360.*n) - .5)*2.); }
-float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return traco(length(q - d*clamp(dot(q, d)/dot(d, d), 0., 1.)), .0004); }
-float mais(vec2 p, vec2 o){ p = abs(p - o); return traco(min(p.x, p.y), .0005)*step(max(p.x, p.y), .013); }
-void main(){
-  float r = length(v), a = atan(v.y, v.x), sobe = 1. + .012*uNivel + .03*uPulso; vec3 c = vec3(0.);
-  float rr = r/sobe, forte = arco(rr, a, 1., -57., 294., .0021, 0.);
-  c += mix(uFrio, uLuz, .60)*forte*(.85 + .8*uNivel + uPulso);
-  float f = 0.;
-  f += arco(rr, a, .974, 95., 14., .019, 0.)*.30;
-  f += arco(rr, a, .958, 62., 46., .0009, 1.)*.55 + arco(rr, a, .958, 158., 74., .0009, -1.5)*.5;
-  f += arco(r, a, .905, -52., 206., .0006, -2.)*.36;
-  f += traco(r - .835, .0006)*.30;
-  f += traco(r - .775, .0008)*pica(a, 84., .62, 2.5)*.26;
-  f += traco(r - .700, .0012)*pica(a, 170., .40, -2.)*.16;
-  f += arco(rr, a, 1.066, 3., 36., .0009, 1.2)*.55;
-  f += traco(r - 1.23, .0004)*.13 + arco(r, a, 1.52, 100., 170., .0004, .5)*.09;
-  f += arco(r, a, .803, 12., 24., .009, 0.)*pica(a, 200., .42, 0.)*.42;
-  f += arco(r, a, .885, 196., 52., .0016, 3.)*pica(a, 210., .40, 3.)*.5;
-  f += traco(v.y, .0006)*step(.79, abs(v.x))*step(abs(v.x), 1.285)*(abs(v.x) > 1.03 ? pica(v.x*G*360., 40., .5, 0.) : 1.)*.45;
-  f += traco(v.x, .0004)*step(.86, abs(v.y))*step(abs(v.y), 1.)*.20;
-  f += (mais(v, vec2(-1.285, 0.)) + mais(v, vec2(1.285, 0.)) + mais(v, vec2(-1.09, .098)) + mais(v, vec2(1.07, -.066)))*.8;
-  f += (seg(v, vec2(-1.17, .375), vec2(-.56, .135)) + seg(v, vec2(.55, .165), vec2(.89, .352)))*.42;
-  f += (seg(v, vec2(.73, -.392), vec2(1.13, -.535)) + seg(v, vec2(-.73, -.392), vec2(-1.26, -.49)))*.26;
-  f *= mix(1., uFora, smoothstep(1.02, 1.05, r));                                  // com painéis, as marcas de fora somem
-  c += uFrio*f;
-  // Pontos quentes: três correm pelo anel, os outros marcam as ligações.
-  for(int i = 0; i < 9; i++){
-    float k = float(i), g = 0.; vec2 o;
-    if(i < 3){ float t = (i == 0 ? 159. : i == 1 ? 210.5 : -31.) + 5.*sin(uT*.13 + k*2.) + uFase*(i == 1 ? -1.2 : 1.6)*uAmbar;
-      t = -57. + 294.*abs(mod((t + 57.)/294., 2.) - 1.); t = 180. - t; o = sobe*vec2(cos(t*G), sin(t*G)); g = 1.; }
-    else o = i == 3 ? vec2(-.73, -.392) : i == 4 ? vec2(.73, -.392) : i == 5 ? vec2(-.80, -.455) : i == 6 ? vec2(-.885, -.25) : i == 7 ? vec2(.945, .04) : vec2(.785, .205);
-    float d = length(v - o), p = .75 + .25*sin(uT*(1.1 + .2*k) + k*2.4);
-    c += mix(uQuente, vec3(1.), .55)*smoothstep(mix(.0055, .0085, g) + uFino, .001, d)*p*1.5;
-    c += uQuente*(exp(-d*d*mix(3400., 1500., g))*mix(.45, .75, g) + .0005*g/(d*d + .0025))*p*(.6 + .6*uAmbar);
+  float s = aD.z, g = aD.w, h = fract(s*91.7), k = fract(s*413.3), b = aD.x, vida = 1.; vec3 p = aPos;
+  // Quanto da voz já chegou aqui: ela nasce na boca e corre para a testa e o anel.
+  float longe = min(length(p.xy - vec2(0., -.50))/1.75, .999)*14.99; int i = int(longe); float voz = mix(uNiveis[i], uNiveis[i + 1], fract(longe));
+  if(g > 3.5 && g < 4.5){                                                                        // órbita
+    float a = aVai.x + uFase*aVai.y, r = aVai.z*(1. + .03*uPulso) + voz*(.012 + .07*h*h*h); p = vec3(cos(a)*r, sin(a)*r, .10*sin(a*2. + s*6.));
+    b *= mix(1., uFora, smoothstep(1.04, 1.10, aVai.z)); b *= .55 + .45*sin(a*3. + s*2. + uT*.2); p.xy /= .80;
+  } else {
+    vec3 n = normalize(vec3(p.xy*vec2(1.2, .8), .35 + p.z));
+    if(g < .5){ float anda = fract(k + uFase*(.05 + .09*h)); p += aVai*(anda - .5); vida = smoothstep(0., .22, anda)*smoothstep(1., .78, anda); }   // corre pelo traço
+    if(g > 1.5 && g < 2.5){ p.y += aVai.y*uGesto.x; p.xy += uMira*.35; b *= uOlho*(1. - .5*uGesto.x); }                                            // piscar achata o olho
+    if(g > 4.5){ float anda = fract(k + uT*(.03 + .06*h)); p += aVai*anda*(1. + 1.5*uNivel) + .05*anda*vec3(sin(uT*.6 + s*40.), cos(uT*.5 + s*55.), 0.); vida = smoothstep(0., .1, anda)*pow(1. - anda, 1.6); }
+    // Fala: o queixo desce, as lâminas da boca ondulam e o rosto inteiro vibra, uns poucos pontos bem mais que os outros.
+    p.y -= uGesto.y*.34*smoothstep(-.47, -.58, aPos.y);
+    if(g > 2.5 && g < 3.5) p.y += (aPos.y + .47)*(voz*(1.1 + .9*sin(aPos.x*41. - uT*11.)) - .25);
+    float salto = h*h*h*h; p += n*(voz*(.010 + .17*salto) + uPulso*(.03 + .55*salto));
+    p.xy += voz*(.006 + .022*salto)*vec2(sin(uT*17. + s*300.), cos(uT*15. + s*500.));
+    // Parada, ela flutua: nenhum ponto fica quieto.
+    p += (.0035 + .010*salto)*vec3(sin(uT*.9 + s*60.), cos(uT*.7 + s*83.), sin(uT*.5 + s*31.));
+    float onda = exp(-pow((aPos.y - 1.6 + mod(uT*.30, 5.))*4., 2.)); b *= 1. + .8*onda;
+    p = uGira*p;
   }
-  cor = vec4(c*uBrilho*smoothstep(1.75, 1.3, r), 0.);
+  float f = 7.5/(7.5 - p.z); vec2 lugar = p.xy*f*.80 + vec2(0., .035);
+  gl_Position = vec4(uCentro + lugar*uEsc, 0., 1.);
+  float tam = aD.y*uPx*(1. + .35*voz), cabe = max(tam, 1.6); gl_PointSize = cabe;                 // menor que um ponto da tela, ele perde luz em vez de sumir
+  b *= vida*(tam*tam)/(cabe*cabe)*(.62 + .38*sin(uT*(1. + 2.*h) + s*200.))*(1. + 1.5*voz + .9*uPulso)*uBrilho;
+  vCor = mix(mix(uFrio, uLuz, clamp(b*.55, 0., .85)), uQuente, step(.955, k)*clamp(uAmbar, 0., 1.)*.85)*b;
 }`;
+const PONTO_F = V3 + `in vec3 vCor; out vec4 cor; void main(){ vec2 q = gl_PointCoord*2. - 1.; cor = vec4(vCor*exp(-dot(q, q)*2.6)*step(dot(q, q), 1.), 0.); }`;
 const TUDO_V = V3 + `layout(location=0) in vec2 aC; out vec2 v; void main(){ v = aC*.5 + .5; gl_Position = vec4(aC, 0., 1.); }`;
-const RAIO_V = V3 + `layout(location=0) in vec2 aC; uniform vec2 uCentro, uEsc; out vec2 v; void main(){ v = aC*1.75; gl_Position = vec4(uCentro + v*uEsc, 0., 1.); }`;
 const BORRA_F = V3 + `in vec2 v; uniform sampler2D uTex; uniform vec2 uPasso; out vec4 cor;
 void main(){ vec4 s = texture(uTex, v)*.227; vec2 a = uPasso*1.385, b = uPasso*3.231;
   s += (texture(uTex, v + a) + texture(uTex, v - a))*.316 + (texture(uTex, v + b) + texture(uTex, v - b))*.0703; cor = s; }`;
-const FIM_F = V3 + `in vec2 v; uniform sampler2D uTex, uPerto, uLonge; uniform vec2 uCentro, uEsc; uniform float uT, uBrilho, uPulso; uniform vec3 uFrio; out vec4 cor;
+const FIM_F = V3 + `in vec2 v; uniform sampler2D uTex, uPerto, uLonge; uniform float uT; out vec4 cor;
 void main(){
-  vec4 s = texture(uTex, v); vec2 p = (v*2. - 1. - uCentro)/uEsc;
-  vec3 c = s.rgb + texture(uPerto, v).rgb*.55 + texture(uLonge, v).rgb*.75;
-  c += uFrio*(exp(-dot(p, p)*1.15)*.050 + exp(-pow(length(p) - 1., 2.)*26.)*.018)*(uBrilho + uPulso);
+  vec4 s = texture(uTex, v);
+  vec3 c = s.rgb + texture(uPerto, v).rgb*.34 + texture(uLonge, v).rgb*.16;
   c = 1. - exp(-c*1.5);
   c += (fract(sin(dot(gl_FragCoord.xy + fract(uT), vec2(127.1, 311.7)))*43758.5453) - .5)/255.;
   cor = vec4(c, clamp(max(s.a, max(c.r, max(c.g, c.b))), 0., 1.));
@@ -131,13 +57,13 @@ void main(){
 const FRIO = [.05,.50,.86], LUZ = [.62,.95,1.], AMBAR = [1.,.50,.12];
 const P = o => ({ frio: FRIO, luz: LUZ, quente: AMBAR, giro: 1, brilho: 1, olho: 1, ambar: .4, testa: 0, vira: 0, sobe: 0, tomba: 0, mira: 0, fps: 60, ...o });
 const POSTURAS = {
-  standby:    P({ giro: .5, brilho: .62, olho: .55, ambar: .15, fps: 24 }),
-  activating: P({ giro: 5, brilho: 1.35, olho: 1.5, ambar: .8, testa: .45 }),
-  listening:  P({ giro: 1.2, brilho: 1.05, olho: 1.2, testa: .28, tomba: .045, sobe: -.03 }),
-  thinking:   P({ frio: [.10,.42,.95], giro: 9, brilho: .95, olho: .95, ambar: 1, vira: .10, sobe: .05, mira: 1 }),
-  executing:  P({ giro: 7, brilho: 1, olho: 1, ambar: 1.3, vira: -.05 }),
+  standby:    P({ giro: .5, brilho: 1.45, olho: 1.05, ambar: .15, fps: 24 }),
+  activating: P({ giro: 3, brilho: 1.4, olho: 1.5, ambar: .8, testa: .45 }),
+  listening:  P({ giro: 1.2, brilho: 1.3, olho: 1.35, testa: .28, tomba: .045, sobe: -.03 }),
+  thinking:   P({ frio: [.10,.42,.95], giro: 4, brilho: 1.2, olho: 1.2, ambar: 1, vira: .10, sobe: .05, mira: 1 }),
+  executing:  P({ giro: 3.5, brilho: 1.25, olho: 1.2, ambar: 1.3, vira: -.05 }),
   confirming: P({ giro: .8, brilho: 1.05, olho: 1.15, ambar: 1.4, testa: .35, tomba: -.03 }),
-  speaking:   P({ giro: 1.6, brilho: 1.1, olho: 1.1 }),
+  speaking:   P({ giro: 1.6, brilho: 1.2, olho: 1.0 }),
   error:      P({ frio: [.80,.12,.16], luz: [1.,.80,.76], giro: .6, brilho: .85, olho: .9, testa: .3 }),
 };
 const NUMEROS = ['giro','brilho','olho','ambar','testa','vira','sobe','tomba','mira'];
@@ -176,14 +102,15 @@ export class Rosto {
       const u = {}; for (let i = 0; i < gl.getProgramParameter(pg, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(pg, i).name.replace('[0]', ''); u[n] = gl.getUniformLocation(pg, n); }
       return { pg, u };
     };
-    this.p = { casco: programa(RAIO_V, CASCO_F), po: programa(PO_V, PO_F), anel: programa(RAIO_V, ANEL_F), borra: programa(TUDO_V, BORRA_F), fim: programa(TUDO_V, FIM_F) };
+    this.p = { ponto: programa(PONTO_V, PONTO_F), borra: programa(TUDO_V, BORRA_F), fim: programa(TUDO_V, FIM_F) };
     const vao = (dados, tamanhos) => {
       const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, dados, gl.STATIC_DRAW);
       const passo = tamanhos.reduce((s, x) => s + x, 0)*4; let o = 0;
       tamanhos.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, passo, o); o += n*4; });
       gl.bindVertexArray(null); return a;
     };
-    this.g = { po: vao(poeira(), [3, 3]), placa: vao(new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), [2]) };
+    const dados = particulas(); this.total = dados.length/10;
+    this.g = { pontos: vao(dados, [3, 3, 4]), placa: vao(new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), [2]) };
     this.meioFloat = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
   }
 
@@ -268,11 +195,9 @@ export class Rosto {
     const placa = () => { gl.bindVertexArray(g.placa); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, S.cena); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    usa(p.anel, { uFase: this.fase*2, uNivel: this.nivel, uFino: 1.1/R, uAmbar: A.ambar, uFora: L.fora }); placa();
-
-    usa(p.po, { uSopro: this.pulso*1.2 + this.nivel*.35 }); gl.bindVertexArray(g.po); gl.drawArrays(gl.POINTS, 0, POEIRA);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);                                      // a máscara cobre o que está atrás
-    usa(p.casco, { uFase: this.fase, uNivel: this.nivel, uFino: 1.1/R, uOlho: A.olho*(1 + .5*this.pulso), uAmbar: A.ambar, uMira: [this.olhar.x, this.olhar.y], uNiveis: this.niveis }); placa();
+    // Pequena, com todos os pontos ela viraria uma mancha: desenha só parte deles, e eles estão embaralhados.
+    usa(p.ponto, { uFase: this.fase, uNivel: this.nivel, uOlho: A.olho*(1 + .5*this.pulso), uAmbar: A.ambar, uFora: L.fora, uMira: [this.olhar.x, this.olhar.y], uNiveis: this.niveis });
+    gl.bindVertexArray(g.pontos); gl.drawArrays(gl.POINTS, 0, Math.round(this.total*Math.min(1, Math.max(.20, (R/400)**1.25))));
 
     // Brilho: duas cópias borradas somadas por cima.
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.cena); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S.limpa.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -290,9 +215,68 @@ function giro(x, y, z) {
   return [c*e + d*b*f, a*f, -d*e + c*b*f,  -c*f + d*b*e, a*e, d*f + c*b*e,  d*a, -b, c*a];   // por colunas
 }
 
-const POEIRA = 900;
-function poeira() {
-  const v = [], r = Math.random;
-  for (let i = 0; i < POEIRA; i++) { const a = r()*6.2832, d = .8 + 1.3*r()**1.5; v.push(Math.cos(a)*d, Math.sin(a)*d, -.6 + r()*.9, .15 + .8*r()**4, 1.5 + 2.4*r()**5, r()); }
-  return new Float32Array(v);
+// ---- A forma ----
+// Meio rosto, espelhado. Cada traço: pontos do caminho, quantas partículas, brilho e quanto elas se espalham.
+const TRACOS = [
+  [[[.045,.150],[.17,.205],[.36,.330],[.545,.400]], 1700, 1.25, .006], [[[.0,.255],[.05,.262],[.19,.330],[.37,.450],[.515,.500]], 800, .70, .006],   // sobrancelha em V, em duas placas
+  [[[.045,.150],[.060,.02],[.030,-.16]], 420, .80, .005], [[[.105,.02],[.130,-.11],[.085,-.235]], 460, .62, .005],                          // ponte entre os olhos: afunila, sem nariz
+  [[[.105,.02],[.27,.045],[.43,.135],[.565,.170]], 800, .90, .006],                                                                                   // debaixo do olho
+  [[[.43,.135],[.415,-.06],[.300,-.250],[.215,-.345]], 760, .80, .006], [[[.565,.170],[.545,-.10],[.440,-.330],[.355,-.420]], 820, .85, .006],         // maçãs: duas lâminas para a boca
+  [[[.0,-.385],[.215,-.385],[.355,-.420],[.470,-.340]], 900, 1.05, .005], [[[.0,-.560],[.185,-.560],[.310,-.510],[.355,-.420]], 800, 1.05, .005],      // boca: fenda reta que sobe para a dobradiça
+  ...[.030,.085,.140,.195,.250].map((x, k) => [[[x,-.395 - (k > 3 ? .012 : 0)],[x*.97,-.550 + (k > 3 ? .030 : 0)]], 210, .95, .003, 3]),             // grade da boca
+  [[[.185,-.560],[.200,-.700],[.150,-.840],[.165,-.985]], 560, .75, .006], [[[.0,-.700],[.090,-.700],[.150,-.840]], 300, .60, .005],                  // queixo em placas
+  [[[.310,-.510],[.330,-.660],[.270,-.850]], 420, .65, .006],
+  [[[.050,.262],[.085,.52],[.075,.80],[.050,1.0]], 640, .65, .005], [[[.190,.330],[.270,.58],[.245,.80],[.165,.965]], 560, .52, .006],               // placas da testa
+  [[[.370,.450],[.440,.62],[.400,.78]], 300, .45, .006],
+  [[[.545,.400],[.612,.300],[.590,.03],[.545,-.10]], 620, .80, .006], [[[.515,.500],[.640,.440],[.665,.20],[.625,-.13],[.520,-.30]], 760, .62, .007],  // têmporas, viradas para trás
+];
+const OLHO = [[.115,.088],[.30,.175],[.475,.268],[.430,.190],[.270,.092]];
+const LARGO = [[1.03,0],[1.02,.13],[.97,.27],[.86,.40],[.70,.495],[.50,.545],[.30,.570],[.05,.560],[-.15,.530],[-.34,.480],[-.52,.420],[-.70,.355],[-.86,.270],[-.985,.165],[-1.0,.10],[-1.0001,0]];
+function largura(y) { for (let i = 1; i < LARGO.length; i++) { const [a, l] = LARGO[i - 1], [b, m] = LARGO[i]; if (y >= b) return l + (m - l)*Math.min(1, Math.max(0, (a - y)/(a - b))); } return 0; }
+const morro = (d, w) => Math.exp(-d*d/(w*w));
+// Fundura de cada ponto: olhos e boca para dentro, sobrancelha, nariz e maçãs para fora.
+function fundura(x, y) {
+  x = Math.abs(x); const e = Math.min(1, x/Math.max(.02, largura(Math.max(y, -.97))));
+  return .56*Math.sqrt(1 - e*e*.94) - .13*y*y + .07*morro(y - (.17 + .45*x), .09) + .07*morro(x, .10)*morro(y + .05, .20) - .10*morro(x - .29, .15)*morro(y - .18, .07) + .05*morro(x - .36, .12)*morro(y + .02, .12) - .05*morro(y + .47, .07)*morro(x, .28);
+}
+const dentro = (x, y, f) => { let d = false; for (let i = 0, j = f.length - 1; i < f.length; j = i++) if ((f[i][1] > y) !== (f[j][1] > y) && x < (f[j][0] - f[i][0])*(y - f[i][1])/(f[j][1] - f[i][1]) + f[i][0]) d = !d; return d; };
+
+function particulas() {
+  const r = Math.random, sino = () => (r() + r() + r() - 1.5)/1.5, v = [];
+  const poe = (x, y, z, vai, brilho, tam, grupo) => v.push([x, y, z, ...vai, brilho, tam, r(), grupo]);
+  const tamanho = () => 1.5 + 1.5*r()**4;
+  const lado = () => r() < .5 ? -1 : 1;
+  // Um ponto qualquer do caminho e a direção dele ali, com as quinas levemente arredondadas.
+  const caminho = (c, u) => {
+    const t = [0]; for (let i = 1; i < c.length; i++) t.push(t[i - 1] + Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]));
+    const em = d => { d = Math.min(t.at(-1), Math.max(0, d)); let i = 1; while (i < t.length - 1 && d > t[i]) i++; const k = (d - t[i - 1])/(t[i] - t[i - 1]); return [0, 1].map(n => c[i - 1][n] + (c[i][n] - c[i - 1][n])*k); };
+    const d = u*t.at(-1), a = em(d - .03), b = em(d + .03), m = em(d); return [(a[0] + b[0] + 2*m[0])/4, (a[1] + b[1] + 2*m[1])/4, b[0] - a[0], b[1] - a[1]];
+  };
+  const traco = (c, n, brilho, solto, grupo = 0) => {
+    for (let i = 0; i < n*2; i++) {
+      const u = r(), [x, y, dx, dy] = caminho(c, u), s = lado(), longe = r() < .16 ? 5 : 1, px = x + sino()*solto*longe, py = y + sino()*solto*longe;
+      poe(s*px, py, fundura(px, py) + .015, grupo ? [0, 0, 0] : [s*dx*1.5, dy*1.5, 0], brilho*(.35 + .65*r())*(longe > 1 ? .45 : 1), tamanho(), grupo);
+    }
+  };
+  for (const [c, n, b, solto, g] of TRACOS) traco(c, n, b, solto, g);
+  traco(LARGO.map(([y, l]) => [l, y]), 2100, .62, .010);
+  // Olhos: os mais densos. O segundo número diz quanto falta para a linha do meio, para piscar.
+  for (let n = 0; n < 2600;) {
+    const x = .11 + .37*r(), y = .085 + .19*r(); if (!dentro(x, y, OLHO)) continue; n++;
+    const meio = .088 + .47*Math.max(0, x - .115), borda = 1 - Math.min(1, Math.abs(y - meio)/.035); poe(lado()*x, y, fundura(x, y) + .02, [0, (meio - y)*.9, 0], .75 + 1.1*borda*r(), tamanho(), 2);
+  }
+  traco([...OLHO, OLHO[0]], 420, 1.2, .003, 2);
+  // Pele: poucos pontos, mais juntos perto da borda e nos relevos. O resto é vazio.
+  for (let n = 0; n < 12000;) {
+    const y = -1.03 + 2.05*r(), l = largura(y), x = l*r(), e = x/Math.max(.01, l); if (l < .02 || dentro(x, y, OLHO) || Math.abs(y + .47) < .085 && x < .29) continue;
+    const luz = .07 + .50*e**4 + .38*morro(y - (.24 + .42*x), .06) + .32*morro(y - (.02 - .85*(x - .28)), .10)*(x > .14) + .22*morro(x, .06)*(y > -.2) + .20*morro(y + .78, .10)*(x < .17); if (r() > luz) continue; n++;
+    poe(lado()*x, y, fundura(x, y), [0, 0, 0], .26 + .42*r(), tamanho()*.9, 1);
+  }
+  // Fuga: energia que se desprende da borda e some no vazio.
+  for (let i = 0; i < 2600; i++) { const y = -.98 + 1.98*r(), s = lado(), x = largura(y)*(.86 + .16*r()), d = .10 + .42*r()**2; poe(s*x, y, fundura(x, y)*.6, [s*d*(.5 + x), d*(.25*y + .25), -.25*d], .55*r() + .15, tamanho()*.9, 5); }
+  // Órbitas: no lugar dos anéis, fios de poeira. Ângulo, velocidade e raio.
+  for (const [raio, n, solto, vel, brilho] of [[1, 1900, .006, .020, .62], [.965, 420, .012, -.014, .34], [1.09, 420, .035, .010, .30], [1.28, 520, .16, -.006, .26]])
+    for (let i = 0; i < n; i++) poe(0, .5, 0, [r()*6.2832, vel*(.6 + .8*r()), raio + sino()*solto], brilho*(.3 + .9*r()), tamanho(), 4);
+  for (let i = v.length - 1; i > 0; i--) { const j = r()*(i + 1) | 0; [v[i], v[j]] = [v[j], v[i]]; }
+  return new Float32Array(v.flat());
 }
