@@ -14,7 +14,11 @@ internal static class WorkKeys
     public static JiraAccount? Jira() { try { return Vault.Load(JiraTarget) is { } k && JsonSerializer.Deserialize<string?[]>(k.User) is [{ } site, { } email, var cloud, var me] ? new(site, email, k.Secret, cloud, me) : null; } catch (JsonException) { return null; } }
     public static void Save(TrelloAccount a) => Vault.Save(TrelloTarget, a.Key, a.Token);
     public static void Save(JiraAccount a) => Vault.Save(JiraTarget, JsonSerializer.Serialize(new[] { a.Site, a.Email, a.Cloud, a.Me }), a.Token);
-    public static void Delete(string service) => Vault.Delete(service switch { "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+    public static void Delete(string service) => Vault.Delete(service switch { "gmail" => GmailTarget, "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+
+    private const string GmailTarget = "Aura/Gmail";
+    public static GmailKey? Gmail() => Vault.Load(GmailTarget) is { } k ? new(k.User, k.Secret) : null;
+    public static void Save(GmailKey a) => Vault.Save(GmailTarget, a.Address, a.Password);
 
     private const string MicrosoftTarget = "Aura/Microsoft"; private const int Piece = 1200, Pieces = 8;
     public static MicrosoftKey? Microsoft()
@@ -163,5 +167,23 @@ internal sealed class MicrosoftForm : ConnectForm
         using var door = new MicrosoftSignIn(new HttpClientHandler { AllowAutoRedirect = false });
         var (access, key) = await door.EnterAsync(_client.Text.Trim(), _tenant.Text.Trim(), _chats.Checked, page => { TopMost = false; Tell("Entre com a conta da empresa na página que abriu no navegador. Espero até cinco minutos."); Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }, cancellation);
         using var handler = new HttpClientHandler { AllowAutoRedirect = false }; var name = await MicrosoftAccount.CheckAsync(handler, access, cancellation); cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(key with { Name = name }); return name;
+    }
+}
+
+internal sealed class GmailForm : ConnectForm
+{
+    private readonly TextBox _address = Box(hint: "seu.nome@gmail.com"), _password = Box(secret: true, hint: "senha de app, 16 letras");
+    public GmailForm()
+    {
+        var known = WorkKeys.Gmail(); if (known is not null) _address.Text = known.Address;
+        Build("Conectar o Gmail", "gmail", known is not null,
+            Note((known is null ? "" : $"Já conectado como {known.Address}. ") + "Use uma senha de app, que o Google cria só para a AURA. Nunca a senha da sua conta. Ela fica no cofre do Windows, e a AURA só lê."),
+            Page("1. Ligar a verificação em duas etapas, se ainda não estiver ligada", () => "https://myaccount.google.com/signinoptions/two-step-verification"),
+            Page("2. Criar a senha de app, com o nome AURA, e copiar as 16 letras", () => "https://myaccount.google.com/apppasswords"),
+            Note("3. Preencha aqui e clique em Conectar."), _address, _password);
+    }
+    protected override async Task<string> ConnectAsync(WorkWeb web, CancellationToken cancellation)
+    {
+        var key = GmailKey.Of(_address.Text, _password.Text); await new GmailBox(() => key, TimeProvider.System).CheckAsync(key, cancellation); cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(key); _password.Clear(); return key.Address;
     }
 }

@@ -5,7 +5,7 @@ Pedido em 27/12/2026: ligar a Aura ao Gmail, ao Outlook, às agendas e ao Teams.
 | Módulo | O que liga | Como | Situação |
 |---|---|---|---|
 | **A. Agenda** | Google, Outlook e as reuniões do Teams | Endereço secreto da agenda, só de leitura | Pronto para testar no seu PC |
-| **B. Gmail** | Ler e-mails; rascunho e envio só com o seu "sim" | Senha de app do Google | Próximo |
+| **B. Gmail** | Ler e-mails | Senha de app do Google | Pronto para testar no seu PC |
 | **C. Conta Microsoft** | E-mails do Outlook e conversas do Teams | Autorização na página da Microsoft, com um cadastro feito na conta da empresa | Pronto para testar; pode precisar da aprovação do TI |
 
 ## Agenda
@@ -23,6 +23,16 @@ Diga "conecta a minha agenda". Abre uma janela com os passos de cada serviço e 
 | "Tenho uma hora livre amanhã à tarde?" | O cérebro responde com os horários livres calculados pelo código |
 | "O que eu tenho hoje?" | O resumo do dia passa a trazer a agenda |
 | "Desconecta a agenda do Google" | Apaga o endereço do computador, depois do "sim" |
+
+## Gmail
+
+Diga "conecta o Gmail". A janela mostra os passos: ligar a verificação em duas etapas do Google, criar uma **senha de app** com o nome AURA e colar as 16 letras. Depois valem as mesmas frases de e-mail da tabela abaixo; se houver duas contas, elas vêm juntas.
+
+- A senha de app não é a senha da sua conta: serve para um programa só, e você a apaga na página do Google quando quiser.
+- Ela permitiria mexer em tudo na caixa. Por isso a Aura sempre abre a caixa em modo de leitura, em que o próprio servidor recusa apagar, mover ou marcar como lido.
+- Fica no cofre do Windows. A Aura liga só na hora do pedido, baixa só o texto e deixa os anexos lá.
+- Conta de empresa ou com proteção avançada pode não oferecer senha de app.
+- Biblioteca MailKitLite (MIT), 1,9 MB com a dependência. A leitura foi provada contra um servidor de e-mail de verdade (Dovecot), com mensagens de exemplo.
 
 ## Conta da empresa: Outlook e Teams
 

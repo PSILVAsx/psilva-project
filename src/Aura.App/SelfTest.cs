@@ -194,7 +194,7 @@ internal static class SelfTest
         });
         Step("Janelas do Trello, do Jira e da agenda", () =>
         {
-            foreach (var (name, form) in new (string, Form)[] { ("trello", new TrelloForm()), ("jira", new JiraForm()), ("agenda", new CalendarForm()), ("empresa", new MicrosoftForm()) })
+            foreach (var (name, form) in new (string, Form)[] { ("trello", new TrelloForm()), ("jira", new JiraForm()), ("agenda", new CalendarForm()), ("empresa", new MicrosoftForm()), ("Gmail", new GmailForm()) })
                 using (form) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, $"tela-{name}.png")); form.Hide(); }
             if (WorkKeys.Trello() is not null || WorkKeys.Jira() is not null) return "já existe uma chave; não mexi nela";
             var t = new Aura.Core.Work.TrelloAccount(new string('a', 32), new string('b', 64)); var j = new Aura.Core.Work.JiraAccount("teste.atlassian.net", "teste@example.com", new string('c', 192), null, "eu"); WorkKeys.Save(t); WorkKeys.Save(j);

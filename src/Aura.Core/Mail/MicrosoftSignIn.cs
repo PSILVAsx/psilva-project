@@ -82,11 +82,12 @@ public sealed class MicrosoftSignIn(HttpMessageHandler handler) : IDisposable
                 // Quem não trouxer o número sorteado não é a resposta que se espera.
                 var ours = q["state"] is { } s && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(s), Encoding.UTF8.GetBytes(state)); var good = ours && q["code"] is { Length: > 0 };
                 var page = Encoding.UTF8.GetBytes($"<!doctype html><meta charset=utf-8><title>AURA</title><body style=\"background:#01040a;color:#cfe8ff;font:20px 'Segoe UI';display:grid;place-items:center;height:90vh\"><p>{(good ? "Pronto. Pode fechar esta página e voltar para a AURA." : ours ? "A Microsoft não liberou o acesso. Volte para a AURA." : "Nada aqui.")}</p>");
-                visit.Response.StatusCode = ours ? 200 : 404; visit.Response.ContentType = "text/html; charset=utf-8"; visit.Response.Headers["Cache-Control"] = "no-store"; visit.Response.Headers["Referrer-Policy"] = "no-referrer";
+                visit.Response.ContentLength64 = page.Length; visit.Response.KeepAlive = false; visit.Response.StatusCode = ours ? 200 : 404; visit.Response.ContentType = "text/html; charset=utf-8"; visit.Response.Headers["Cache-Control"] = "no-store"; visit.Response.Headers["Referrer-Policy"] = "no-referrer";
                 try { await visit.Response.OutputStream.WriteAsync(page, cancellation); visit.Response.Close(); } catch (HttpListenerException) { }
                 if (good) return q["code"]!; if (ours) throw Refusal(q["error"] ?? "", q["error_description"] ?? "");
             }
         }
-        public void Dispose() => _listener.Close();
+        /// <summary>No Windows, fechar na hora corta a página no meio do caminho: a pessoa veria um erro depois de entrar.</summary>
+        public void Dispose() => _ = Task.Delay(TimeSpan.FromSeconds(2)).ContinueWith(_ => _listener.Close(), TaskScheduler.Default);
     }
 }

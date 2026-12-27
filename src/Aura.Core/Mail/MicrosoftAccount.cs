@@ -41,7 +41,7 @@ public sealed class MicrosoftAccount(HttpMessageHandler handler, MicrosoftSignIn
     public async Task<string> ReadAsync(MailItem item, CancellationToken cancellation)
     {
         using var json = await GetAsync($"/me/messages/{Uri.EscapeDataString(item.Id)}?$select=body", cancellation, "outlook.body-content-type=\"text\""); var body = json.RootElement.Part("body") ?? default;
-        return body.Text("contentType") == "html" ? Rss.Plain(body.Text("content"), 60_000) : body.Text("content");
+        return body.Text("contentType") == "html" ? MailText.FromHtml(body.Text("content")) : body.Text("content");
     }
 
     // ---- Agenda

@@ -10,6 +10,8 @@
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Percebe se alguém fala | MIT |
 | Modelos de som do [openWakeWord](https://github.com/dscripka/openWakeWord) | Base do detector do nome | Tratados como CC BY-NC-SA 4.0: **uso não comercial** |
 | [PdfPig](https://github.com/UglyToad/PdfPig) | Ler o texto de PDF | Apache 2.0 |
+| [Ical.Net](https://github.com/ical-org/ical.net) e [NodaTime](https://github.com/nodatime/nodatime) | Entender a agenda | MIT; Apache 2.0 |
+| [MailKitLite e MimeKitLite](https://github.com/jstedfast/MailKit) | Ler o Gmail | MIT |
 | [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) | Sensores | MPL 2.0 |
 | [NAudio](https://github.com/naudio/NAudio) | Microfone e alto-falante | MIT |
 | Microsoft Edge WebView2 | Janela | Licença Microsoft |

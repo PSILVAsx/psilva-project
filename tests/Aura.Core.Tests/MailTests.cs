@@ -31,7 +31,7 @@ public sealed class MailTests : IDisposable
     public MailTests()
     {
         _door = new(_net); _account = new(_net, _door, () => _key, k => _key = k, _clock); _choices = new(_clock); _net.Answer = Microsoft;
-        _executor = new([.. new MailTools([_account], _account, (_, r) => { _studied = r; return new(true, "lido") { Reading = r }; }, _opener, _choices, () => { }, () => { _key = null; _account.Forget(); }, () => _account.Connected, _clock).Create(), .. DesktopTools.Programs(null!, _choices)], new PermissionPolicy(), _db);
+        _executor = new([.. new MailTools([_account], _account, (_, r) => { _studied = r; return new(true, "lido") { Reading = r }; }, _opener, _choices, [new("microsoft", () => { }, () => { _key = null; _account.Forget(); }, () => _account.Connected), new("gmail", () => { }, () => { }, () => false)], _clock).Create(), .. DesktopTools.Programs(null!, _choices)], new PermissionPolicy(), _db);
     }
     public void Dispose() { _account.Dispose(); _door.Dispose(); _db.Dispose(); }
 
@@ -58,6 +58,7 @@ public sealed class MailTests : IDisposable
     [Theory]
     [InlineData("tenho e-mail novo", "mail.list")] [InlineData("tem algum e-mail importante", "mail.list")] [InlineData("mostra meus e-mails de hoje", "mail.list")] [InlineData("lê o segundo e-mail", "mail.read")] [InlineData("resume o primeiro e-mail", "mail.read")]
     [InlineData("tem mensagem no teams", "chat.show")] [InlineData("conecta o outlook", "microsoft.connect")] [InlineData("conecta a conta da empresa", "microsoft.connect")] [InlineData("vincula o teams", "microsoft.connect")] [InlineData("desconecta a conta da empresa", "microsoft.disconnect")]
+    [InlineData("conecta o gmail", "gmail.connect")] [InlineData("conecta a aura com meu gmail", "gmail.connect")] [InlineData("desconecta o gmail", "gmail.disconnect")]
     [InlineData("abre o teams", "programs.open")] [InlineData("abre o outlook", "programs.open")] [InlineData("conecta a agenda do outlook", "calendar.connect")]
     public void KnowsTheClearPhrases(string said, string tool) => Assert.Equal(tool, new IntentRouter().Interpret(said, "pt")?.Tool);
 
@@ -126,6 +127,39 @@ public sealed class MailTests : IDisposable
         using var browser = new HttpClient(); var visit = Task.CompletedTask;
         var e = await Assert.ThrowsAsync<WorkException>(() => _door.EnterAsync(Client, Tenant, true, u => { var q = Query(u.Query); visit = browser.GetStringAsync($"{q["redirect_uri"]}?error=access_denied&error_description=AADSTS65004%3A%20empresa%20secreta&state={q["state"]}"); }, default)); await visit;
         Assert.Equal("aprovação AADSTS65004", e.Detail); Assert.Empty(_net.Seen); await Assert.ThrowsAsync<FormatException>(() => _door.EnterAsync("x", Tenant, true, _ => { }, default));
+    }
+
+    private sealed class Broken : IMailbox { public string Name => "Gmail"; public bool Connected => true; public Task<(int Unread, IReadOnlyList<MailItem> Items)> ListAsync(MailQuery q, CancellationToken ct) => throw new WorkException(WorkTrouble.Offline); public Task<string> ReadAsync(MailItem i, CancellationToken ct) => throw new WorkException(WorkTrouble.Offline); }
+
+    [Fact]
+    public async Task OneBoxDownDoesNotHideTheOther()
+    {
+        var both = new ToolExecutor([.. new MailTools([_account, new Broken()], _account, (_, _) => null!, _opener, _choices, [], _clock).Create()], new PermissionPolicy(), _db); var r = await both.RunAsync(Call("mail.list"), "pt", (_, _) => Task.FromResult(false), default);
+        Assert.True(r.Ok); Assert.Contains("De Ana", r.Speech); Assert.EndsWith("O Gmail não respondeu agora.", r.Speech);
+    }
+
+    [Fact]
+    public void OnlyTakesAnAppPassword()
+    {
+        Assert.Equal(new GmailKey("ana@gmail.com", "abcdefghijklmnop"), GmailKey.Of(" Ana@gmail.com ", "abcd efgh ijkl mnop")); Assert.Throws<FormatException>(() => GmailKey.Of("ana@gmail.com", "MinhaSenha123!")); Assert.Throws<FormatException>(() => GmailKey.Of("ana", "abcdefghijklmnop"));
+    }
+
+    [Fact]
+    public void HtmlKeepsItsLines() => Assert.Equal("Oi, Ana.\nSenha: abc12345\n\nAté sexta & bom trabalho", MailText.FromHtml("<head><title>x</title></head><style>p{}</style><p>Oi, <b>Ana</b>.</p><div>Senha: abc12345<br><br></div><script>alert('</p>')</script>Até sexta &amp; bom trabalho"));
+
+    /// <summary>Contra um servidor de verdade (Dovecot) neste computador: AURA_IMAP=porta. Sem ele, não há o que provar aqui.</summary>
+    [Fact]
+    public async Task ReadsARealImapServerWithoutMarkingAsRead()
+    {
+        if (!int.TryParse(Environment.GetEnvironmentVariable("AURA_IMAP"), out var port)) return; var key = new GmailKey("ana@gmail.com", "abcdefghijklmnop"); var box = new GmailBox(() => key, TimeProvider.System) { Server = ("localhost", port, true) }; await box.CheckAsync(key, default);
+        for (var again = 0; again < 2; again++)
+        {
+            var (unread, items) = await box.ListAsync(new(Unread: true), default); Assert.Equal(2, unread); Assert.Equal(["Reunião de sexta", "Orçamento"], items.Select(i => i.Subject)); Assert.Equal("José Ação", items[1].From); Assert.All(items, i => Assert.True(i.Unread)); Assert.StartsWith("Segue o orçamento", items[1].Preview);
+            Assert.Contains("Segue o orçamento", await box.ReadAsync(items[1], default)); var html = await box.ReadAsync(items[0], default); Assert.Contains("Confirma às 15h?", html); Assert.DoesNotContain("<", html); Assert.DoesNotContain("alert", html);
+        }
+        Assert.Equal("Orçamento", Assert.Single((await box.ListAsync(new(From: "José"), default)).Items).Subject); Assert.Equal("Reunião de sexta", Assert.Single((await box.ListAsync(new(About: "reunião"), default)).Items).Subject);
+        Assert.Equal(WorkTrouble.Denied, (await Assert.ThrowsAsync<WorkException>(() => box.CheckAsync(key with { Password = "errada" }, default))).Trouble); Assert.Equal(WorkTrouble.Missing, (await Assert.ThrowsAsync<WorkException>(() => box.ReadAsync((new MailItem("1:9999", "", "", "", default, true, false, "", null)), default))).Trouble);
+        Assert.Equal(WorkTrouble.Offline, (await Assert.ThrowsAsync<WorkException>(() => new GmailBox(() => key, TimeProvider.System) { Server = ("localhost", port, false) }.CheckAsync(key, default))).Trouble);
     }
 
     [Fact]

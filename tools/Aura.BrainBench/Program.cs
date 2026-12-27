@@ -15,6 +15,8 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 {
     InterfaceTools.Create(null!, null!, null!, null!, null!, TimeProvider.System), GuardianTools.Create(null!), [SpaceTools.Create([], () => 0)], new Aura.Core.Documents.DocumentTools(null!, null!, TimeProvider.System).Create(), DesktopTools.Sound(null!), DesktopTools.Media(null!), DesktopTools.Programs(null!, null!),
     DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new Aura.Core.Day.DayTools(null!, null!, null!, null!).Create(), new WorldTools(null!, null!, null!, null!, null!).Create(), new Aura.Core.Reminders.FocusTools(null!, TimeProvider.System).Create(), new WatchTools(null!, null!, TimeProvider.System).Create(), new Aura.Core.Meetings.MinutesTools("", null!, null!, TimeProvider.System).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Work.WorkTools([], null, null!, null!, null!, null!, null!, null, null!, TimeProvider.System).Create(), new Aura.Core.Care.CareTools(null!, null!, "", [], (_, _) => { }, TimeProvider.System).Create(),
+    // A prova "correio" finge que há contas ligadas: sem elas, o cérebro nem vê essas ferramentas.
+    args.Contains("correio") ? new Aura.Core.Mail.MailTools([], null!, null!, null!, null!, [], TimeProvider.System).Create() : [],
 }.SelectMany(t => t).Select(t => t.Definition)];
 (string Said, string Want)[] routes =
 [
@@ -89,6 +91,12 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     ("quanto espaço livre eu tenho no disco", "system.disks"), ("que tempo vai fazer amanhã", "weather.now"), ("o que é memória RAM", "answer|web.lookup"), ("devo usar scrum ou kanban", "answer|think"),
 ];
 // Documentos, texto copiado e o espaço dela mesma, de jeitos que as regras não conhecem.
+(string Said, string Want)[] letters =
+[
+    ("o que a Ana quer naquele e-mail dela", "mail.read"), ("chegou alguma coisa do banco na minha caixa de entrada", "mail.list"), ("resume pra mim o último e-mail do fornecedor", "mail.read"), ("a Marina falou alguma coisa comigo no Teams", "chat.show"),
+    ("me ajuda a escrever um e-mail cobrando o fornecedor", "answer|think"), ("tem alguma coisa urgente no meu e-mail", "mail.list|look"), ("o que combinaram no grupo do portal no Teams", "chat.show"), ("como eu começo um e-mail formal", "answer"),
+    ("abre o Outlook pra mim", "programs.open"), ("copiei um e-mail aqui, o que ele quer dizer", "document.read"), ("alguém me respondeu sobre o orçamento por e-mail", "mail.list|mail.read"), ("não quero mais que você veja o meu Gmail", "gmail.disconnect"),
+];
 (string Said, string Want)[] papers =
 [
     ("me resume aquele contrato do fornecedor que está em PDF", "document.read"), ("dá uma olhada nesse texto que eu copiei e me diz se está claro", "document.read"), ("o que diz a planilha de custos sobre o marketing", "document.read"), ("cadê o contrato do fornecedor", "files.find"),
@@ -263,9 +271,9 @@ if (part == "papo")
     }
     return;
 }
-var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "arquivos" => reading, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "companhia" => company, _ => memory };
+var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "arquivos" => reading, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "correio" => letters, "companhia" => company, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
-if (part is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")
+if (part is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio")
 {
     foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
@@ -278,7 +286,7 @@ sealed class Probe(LlamaServer server) : ILanguageModel
     public List<string> All { get; } = [];
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
-        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")) return """{"tool":"ignore"}""";
+        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio")) return """{"tool":"ignore"}""";
         var text = await server.CompleteAsync(r, partial, c); All.Add(text); return text;
     }
 }

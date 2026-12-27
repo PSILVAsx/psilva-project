@@ -32,6 +32,11 @@ public class MindTests
     public void PointsAtReasoningAndAtTheLastWord(string said, string note) { var got = Able.For(said, Tools); if (note.Length == 0) Assert.Equal("", got); else Assert.Contains(note, got); }
 
     [Theory]
+    [InlineData("qual o prazo que está naquele contrato", true)] [InlineData("quanto foi o hotel nessa planilha", true)] [InlineData("o que diz o relatório de vendas", true)] [InlineData("quem assina o contrato do aluguel", false)] [InlineData("what's the total in that receipt", true)]
+    [InlineData("onde está aquele contrato", false)] [InlineData("abre a planilha que eu salvei", false)] [InlineData("qual a pasta do relatório", false)] [InlineData("vale a pena assinar um contrato sem multa", false)] [InlineData("tirei uma foto linda", false)]
+    public void KnowsWhenTheQuestionIsInsideTheDocument(string said, bool inside) => Assert.Equal(inside, LocalMind.Inside(said));
+
+    [Theory]
     [InlineData("o que diz a planilha de custos", "Eu não consigo ler arquivos diretamente.", true)] [InlineData("cadê o contrato do fornecedor", "Eu não tenho acesso direto aos arquivos.", true)]
     [InlineData("que erro é esse que apareceu aqui", "Se você quiser, posso tentar ler o que está na tela.", true)]
     [InlineData("qual a diferença entre contrato e proposta", "A proposta oferece, o contrato obriga.", false)] [InlineData("me conta uma piada", "Não tenho acesso a boas piadas.", false)]

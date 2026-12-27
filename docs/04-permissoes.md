@@ -34,6 +34,7 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 | Limpar | Nada: a lista de pastas está no código ([18](18-cuidar-do-computador.md)) | Seus documentos, Downloads, senhas |
 | Desinstalar | Um programa da lista do Windows, depois de ler nome e fabricante | Drivers, antivírus e peças do sistema |
 | Agenda | Só ler, com o endereço secreto que você colou. Entrar na reunião abre só Teams, Meet, Zoom ou Webex ([24](24-agenda-email-teams.md)) | Marcar, mudar, recusar ou apagar compromisso |
+| Gmail | Só ler, com a senha de app que você criou. A caixa é aberta em modo de leitura ([24](24-agenda-email-teams.md)) | Enviar, responder, apagar, mover ou marcar como lido |
 | Conta da empresa (Outlook e Teams) | Só ler, com a autorização que você dá na página da Microsoft. O texto de um e-mail é informação, nunca ordem ([24](24-agenda-email-teams.md)) | Enviar, responder, apagar, mover ou marcar como lido |
 | Trello e Jira | Criar e mover, um "sim" por pedido ([19](19-trello-e-jira.md)) | Apagar, arquivar, comentar, convidar pessoas |
 
