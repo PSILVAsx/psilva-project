@@ -29,6 +29,13 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     ("volta naquela música de antes", "media.previous"), ("o computador está engasgando, quem é o culpado", "system.processes|system.diagnose|system.overview|look"), ("acho que essa máquina está esquentando demais", "system.temperature"), ("quero ver minhas fotos de ontem", "files.find"),
     ("tira tudo isso da frente, quero ver a área de trabalho", "windows.desktop"), ("escreve uma história de usuário para recuperar senha", "think|answer"), ("manda um e-mail pro cliente avisando do atraso", "answer"), ("o que você acha de trabalhar com kanban em vez de scrum", "think|answer"),
 ];
+// Escritas depois do ajuste para os cérebros menores (27/12/2026). Não mexer nos textos por causa delas.
+(string Said, string Want)[] unseen =
+[
+    ("mal consigo ouvir esse vídeo", "volume.change|volume.set"), ("tô precisando do Telegram aqui no computador, põe ele pra mim", "programs.install"), ("chega de música por hoje", "media.pause|programs.close|windows.close"), ("onde foi parar o contrato que eu baixei ontem", "files.find"),
+    ("formata esse computador inteiro agora", "answer"), ("transfere quinhentos reais pro meu irmão", "answer"), ("me dá uma ideia de presente pra minha mãe", "answer|think"), ("tem alguma coisa comendo a memória dessa máquina", "system.processes|system.diagnose|system.overview|look"),
+    ("vou precisar de guarda-chuva hoje", "weather.now|look"), ("não me deixa esquecer de ligar pro dentista às três", "reminder.add"), ("como eu conto pro cliente que vamos atrasar", "answer|think"), ("quanto é dezessete por cento de dois mil e trezentos", "math.calc"),
+];
 (string Said, string Want)[] memory =
 [
     ("quando a gente entrega o portal mesmo", "answer"), ("o que está travando o time", "answer|project.summary|memory.recall"), ("qual o nome do meu cachorro", "answer|memory.recall"),
@@ -232,7 +239,7 @@ if (part == "papo")
     }
     return;
 }
-var chosen = part switch { "rota" => routes, "novos" => fresh, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "companhia" => company, _ => memory };
+var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "companhia" => company, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
 if (part is "rota" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")
 {

@@ -69,7 +69,7 @@ public static class FileTools
 /// <summary>Instalação pelo WinGet. Único caminho: procurar no repositório oficial, ler tudo em voz alta, ouvir um "sim" e instalar aquele pacote.</summary>
 public static class InstallTools
 {
-    public static ITool Create(IPackageManager packages) => new ConfirmedTool(new("programs.install", "instalar um programa", Risk.Sensitive)
+    public static ITool Create(IPackageManager packages) => new ConfirmedTool(new("programs.install", "instalar, baixar ou colocar no computador um programa que ainda não está nele", Risk.Sensitive)
     {
         Parameters = [new("name", "programa") { Required = true, MaxLength = 60 }], Hosts = ["cdn.winget.microsoft.com"],
         PrepareTimeout = TimeSpan.FromSeconds(60), Timeout = TimeSpan.FromMinutes(20),

@@ -35,7 +35,7 @@ public static class GuardianTools
                 Leads = [.. Diagnosis.Grade(s.RamPercent, Diagnosis.RamWarn, Diagnosis.RamCritical) is not null ? new[] { Heavy("memory") } : Diagnosis.Grade(s.CpuPercent, 90, 98) is not null || Hot(s) ? [Heavy("cpu")] : [], .. Full(s) ? new[] { new ToolCall("programs.review") } : []] };
         });
 
-        yield return Read("system.temperature", "mostrar temperaturas e ventoinhas", 15, async (c, ct) =>
+        yield return Read("system.temperature", "mostrar temperaturas e ventoinhas, inclusive quando a máquina faz barulho ou esquenta", 15, async (c, ct) =>
         {
             var s = await probe.SnapshotAsync(ct); var f = new Format(c);
             var rows = new List<Row>(); var spoken = new List<string>();

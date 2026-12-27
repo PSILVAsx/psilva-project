@@ -37,11 +37,11 @@ internal static class Compactor
         {
             cancellation.ThrowIfCancellationRequested();
             var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "compact.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (var a in new[] { "/c", "/i", "/q", "/exe:lzx" }.Concat(some.Select(f => f.FullName))) start.ArgumentList.Add(a);
+            foreach (var a in new[] { "/c", "/i", "/a", "/f", "/exe:lzx" }.Concat(some.Select(f => f.FullName))) start.ArgumentList.Add(a);
             using var p = Process.Start(start)!; try { p.PriorityClass = ProcessPriorityClass.Idle; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             var said = p.StandardOutput.ReadToEndAsync(CancellationToken.None); var wrong = p.StandardError.ReadToEndAsync(CancellationToken.None);
             if (!p.WaitForExit(120_000)) { p.Kill(true); return Math.Max(0, before - Size()); }
-            var all = (said.GetAwaiter().GetResult() + " " + wrong.GetAwaiter().GetResult()).ReplaceLineEndings(" ").Trim(); Said = $"[{p.ExitCode}] {(all.Length > 300 ? all[^300..] : all)}";
+            var all = (said.GetAwaiter().GetResult() + " " + wrong.GetAwaiter().GetResult()).ReplaceLineEndings(" ").Trim(); Said = $"[{p.ExitCode}] {(all.Length > 900 ? all[..500] + " (…) " + all[^300..] : all)}";
         }
         File.WriteAllText(mark, now); return Math.Max(0, before - Size());
     }
