@@ -52,6 +52,11 @@ public class MindTests
     [InlineData("como eu escrevo uma boa proposta comercial", true)] [InlineData("me ensina como montar um relatório de sprint", true)] [InlineData("como eu começo a ler esse contrato", false)] [InlineData("como ficou o relatório", false)]
     public void KnowsWhenItIsAskedToTeach(string said, bool teach) => Assert.Equal(teach, LocalMind.HowTo(said));
 
+    [Theory]
+    [InlineData("gmail.connect", "chegou alguma coisa do banco na minha caixa de entrada", true, true)] [InlineData("gmail.connect", "chegou alguma coisa do banco na minha caixa de entrada", false, false)] [InlineData("gmail.connect", "liga também o meu Gmail", true, false)]
+    [InlineData("microsoft.disconnect", "abre o Outlook pra mim", true, true)] [InlineData("gmail.disconnect", "não quero mais que você veja o meu Gmail", true, false)] [InlineData("mail.list", "tenho e-mail novo", true, false)] [InlineData("microsoft.connect", "a Marina falou comigo no Teams", true, false)]
+    public void AccountsOnlyChangeWhenAsked(string tool, string said, bool linked, bool hidden) => Assert.Equal(hidden, LocalMind.Misplaced(tool, said, linked ? [new("mail.list", "ver e-mails", Risk.Network)] : []));
+
     [Fact]
     public void HelpingToWriteIsWriting() => Assert.True(LocalMind.Promises("me ajuda a escrever um e-mail cobrando o fornecedor", "Vou redigir um e-mail firme. Preciso que você me diga o nome."));
 
