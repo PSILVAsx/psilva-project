@@ -139,6 +139,12 @@ internal static class SelfTest
             var file = Path.Combine(folder, "AURA.lnk"); Shortcut.Ensure(file, Environment.ProcessPath!);
             return Shortcut.Target(file) == Environment.ProcessPath ? $"abre a AURA com {Shortcut.Keys}" : throw new InvalidOperationException("o atalho aponta para " + Shortcut.Target(file));
         });
+        Step("Som pelo caminho da placa", () =>
+        {
+            // O mesmo conversor que a placa de som usa, sem precisar de uma. Foi aqui que a primeira versão parou em um PC de verdade.
+            var wave = Enumerable.Range(0, 6000).Select(i => i / 6000f).ToArray(); var bytes = new byte[wave.Length * 4]; var read = new NAudio.Wave.SampleProviders.SampleToWaveProvider(new WasapiSpeaker.Samples(wave, 24000, null)).Read(bytes, 0, bytes.Length);
+            return read == bytes.Length && wave.Select((v, i) => BitConverter.ToSingle(bytes, i * 4) == v).All(same => same) ? $"{read} bytes iguais" : throw new InvalidDataException("o som saiu diferente");
+        });
         Step("Cofre da chave da voz", () =>
         {
             using (var form = new SpeechKeyForm()) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-chave.png")); form.Hide(); }

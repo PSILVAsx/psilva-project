@@ -49,3 +49,15 @@ jobs:
           name: AURA
           path: AURA
           retention-days: 30
+      # Abre como uma pessoa abriria, a partir do D:, sem placa de som. Depois do envio, para não levar os dados junto.
+      - name: Abrir de verdade
+        run: |
+          New-Item AURA/dados -ItemType Directory | Out-Null
+          Copy-Item "$env:LOCALAPPDATA/Aura/modelos" AURA/dados/modelos -Recurse
+          $p = Start-Process AURA/Aura.exe -PassThru; $log = "AURA/dados/aura.log"
+          for ($i = 0; $i -lt 60 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern "Pronta\.|Não iniciou" -Quiet)); $i++) { Start-Sleep 1 }
+          Start-Sleep 5
+          if (Test-Path $log) { Get-Content $log -Encoding utf8 }
+          $open = -not $p.HasExited; if ($open) { $p.Kill($true) }
+          Get-ItemProperty HKCU:/Software/Aura -ErrorAction SilentlyContinue | Select-Object Dados | Format-List
+          if (-not $open -or -not (Select-String -Path $log -Pattern "Pronta\. Dados em .+dados" -Quiet)) { "não ficou aberta com os dados ao lado"; exit 1 }

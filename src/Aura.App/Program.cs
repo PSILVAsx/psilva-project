@@ -19,6 +19,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         Application.ThreadException += (_, e) => Log.Write("Falha na janela: " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("Falha geral: " + e.ExceptionObject);
+        if (!DataFolder.Settle()) return 1;
         using var app = new AuraContext(args.Contains("--background"), open);
         Application.Run(app);
         return 0;
@@ -129,9 +130,11 @@ internal sealed class AuraContext : ApplicationContext, IShell
                 await Task.Delay(1900, _stop.Token);
                 var greeting = Composition.Greeting(_settings.UserName, DateTime.Now);
                 display.Send(new StateMessage(AssistantState.Speaking));
-                await _aura.Mouth.SpeakAsync(greeting, Lang.Portuguese, d => display.Send(new CaptionMessage("aura", greeting, (int)d.TotalMilliseconds)), _stop.Token);
+                // Sem som ela ainda serve: a tela mostra o motivo, e o programa continua aberto.
+                try { await _aura.Mouth.SpeakAsync(greeting, Lang.Portuguese, d => display.Send(new CaptionMessage("aura", greeting, (int)d.TotalMilliseconds)), _stop.Token); }
+                catch (Exception e) when (e is not OperationCanceledException) { Log.Write("A saudação não tocou: " + e); display.Send(new CaptionMessage("notice", "Não consegui falar: " + e.Message)); }
             }
-            _ = Task.Run(() => _aura.Session.RunAsync(_stop.Token));
+            _ = Task.Run(() => _aura.Session.RunAsync(_stop.Token)); Log.Write("Pronta. Dados em " + Settings.Folder);
         }
         catch (OperationCanceledException) { }
         catch (Exception e)

@@ -27,7 +27,7 @@ public sealed class Composition : IDisposable
     public static BrainStore BrainFiles { get; } = new(Path.Combine(Settings.Folder, "cerebro"),
         new("motor.zip", "https://github.com/ggml-org/llama.cpp/releases/download/b13721/llama-b13721-bin-win-vulkan-x64.zip", "3f70ff3e095674ff18579206c09eaf1a19f662b59fdea535fca6d7a589bdc2f5", 31_191_694),
         new("Qwen3.5-9B-Q4_K_M.gguf", "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf", "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8", 5_680_522_464));
-    public static string Drawings => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AURA", "Diagramas");
+    public static string Drawings => DataFolder.Usual == Settings.Folder ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "AURA", "Diagramas") : Path.Combine(Path.GetDirectoryName(Settings.Folder)!, "Diagramas");
     public static ModelPack[] Packs => [ModelStore.HearPortuguese, ModelStore.Voice, ModelStore.HearEnglish];
 
     public WasapiMicrophone Microphone { get; } = new();

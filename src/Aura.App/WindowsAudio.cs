@@ -79,7 +79,7 @@ public sealed class WasapiSpeaker : ISpeaker
         using var output = new WasapiOut(AudioClientShareMode.Shared, 60);
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         output.PlaybackStopped += (_, e) => { if (e.Exception is null) ended.TrySetResult(); else ended.TrySetException(e.Exception); };
-        output.Init(new Memory(samples, rate, level));
+        output.Init(new Samples(samples, rate, level));
         output.Play();
         using var stop = cancellation.Register(output.Stop);
         await ended.Task;
@@ -98,14 +98,16 @@ public sealed class WasapiSpeaker : ISpeaker
     });
     public void Dispose() { }
 
-    private sealed class Memory(float[] data, int rate, Action<double>? level) : ISampleProvider
+    internal sealed class Samples(float[] data, int rate, Action<double>? level) : ISampleProvider
     {
         private int _at;
         public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(rate, 1);
         public int Read(float[] buffer, int offset, int count)
         {
             var n = Math.Min(count, data.Length - _at); if (n <= 0) return 0;
-            Array.Copy(data, _at, buffer, offset, n); level?.Invoke(AudioFormat.Loudness(data.AsSpan(_at, n))); _at += n;
+            // O NAudio entrega bytes disfarçados de float[]: Array.Copy percebe e recusa; elemento por elemento funciona.
+            for (var i = 0; i < n; i++) buffer[offset + i] = data[_at + i];
+            level?.Invoke(AudioFormat.Loudness(data.AsSpan(_at, n))); _at += n;
             return n;
         }
     }

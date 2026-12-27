@@ -1,6 +1,13 @@
 # 5. Armazenamento
 
-Tudo em `%LOCALAPPDATA%\Aura`, só para o seu usuário do Windows. Apagar a pasta apaga tudo o que ela guardou.
+Tudo fica em uma pasta só. Apagá-la apaga tudo o que ela guardou.
+
+| Onde está o `Aura.exe` | Onde ficam os dados |
+|---|---|
+| No disco do Windows | `%LOCALAPPDATA%\Aura` |
+| Em outro disco fixo, como `D:\aura` | `D:\aura\dados`: escuta, voz, cérebro, memórias e registro |
+
+Se já houver dados no disco do Windows, ela pergunta antes de mover, confere a cópia e só então apaga a origem. A escolha vale também para as próximas versões. Se o disco escolhido não estiver ligado, ela avisa e não abre vazia. No disco do Windows continuam só coisas dele: o atalho, a opção de iniciar junto, o endereço dessa pasta, as chaves no cofre e arquivos temporários.
 
 | Arquivo | Conteúdo | Limite |
 |---|---|---|

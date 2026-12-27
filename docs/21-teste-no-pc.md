@@ -1,11 +1,11 @@
 # Primeiro teste no seu PC
 
-Reserve uns 40 minutos; a maior parte é download. Você precisa de microfone, caixa de som e 12 GB livres no disco `C:`. Desses, uns 6 ficam ocupados; o resto é folga que ela exige para o Windows.
+Reserve uns 40 minutos; a maior parte é download. Você precisa de microfone, caixa de som e 12 GB livres no disco onde puser a Aura. Desses, uns 6 ficam ocupados; o resto é folga que ela exige para o Windows.
 
 ## 1. Instalar
 
 1. Baixe **AURA** pela página de [instalação](../README.md#instalar), estando conectado ao GitHub.
-2. Clique com o botão direito no arquivo baixado, **Extrair tudo**. Crie uma pasta `Aura` dentro de **Documentos** e escolha ela. Não abra de dentro do ZIP.
+2. Clique com o botão direito no arquivo baixado, **Extrair tudo**. Crie uma pasta `Aura` em **Documentos** ou em outro disco, como `D:\aura`, e escolha ela. Em outro disco, tudo fica lá, inclusive o cérebro. Não abra de dentro do ZIP.
 3. Abra `Aura.exe` nessa pasta. Se o Windows disser "O Windows protegeu o computador", clique em **Mais informações** e **Executar assim mesmo**. Isso aparece porque o programa não tem assinatura digital paga.
 4. Clique em **Baixar agora**: são 343 MB, da escuta e da voz.
 5. Espere ela dizer "Estou pronto".
@@ -61,6 +61,6 @@ Com o cérebro instalado, abra um jogo em tela cheia e jogue alguns minutos. Ela
 |---|---|
 | Não ouve | Configurações do Windows, Privacidade, Microfone: permita para aplicativos da área de trabalho. Confira também o microfone padrão |
 | "Acesso negado à pasta de destino" ao extrair | A raiz do disco pede permissão de administrador. Cancele e extraia dentro de **Documentos**. O tamanho que o aviso mostra é o do disco, não o da Aura |
-| Não abre | Copie o texto do aviso. O registro fica em `%LOCALAPPDATA%\Aura\aura.log` |
+| Não abre | Copie o texto do aviso. O registro é o `aura.log`, na [pasta de dados](05-armazenamento.md) |
 | Quer parar | Botão direito no ícone azul, **Desativar** |
-| Quer remover tudo | Desative, apague a pasta `Aura` que você criou e `%LOCALAPPDATA%\Aura` (essa pasta também tem suas memórias e lembretes) |
+| Quer remover tudo | Desative, apague a pasta `Aura` que você criou e a [pasta de dados](05-armazenamento.md) (ela também tem suas memórias e lembretes) |

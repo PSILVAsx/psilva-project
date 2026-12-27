@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace Aura.App;
 
-/// <summary>Preferências em %LOCALAPPDATA%\Aura\config.json. Nada disso sai do computador.</summary>
+/// <summary>Preferências em config.json, na pasta de dados. Nada disso sai do computador.</summary>
 public sealed record Settings
 {
     /// <summary>Minutos sem uso até descarregar os modelos de fala da memória.</summary>
@@ -30,7 +30,8 @@ public sealed record Settings
     public bool ShowOnWake { get; init; } = true;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip };
-    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aura");
+    /// <summary>Decidida ao abrir, antes de qualquer arquivo (<see cref="DataFolder"/>).</summary>
+    public static string Folder { get; } = DataFolder.Current;
     private static string File_ => Path.Combine(Folder, "config.json");
 
     /// <summary>Muda uma preferência no arquivo, preservando as outras.</summary>

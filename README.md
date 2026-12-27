@@ -70,7 +70,7 @@ Em inglês também: "Aura, how is my computer?"
 
 ## Privacidade
 
-O áudio nunca é gravado nem sai do computador. A internet só é usada para baixar os modelos na primeira vez e quando você pede para instalar um programa. A busca de arquivos lê só nomes e datas, nunca o conteúdo. Tudo o que ela guarda fica em `%LOCALAPPDATA%\Aura`.
+O áudio nunca é gravado nem sai do computador. A internet só é usada para baixar os modelos na primeira vez e quando você pede para instalar um programa. A busca de arquivos lê só nomes e datas, nunca o conteúdo. Tudo o que ela guarda fica em [uma pasta só](docs/05-armazenamento.md): no perfil do Windows ou, se o programa estiver em outro disco, ao lado dele.
 
 ## Para quem desenvolve
 

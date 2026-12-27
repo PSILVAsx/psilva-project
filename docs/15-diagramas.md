@@ -29,7 +29,7 @@ Quanto mais você contar, melhor o desenho. Se disser só o tema, ela faz a vers
 
 ## Os arquivos
 
-Ficam em **Documentos, AURA, Diagramas**. Nada é escrito por cima: um segundo salvamento ganha um número no nome.
+Ficam em **Documentos, AURA, Diagramas**, ou na pasta **Diagramas** ao lado do programa, se ele estiver em outro disco. Nada é escrito por cima: um segundo salvamento ganha um número no nome.
 
 | Formato | Para quê |
 |---|---|
