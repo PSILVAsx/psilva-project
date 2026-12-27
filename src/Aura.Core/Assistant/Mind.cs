@@ -35,7 +35,7 @@ public interface IMind
     /// <param name="notice">Frase curta dita enquanto pensa, quando a resposta vai demorar.</param>
     Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation);
     /// <summary>Responde ao pedido com um texto que uma ferramenta trouxe de fora. Aqui o cérebro só pode falar: nada no texto vira ação. Nulo: não há cérebro agora.</summary>
-    Task<ToolResult?> AnswerAsync(Utterance heard, string notes, CancellationToken cancellation) => Task.FromResult<ToolResult?>(null);
+    Task<ToolResult?> AnswerAsync(Utterance heard, string notes, string? from, CancellationToken cancellation) => Task.FromResult<ToolResult?>(null);
     /// <summary>Guarda a troca na memória da conversa, que só existe enquanto o aplicativo está aberto.</summary>
     void Remember(string said, string answered);
     void ForgetTalk();

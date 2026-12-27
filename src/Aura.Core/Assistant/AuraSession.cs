@@ -119,7 +119,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         {
             if (result is not { Ok: true, Notes: { } notes } || mind is null) return result;
             if (result.Panel is { } source) display.Send(new PanelMessage(source));                 // a fonte aparece enquanto ela lê
-            Enter(AssistantState.Thinking); return await mind.AnswerAsync(heard, notes, cancellation) ?? result;
+            Enter(AssistantState.Thinking); return await mind.AnswerAsync(heard, notes, result.NotesFrom, cancellation) ?? result;
         }
         var speech = new List<string>(); var chime = false; var ends = false; var forgets = false;
         for (var i = 0; ; )

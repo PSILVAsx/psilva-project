@@ -51,6 +51,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
     void IShell.SetMode(string mode) => _window.SetMode(mode);
     /// <summary>Fica na central de avisos do Windows: quem estava longe do computador vê depois.</summary>
     void IShell.Notify(string title, string text) => _window.BeginInvoke(() => _tray.ShowBalloonTip(10_000, title, text, ToolTipIcon.None));
+    void IShell.Connect(string service) => _window.BeginInvoke(() => ConnectWork(service));
     void IShell.TurnOff() => _leaving = true;                 // fecha quando ela terminar de falar
 
     /// <summary>Fecha tudo e não volta com o Windows. Nada fica rodando; a tecla do atalho é do próprio Windows.</summary>
@@ -71,12 +72,20 @@ internal sealed class AuraContext : ApplicationContext, IShell
         var startup = new ToolStripMenuItem("Iniciar com o Windows") { CheckOnClick = true, Checked = Startup.Enabled };
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
         var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam());
-        menu.Items.AddRange([mute, startup, william, new ToolStripSeparator()]);
+        menu.Items.AddRange([mute, startup, william, new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
         menu.Items.Add($"Desativar (volta com {Shortcut.Keys})", null, (_, _) => Deactivate());
         return menu;
     }
 
-    /// <summary>Única coisa digitada na AURA: a chave da voz, que não se diz em voz alta.</summary>
+    private bool _connecting;
+    /// <summary>A chave só é guardada depois que o serviço a aceita.</summary>
+    private void ConnectWork(string service)
+    {
+        if (_connecting) return; _connecting = true;
+        try { using Form form = service == "jira" ? new JiraForm() : new TrelloForm(); form.ShowDialog(); } finally { _connecting = false; }
+    }
+
+    /// <summary>Chave se cola, não se diz em voz alta.</summary>
     private void ActivateWilliam()
     {
         using var form = new SpeechKeyForm(); var answer = form.ShowDialog();

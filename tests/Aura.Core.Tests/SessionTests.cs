@@ -238,7 +238,7 @@ public class SessionTests
     {
         public string? Notes;
         public Task<Thought> ThinkAsync(Utterance h, Action<string> n, CancellationToken c) => Task.FromResult(Thought.NotForMe);
-        public Task<ToolResult?> AnswerAsync(Utterance h, string notes, CancellationToken c) { Notes = notes; return Task.FromResult<ToolResult?>(answer is null ? null : new(true, answer)); }
+        public Task<ToolResult?> AnswerAsync(Utterance h, string notes, string? from, CancellationToken c) { Notes = notes; return Task.FromResult<ToolResult?>(answer is null ? null : new(true, answer)); }
         public void Remember(string said, string answered) { }
         public void ForgetTalk() { }
     }

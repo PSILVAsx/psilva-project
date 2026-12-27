@@ -87,7 +87,7 @@ internal static class SelfTest
             var news = new NewsTools(web, new Explorer(), new(TimeProvider.System), TimeProvider.System).Create().ToArray();
             foreach (var (tool, given) in new (string, Dictionary<string, object>)[] { ("news.today", []), ("news.more", new() { ["which"] = "segunda" }), ("news.today", new() { ["topic"] = "economia" }), ("news.today", new() { ["topic"] = "inteligência artificial" }) })
                 Step($"Notícias, {tool} {string.Join(" ", given.Values)}", () => { var w = Stopwatch.StartNew(); var r = news.First(t => t.Definition.Name == tool).ExecuteAsync(new("pt", given), default).GetAwaiter().GetResult(); return r.Ok ? $"[{w.ElapsedMilliseconds} ms] {r.Speech}" : throw new InvalidOperationException(r.Speech); }, required: false);
-            Maps.Seen = maps.Sent;
+            Maps.Seen = maps.Sent; WorkTest.Run(Step);
         }
         if (args.Contains("--controle")) new ControlTest(Step, args.Contains("--instalar")).Run();
         if (args.Contains("--cerebro"))
@@ -136,6 +136,15 @@ internal static class SelfTest
             if (SpeechKey.Load() is not null) return "já existe uma chave; não mexi nela";
             var sample = new SpeechAccount(new string('x', 32), "brazilsouth"); SpeechKey.Save(sample); var read = SpeechKey.Load(); SpeechKey.Delete();
             return read == sample && SpeechKey.Load() is null ? "guarda, lê e apaga" : throw new InvalidOperationException("a chave lida não é a guardada");
+        });
+        Step("Janelas do Trello e do Jira", () =>
+        {
+            foreach (var (name, form) in new (string, Form)[] { ("trello", new TrelloForm()), ("jira", new JiraForm()) })
+                using (form) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, $"tela-{name}.png")); form.Hide(); }
+            if (WorkKeys.Trello() is not null || WorkKeys.Jira() is not null) return "já existe uma chave; não mexi nela";
+            var t = new Aura.Core.Work.TrelloAccount(new string('a', 32), new string('b', 64)); var j = new Aura.Core.Work.JiraAccount("teste.atlassian.net", "teste@example.com", new string('c', 192), null, "eu"); WorkKeys.Save(t); WorkKeys.Save(j);
+            try { if (WorkKeys.Trello() != t || WorkKeys.Jira() != j) throw new InvalidOperationException("a chave lida não é a guardada"); } finally { WorkKeys.Delete("trello"); WorkKeys.Delete("jira"); }
+            return WorkKeys.Trello() is null && WorkKeys.Jira() is null ? "guarda, lê e apaga" : throw new InvalidOperationException("a chave não foi apagada");
         });
         Window(folder);
         File.WriteAllText(Path.Combine(folder, "relatorio.txt"), Report.ToString());

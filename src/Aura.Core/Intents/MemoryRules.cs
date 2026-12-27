@@ -63,6 +63,7 @@ public sealed partial class IntentRouter
     private static ToolCall Restore(ToolCall call, string said)
     {
         if (call.Tool.StartsWith("diagram.", StringComparison.Ordinal)) return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "text" or "at" or "name" ? Slice(said, (string)a.Value) : a.Value) };
+        if (call.Tool.StartsWith("work.", StringComparison.Ordinal)) return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "title" or "which" or "to" or "place" ? Slice(said, (string)a.Value) : a.Value) };
         if (call.Tool.StartsWith("map.", StringComparison.Ordinal) || call.Tool.StartsWith("weather.", StringComparison.Ordinal) || call.Tool == "web.lookup")
             return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "place" or "what" or "to" or "from" or "query" ? Slice(said, (string)a.Value) : a.Value) };
         if (!call.Tool.StartsWith("memory.", StringComparison.Ordinal) && !call.Tool.StartsWith("project.", StringComparison.Ordinal)) return call;

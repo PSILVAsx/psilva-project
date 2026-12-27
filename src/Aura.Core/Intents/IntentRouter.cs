@@ -29,13 +29,13 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         ("temperatura|temperature", "temperature"), ("processo|process|memoria|memory", "processes"),
         ("erro|error|alerta|alert|ocorrencia", "incidents"), ("disco|disk|ssd|armazenamento|storage|drive", "disks"),
         (@"diagnos\w*", "diagnosis"), ("hora|relogio|clock|time|data|date", "clock"), ("ajuda|comandos|help|commands", "help"),
-        ("anotacao|anotacoes|note", "memory"), ("projetos|projects", "projects"), ("lembrete|reminder", "reminders"), ("noticia|news", "news"), ("seguranca|security", "security"), ("limpeza|otimizacao|cleanup", "care"),
+        ("anotacao|anotacoes|note", "memory"), ("projetos|projects", "projects"), ("lembrete|reminder", "reminders"), ("noticia|news", "news"), ("seguranca|security", "security"), ("limpeza|otimizacao|cleanup", "care"), ("quadro|board", "work"),
         ("sistema|computador|pc|maquina|system|computer|machine", "system"),
     ];
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Reminding, .. Reading, .. Caring, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
+    private static Rule[] All => _all ??= [.. Reminding, .. Working, .. Reading, .. Caring, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
 
     private static readonly Rule[] Own =
     [

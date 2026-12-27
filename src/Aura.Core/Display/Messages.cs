@@ -95,4 +95,6 @@ public interface IShell
     void TurnOff() { }
     /// <summary>Aviso do próprio Windows, que fica guardado se a pessoa não estiver por perto.</summary>
     void Notify(string title, string text) { }
+    /// <summary>Abre a janela para colar a chave de um serviço ("trello" ou "jira").</summary>
+    void Connect(string service) { }
 }

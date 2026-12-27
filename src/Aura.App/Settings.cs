@@ -17,6 +17,8 @@ public sealed record Settings
     public bool RestoreStartup { get; init; }
     /// <summary>Onde a pessoa mora, só se ela contar. Nunca vai para o cérebro nem para o registro.</summary>
     public Aura.Core.World.Place? Home { get; init; }
+    /// <summary>O último quadro usado, para não precisar repetir o nome.</summary>
+    public Aura.Core.Work.WorkPlace? Board { get; init; }
     public int VoiceThreads { get; init; } = 4;
     /// <summary>Como ela chama você na saudação. Vazio: não usa nome.</summary>
     public string UserName { get; init; } = "";

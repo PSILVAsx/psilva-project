@@ -64,10 +64,11 @@ public static partial class Rss
     }
 
     /// <summary>Só https, só os sites da lista, sem usuário nem porta estranha no endereço.</summary>
-    public static Uri? Safe(string? link)
+    public static Uri? Safe(string? link) => Safe(link, Sites.Readable);
+    public static Uri? Safe(string? link, IEnumerable<string> sites)
     {
         if (link?.Trim() is not { Length: > 0 and < 2000 } s) return null; if (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) s = "https://" + s[7..];
-        return Uri.TryCreate(s, UriKind.Absolute, out var u) && u is { Scheme: "https", IsDefaultPort: true, UserInfo: "" } && Sites.Readable.Any(h => u.Host == h || u.Host.EndsWith("." + h, StringComparison.Ordinal)) ? u : null;
+        return Uri.TryCreate(s, UriKind.Absolute, out var u) && u is { Scheme: "https", IsDefaultPort: true, UserInfo: "" } && sites.Any(h => u.Host == h || u.Host.EndsWith("." + h, StringComparison.Ordinal)) ? u : null;
     }
 
     private static DateTimeOffset? When(string? s) => DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t : null;
