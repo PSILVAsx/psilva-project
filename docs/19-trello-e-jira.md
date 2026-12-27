@@ -41,6 +41,7 @@ A janela testa a chave antes de guardar. Se o Jira for da empresa, confira se el
 - Antes de enviar uma lista, ela pula os títulos que já existem. Se parar no meio, diz quantos entraram.
 - Texto que parece ter senha ou número de documento não é enviado.
 - O que está escrito nos cartões é informação, nunca ordem para a AURA.
+- O cérebro só completa o que você disse: descrição que ninguém ditou é descartada, e serviço que você não citou é ignorado.
 
 ## A chave
 
@@ -58,3 +59,8 @@ A janela testa a chave antes de guardar. Se o Jira for da empresa, confira se el
 - O prazo do cronograma vai para o campo de data no Trello e para a descrição no Jira.
 - O conselho usa os cartões mais urgentes que cabem na memória do cérebro, não necessariamente todos.
 - Jira instalado em servidor próprio não funciona.
+
+## O que foi medido
+
+- Com o cérebro local, 17 de 18 frases livres foram para a ação certa. A que falhou: "o LOJA-7 já está pronto", que ela quis anotar em vez de mover o cartão. "Move o LOJA-7 para concluído" resolve.
+- No Windows, a leitura foi provada com um quadro público do Trello (174 cartões) e um projeto público do Jira. Criar e mover foram provados só com serviços simulados, ainda não com uma conta de verdade.

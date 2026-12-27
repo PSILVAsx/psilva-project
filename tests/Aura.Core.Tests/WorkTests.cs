@@ -85,6 +85,13 @@ public sealed class WorkTests : IDisposable
     }
 
     [Fact]
+    public async Task WithBothConnectedOnlyTheServiceSaidCounts()
+    {
+        _jira = new("empresa.atlassian.net", "eu@example.com", new string('t', 60), null, "eu"); await Run("work.show", true, ("place", "jira"));
+        await _tools.RunAsync(new("work.move", new Dictionary<string, object> { ["which"] = "PORT-12", ["to"] = "concluído", ["place"] = "trello" }) { Said = "o PORT-12 já terminou", Origin = CallOrigin.LanguageModel }, "pt", (p, _) => { _question = p.Question; return Task.FromResult(false); }, default); Assert.StartsWith("Movo PORT-12", _question);
+    }
+
+    [Fact]
     public async Task SendsTheStoryMapWithoutRepeatingWhatExists()
     {
         _board.Put(new Diagram(DiagramKind.Stories, "Portal", [new(1, "Entrar"), new(2, "Tela de login", "MVP", Parent: 1), new(3, "Recuperar senha", "MVP", Parent: 1), new(4, "Entrar com Google", "Entrega 2", Parent: 1)], []) { Releases = ["MVP", "Entrega 2"] });
