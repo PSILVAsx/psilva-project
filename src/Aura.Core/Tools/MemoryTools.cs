@@ -30,7 +30,7 @@ public static class MemoryTools
 
         yield return new DelegateTool(new("memory.save", "guardar o que a pessoa mandou lembrar", Risk.Reversible) { Parameters = [Text("o que lembrar"), Kind()] }, Save);
 
-        yield return new ConfirmedTool(new("memory.suggest", "guardar para outros dias um fato, decisão, risco, impedimento, tarefa ou preferência que a pessoa acabou de contar; não serve para lembrete com hora", Risk.Sensitive)
+        yield return new ConfirmedTool(new("memory.suggest", "guardar para outros dias um fato, decisão, risco, impedimento, tarefa ou preferência que a pessoa acabou de contar; se ela pediu para ser avisada em uma hora, use reminder.add", Risk.Sensitive)
         { Parameters = [Text("o que guardar, em uma frase completa, sem inventar nada"), Kind(true)] }, (c, _) => Task.FromResult(Refused(c) is { } no ? Prepared.Done(no)
             : Prepared.Ask(new(c.Say($"Guardo na memória, como {MemoryKind.Name(c.Text("kind")!, c.Language).ToLowerInvariant()}: {c.Text("text")}?", $"Should I remember, as a {MemoryKind.Name(c.Text("kind")!, c.Language).ToLowerInvariant()}: {c.Text("text")}?"), _ => Task.FromResult(Save(c))))));
 

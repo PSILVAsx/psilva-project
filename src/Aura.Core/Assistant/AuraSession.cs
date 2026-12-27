@@ -16,7 +16,7 @@ public sealed record SessionOptions
 /// O ciclo da conversa: espera → nome → escuta → entende → executa → fala → escuta de novo ou espera.
 /// Chamar "AURA" interrompe a fala dela; durante uma execução, "AURA, cancela" para a tarefa.
 /// </summary>
-public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IIntentInterpreter interpreter, ToolExecutor executor, SessionOptions? options = null, IMind? mind = null)
+public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IIntentInterpreter interpreter, ToolExecutor executor, SessionOptions? options = null, IMind? mind = null, IAlerts? alerts = null)
 {
     private readonly SessionOptions _options = options ?? new();
     public AssistantState State { get; private set; } = AssistantState.Standby;
@@ -28,8 +28,9 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             try
             {
                 Enter(AssistantState.Standby);
-                var certain = await ears.WaitForWakeWordAsync(cancellation);
-                await ConverseAsync(certain, cancellation);
+                // Antes do microfone: um aviso toca mesmo que a escuta esteja com defeito.
+                if (alerts?.Take() is { } alert) { await ConverseAsync(await AnnounceAsync(alert, cancellation), cancellation, announced: true); continue; }
+                if (await WaitAsync(cancellation) is { } certain) await ConverseAsync(certain, cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return; }
             catch (Exception e)
@@ -44,13 +45,17 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     }
 
     /// <param name="certain">false quando o nome só pareceu ter sido dito: escuta em silêncio e, se não vier um pedido conhecido, volta a esperar sem incomodar.</param>
-    internal async Task ConverseAsync(bool certain, CancellationToken cancellation)
+    /// <param name="announced">Ela acabou de dar um aviso: ouve "adia dez minutos" sem exigir o nome nem tocar o som de chamada.</param>
+    internal async Task ConverseAsync(bool certain, CancellationToken cancellation, bool announced = false)
     {
-        void Wake() { certain = true; Enter(AssistantState.Activating); voice.Play(Cue.Wake); mind?.Woken(); }
+        void Wake() { certain = true; if (announced) { announced = false; return; } Enter(AssistantState.Activating); voice.Play(Cue.Wake); mind?.Woken(); }
         if (certain) Wake();
-        var patience = _options.FirstSilence;
+        var patience = _options.FirstSilence; var first = true;
         while (true)
         {
+            // Entre uma resposta e a próxima escuta, nunca por cima da pessoa.
+            if (!first && alerts?.Take() is { } alert && await AnnounceAsync(alert, cancellation)) patience = _options.FirstSilence;
+            first = false;
             Enter(AssistantState.Listening);
             var heard = await ears.ListenAsync(patience, cancellation);
             if (heard is null) return;
@@ -77,6 +82,29 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             var interrupted = result.Speech.Length > 0 && await SpeakAsync(result.Speech, heard.Language, cancellation);
             if (result.EndsConversation && !interrupted) return;
             patience = interrupted ? _options.FirstSilence : _options.FollowUpSilence;
+        }
+    }
+
+    /// <summary>Espera o nome ou a hora de um aviso. Nulo: chegou a hora.</summary>
+    private async Task<bool?> WaitAsync(CancellationToken cancellation)
+    {
+        if (alerts is null) return await ears.WaitForWakeWordAsync(cancellation);
+        using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation); using var timing = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        var wake = ears.WaitForWakeWordAsync(listening.Token); var due = alerts.DueAsync(timing.Token);
+        if (await Task.WhenAny(wake, due) == wake) { await StopAsync(timing, due); return await wake; }
+        await StopAsync(listening, wake); await due; return null;
+    }
+
+    /// <returns>true se a pessoa interrompeu chamando o nome dela.</returns>
+    private async Task<bool> AnnounceAsync(Alert alert, CancellationToken cancellation)
+    {
+        Enter(AssistantState.Activating); if (alert.Panel is not null) display.Send(new PanelMessage(alert.Panel));
+        try { voice.Play(Cue.Warning); } catch (Exception) { /* sem som, ainda há a tela e o aviso do Windows */ }
+        try { return await SpeakAsync(alert.Speech, alert.Language, cancellation); }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Sem microfone não dá para ouvir o nome durante a fala, mas dá para falar.
+            await voice.SpeakAsync(alert.Speech, alert.Language, _ => { }, cancellation); return false;
         }
     }
 

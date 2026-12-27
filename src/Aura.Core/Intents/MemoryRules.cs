@@ -86,5 +86,5 @@ public sealed partial class IntentRouter
             if (Plain(words[i].Value) == wanted[at] && --at < 0) return said[words[i].Index..].Trim().TrimEnd('.', '!', '?', ',', ';', ' ');
         return plain;
     }
-    private static string Plain(string word) => string.Concat(word.Normalize(System.Text.NormalizationForm.FormD).Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
+    internal static string Plain(string word) => string.Concat(word.Normalize(System.Text.NormalizationForm.FormD).Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
 }

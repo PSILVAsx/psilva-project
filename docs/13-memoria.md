@@ -38,6 +38,6 @@ Com cinco anotações de exemplo, `tools/Aura.BrainBench memoria` acertou 8 de 8
 
 ## Limites
 
-- Não há lembrete com hora ("me lembra às três"). Isso é da fase 8.
+- "Me lembra às três" não é memória, é lembrete com hora ([16](16-lembretes.md)).
 - Não dá para corrigir uma anotação: apague e guarde de novo.
 - Até 3.000 anotações, de até 500 letras cada.

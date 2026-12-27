@@ -49,6 +49,8 @@ internal sealed class AuraContext : ApplicationContext, IShell
     }
 
     void IShell.SetMode(string mode) => _window.SetMode(mode);
+    /// <summary>Fica na central de avisos do Windows: quem estava longe do computador vê depois.</summary>
+    void IShell.Notify(string title, string text) => _window.BeginInvoke(() => _tray.ShowBalloonTip(10_000, title, text, ToolTipIcon.None));
     void IShell.TurnOff() => _leaving = true;                 // fecha quando ela terminar de falar
 
     /// <summary>Fecha tudo e não volta com o Windows. Nada fica rodando; a tecla do atalho é do próprio Windows.</summary>

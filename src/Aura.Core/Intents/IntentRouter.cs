@@ -29,13 +29,13 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         ("temperatura|temperature", "temperature"), ("processo|process|memoria|memory", "processes"),
         ("erro|error|alerta|alert|ocorrencia", "incidents"), ("disco|disk|ssd|armazenamento|storage|drive", "disks"),
         (@"diagnos\w*", "diagnosis"), ("hora|relogio|clock|time|data|date", "clock"), ("ajuda|comandos|help|commands", "help"),
-        ("anotacao|anotacoes|note", "memory"), ("projetos|projects", "projects"),
+        ("anotacao|anotacoes|note", "memory"), ("projetos|projects", "projects"), ("lembrete|reminder", "reminders"),
         ("sistema|computador|pc|maquina|system|computer|machine", "system"),
     ];
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer];
+    private static Rule[] All => _all ??= [.. Reminding, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
 
     private static readonly Rule[] Own =
     [
@@ -104,13 +104,15 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
             var call = Interpret(part, language) ?? (calls.Count > 0 && calls[^1].Tool is "programs.open" or "windows.close" && Bare().IsMatch(part) ? Interpret((calls[^1].Tool == "programs.open" ? "abre " : "fecha ") + part.Trim(), language) : null);
             // Só separa quando entende todas as partes. "Fecha o Word e me ajuda com um texto" não é uma janela chamada assim: vai para o cérebro.
             if (call is null && calls.Count > 0 && whole.Count > 0 && whole[0].Tool is "programs.open" or "windows.close" && Normalize(part).Split(' ').Length > 2) return [];
+            // "Abre o Chrome e me lembra às três de ligar": daqui até o fim é do lembrete, que lê a frase inteira.
+            if (call?.Tool == "reminder.add" && calls.Count > 0) return [.. calls, call];
             if (call is null || Single(call)) return whole;
             calls.Add(call);
         }
         return calls;
     }
     // O que guarda ou apaga leva a frase inteira; o que encerra não combina com mais nada.
-    private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" or "diagram.draw" or "diagram.change" or "diagram.edit" || new[] { "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));
+    private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" or "diagram.draw" or "diagram.change" or "diagram.edit" || new[] { "reminder.", "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));
     [GeneratedRegex(@"\s*[,;]\s*(?:e\s+|and\s+)?(?:depois\s+|também\s+|then\s+)?|\s+(?:e|and)\s+(?:depois\s+|também\s+|aí\s+|then\s+|also\s+)?|\s+depois\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Joints();
     [GeneratedRegex(@"^\s*(?:o|a|the)\s+\S+(?:\s+\S+)?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bare();
 

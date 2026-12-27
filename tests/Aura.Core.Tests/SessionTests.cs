@@ -251,4 +251,36 @@ public class SessionTests
         await new AuraSession(new FakeEars("pesquisa sobre Marie Curie"), voice, _screen, new IntentRouter(), new ToolExecutor([look], new PermissionPolicy(), _audit), Fast, mind).ConverseAsync(true, default);
         Assert.Equal("texto de Marie Curie", mind.Notes); Assert.Equal([expected], voice.Finished);
     }
+
+    private sealed class Alerts(params string[] speeches) : IAlerts
+    {
+        private readonly Queue<string> _left = new(speeches); public TaskCompletionSource Due = new(TaskCreationOptions.RunContinuationsAsynchronously); public bool Ready;
+        public Task DueAsync(CancellationToken c) => Due.Task.WaitAsync(c);
+        public Alert? Take() => Ready && _left.TryDequeue(out var s) ? new(s, "pt", null) : null;
+    }
+
+    [Fact]
+    public async Task AnAlertRingsWhileWaitingAndListensForAnAnswer()
+    {
+        var ears = new FakeEars("que horas são", null); var voice = new FakeVoice(); var alerts = new Alerts("Lembrete: daily."); using var stop = new CancellationTokenSource();
+        var session = new AuraSession(ears, voice, _screen, new IntentRouter(), new ToolExecutor([Clock()], new PermissionPolicy(), _audit), Fast, null, alerts); var run = session.RunAsync(stop.Token);
+        await Task.Delay(60); Assert.Empty(voice.Said); Assert.Equal(1, ears.Waiting); alerts.Ready = true; alerts.Due.SetResult(); for (var i = 0; i < 100 && voice.Finished.Count < 2; i++) await Task.Delay(20);
+        Assert.Equal(["Lembrete: daily.", "São dez horas."], voice.Finished); Assert.Equal([Cue.Warning], voice.Played); await stop.CancelAsync(); await run;
+    }
+
+    [Fact]
+    public async Task AnAlertWaitsForTheAnswerToEnd()
+    {
+        var voice = new FakeVoice(); var alerts = new Alerts("Lembrete: daily."); voice.Speaking = () => alerts.Ready = true;
+        await new AuraSession(new FakeEars("que horas são", null), voice, _screen, new IntentRouter(), new ToolExecutor([Clock()], new PermissionPolicy(), _audit), Fast, null, alerts).ConverseAsync(true, default);
+        Assert.Equal(["São dez horas.", "Lembrete: daily."], voice.Finished);
+    }
+
+    private sealed class DeafEars : IEars { public Task<bool> WaitForWakeWordAsync(CancellationToken c) => throw new InvalidOperationException("sem microfone"); public Task<Utterance?> ListenAsync(TimeSpan l, CancellationToken c) => throw new InvalidOperationException("sem microfone"); }
+    [Fact]
+    public async Task AnAlertRingsEvenWithoutAMicrophone()
+    {
+        var voice = new FakeVoice(); using var stop = new CancellationTokenSource(); var run = new AuraSession(new DeafEars(), voice, _screen, new IntentRouter(), new ToolExecutor([Clock()], new PermissionPolicy(), _audit), Fast, null, new Alerts("Lembrete: daily.") { Ready = true }).RunAsync(stop.Token);
+        for (var i = 0; i < 100 && voice.Finished.Count == 0; i++) await Task.Delay(20); Assert.Contains("Lembrete: daily.", voice.Finished); await stop.CancelAsync(); await run;
+    }
 }

@@ -93,4 +93,6 @@ public interface IShell
     void SetMode(string mode);
     /// <summary>Fecha o aplicativo por completo quando a conversa terminar.</summary>
     void TurnOff() { }
+    /// <summary>Aviso do próprio Windows, que fica guardado se a pessoa não estiver por perto.</summary>
+    void Notify(string title, string text) { }
 }

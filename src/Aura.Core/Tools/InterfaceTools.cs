@@ -16,7 +16,7 @@ public sealed class DelegateTool(ToolDefinition definition, Func<ToolContext, Ca
 /// <summary>Comandos sobre a própria AURA: tela, conversa, relógio e vocabulário aprendido.</summary>
 public static class InterfaceTools
 {
-    public static IEnumerable<ITool> Create(IDisplay display, IShell shell, IVocabulary vocabulary, IIntentInterpreter interpreter, IVoiceChoice voices, TimeProvider clock)
+    public static IEnumerable<ITool> Create(IDisplay display, IShell shell, IVocabulary vocabulary, IIntentInterpreter interpreter, IVoiceChoice voices, TimeProvider clock, Func<string, string?>? leaving = null)
     {
         static ToolResult Quiet() => new(true, "");
 
@@ -24,7 +24,7 @@ public static class InterfaceTools
 
         // Pergunta antes: depois disso ela não ouve mais o nome, e um engano da escuta não pode deixar a pessoa sem ela.
         yield return new ConfirmedTool(new("aura.off", "fechar a Aura por completo", Risk.Sensitive), (c, _) => Task.FromResult(Prepared.Ask(new(
-            c.Say("Fecho por completo? Não vou mais ouvir meu nome. Para me chamar de volta, aperte Control, Alt e A.", "Shut down completely? I won't hear my name anymore. To bring me back, press Control, Alt and A."),
+            (leaving?.Invoke(c.Language) is { } warning ? warning + " " : "") + c.Say("Fecho por completo? Não vou mais ouvir meu nome. Para me chamar de volta, aperte Control, Alt e A.", "Shut down completely? I won't hear my name anymore. To bring me back, press Control, Alt and A."),
             _ => { shell.TurnOff(); return Task.FromResult(new ToolResult(true, c.Say("Até logo.", "See you soon.")) { EndsConversation = true }); }))));
 
         yield return new DelegateTool(new("ui.clear", "limpar os painéis da própria Aura", Risk.Reversible), _ => { display.Send(new ClearMessage()); return Quiet(); });
@@ -83,12 +83,12 @@ public static class InterfaceTools
             c => vocabulary.Forget(c.Text("phrase")!) ? new(true, c.Say("Esquecido.", "Forgotten.")) : new(false, c.Say("Essa expressão eu não tinha aprendido.", "I hadn't learned that phrase.")));
 
         yield return new DelegateTool(new("aura.help", "dizer o que sabe fazer", Risk.ReadOnly), c =>
-            new(true, c.Say("Eu cuido do seu computador, abro programas, controlo o som, a música e as janelas, procuro seus arquivos, mostro lugares no mapa, desenho diagramas, instalo programas perguntando antes e lembro do que você mandar guardar.",
-                            "I look after your computer, open programs, control sound, music and windows, find your files, show places on the map, draw diagrams, install programs after asking, and remember what you tell me to."))
+            new(true, c.Say("Eu cuido do seu computador, abro programas, controlo o som, a música e as janelas, procuro seus arquivos, mostro lugares no mapa, desenho diagramas, aviso você na hora marcada, instalo programas perguntando antes e lembro do que você mandar guardar.",
+                            "I look after your computer, open programs, control sound, music and windows, find your files, show places on the map, draw diagrams, remind you on time, install programs after asking, and remember what you tell me to."))
             {
                 Panel = new("help", c.Say("Você pode pedir", "You can ask"), [new RowsBlock(c.Language == Lang.English
-                    ? [new("“How is my computer?”"), new("“Open Spotify”"), new("“Volume at forty”"), new("“Draw the flow of...”"), new("“Show the map”"), new("“Find my latest photos”"), new("“Install VLC”"), new("“Close Chrome”"), new("“Remember that...”"), new("“Clear the screen”")]
-                    : [new("“Como está o computador?”"), new("“Abre o Spotify”"), new("“Volume em quarenta”"), new("“Desenha o fluxo de...”"), new("“Monta o cronograma de...”"), new("“Olho de Deus”"), new("“Procura as fotos de ontem”"), new("“Instala o VLC”"), new("“Fecha o Chrome”"), new("“Lembra que...”"), new("“Cria o projeto...”"), new("“Limpa a tela”")])])
+                    ? [new("“How is my computer?”"), new("“Open Spotify”"), new("“Volume at forty”"), new("“Draw the flow of...”"), new("“Show the map”"), new("“Find my latest photos”"), new("“Install VLC”"), new("“Close Chrome”"), new("“Remind me at three...”"), new("“Remember that...”"), new("“Clear the screen”")]
+                    : [new("“Como está o computador?”"), new("“Abre o Spotify”"), new("“Volume em quarenta”"), new("“Desenha o fluxo de...”"), new("“Monta o cronograma de...”"), new("“Olho de Deus”"), new("“Procura as fotos de ontem”"), new("“Instala o VLC”"), new("“Fecha o Chrome”"), new("“Me lembra às três de...”"), new("“Lembra que...”"), new("“Cria o projeto...”"), new("“Limpa a tela”")])])
             });
     }
 

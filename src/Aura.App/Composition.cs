@@ -6,6 +6,7 @@ using Aura.Core.Diagrams;
 using Aura.Core.Display;
 using Aura.Core.Guardian;
 using Aura.Core.Intents;
+using Aura.Core.Reminders;
 using Aura.Core.Storage;
 using Aura.Core.Tools;
 using Aura.Core.World;
@@ -60,9 +61,10 @@ public sealed class Composition : IDisposable
         var programs = new StartMenu(); var clock = TimeProvider.System; var choices = new Choices(clock);
         var web = Own(new WebReader(new HttpClientHandler { AllowAutoRedirect = false }, clock));
         Online = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), SpeechKey.Load, new(Path.Combine(Settings.Folder, "voz-uso.txt"), OnlineVoice.FreeLetters, clock), clock, Log.Write);
+        var book = new ReminderBook(database, clock, shell.Notify); var reminders = new ReminderTools(book, () => Startup.Enabled, clock);
         ToolExecutor? executor = null;
         var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions, clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now, () => board.Shown ? board.Current : null) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
-        executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock), .. GuardianTools.Create(Own(new WindowsProbe())), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new WorldTools(new(web), display, new HomeSetting(settings.Home), choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. new DiagramTools(board, brain, database, database, Drawings, clock).Create(), .. brain.Tools()], new PermissionPolicy(), database);
+        executor = new ToolExecutor([.. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock, reminders.Leaving), .. reminders.Create(), .. GuardianTools.Create(Own(new WindowsProbe())), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new WorldTools(new(web), display, new HomeSetting(settings.Home), choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. new DiagramTools(board, brain, database, database, Drawings, clock).Create(), .. brain.Tools()], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
         Own(Microphone);
@@ -71,7 +73,7 @@ public sealed class Composition : IDisposable
         var ears = Own(new Ears(Microphone, detector, recognizers, Path.Combine(Listening, "silero_vad.onnx"),
             (text, language) => IntentRouter.Normalize(text).Length == 0 || router.Interpret(text, language) is not null || IntentRouter.YesOrNo(text) is not null, Level));
         Mouth = Own(new Mouth(Own(new WasapiSpeaker()), Models, Sounds, Level, idle, threads, settings.Voice, Online));
-        Session = new AuraSession(ears, Mouth, display, router, executor, mind: brain);
+        Session = new AuraSession(ears, Mouth, display, router, executor, mind: brain, alerts: book);
     }
 
     /// <summary>O controle do Windows: som, mídia, programas, janelas, arquivos, configurações e instalação.</summary>

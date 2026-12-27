@@ -26,6 +26,18 @@ public interface IVoiceChoice
     bool Available(int index) => true;
 }
 
+/// <summary>Algo que ela precisa dizer sem ter sido chamada.</summary>
+public sealed record Alert(string Speech, string Language, Display.Panel? Panel);
+
+/// <summary>Avisos marcados pela pessoa. A conversa espera por eles junto com o nome.</summary>
+public interface IAlerts
+{
+    /// <summary>Termina quando há algo a avisar.</summary>
+    Task DueAsync(CancellationToken cancellation);
+    /// <summary>O que já está na hora, uma vez só. Nulo se não há nada.</summary>
+    Alert? Take();
+}
+
 public interface IVoice
 {
     /// <param name="started">Avisado quando o som começa, com a duração, para a legenda acompanhar.</param>

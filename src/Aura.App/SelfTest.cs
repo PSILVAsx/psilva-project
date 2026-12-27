@@ -1,3 +1,5 @@
+using Aura.Core.Storage;
+using Aura.Core.Reminders;
 using Aura.Core.Diagrams;
 using System.Diagnostics;
 using System.Text;
@@ -103,6 +105,20 @@ internal static class SelfTest
         }
         Step("Microfone", () => { using var m = new WasapiMicrophone(); using var limit = new CancellationTokenSource(4000); return $"bloco de {m.ReadAsync(limit.Token).AsTask().GetAwaiter().GetResult().Length} amostras"; }, required: false);
         // Por último: abrir uma janela muda como as esperas funcionam nesta linha de execução e travaria os testes acima.
+        Step("Lembrete", () =>
+        {
+            // O caminho inteiro, com o relógio de verdade: marcar pela frase, esperar e tocar.
+            var file = Path.Combine(Path.GetTempPath(), $"aura-lembrete-{Guid.NewGuid():N}.db"); var toast = "";
+            try
+            {
+                using var store = new AuraDatabase(file); var book = new ReminderBook(store, TimeProvider.System, (_, t) => toast = t); using var limit = new CancellationTokenSource(20_000);
+                var said = "me lembra de ligar para o João amanhã às nove"; var set = new ReminderTools(book, () => true, TimeProvider.System).Create().First(t => t.Definition.Name == "reminder.add").ExecuteAsync(new ToolContext("pt", new Dictionary<string, object>()) { Said = said }, default).GetAwaiter().GetResult();
+                if (set.Speech != "Marcado amanhã às nove da manhã: ligar para o João.") throw new InvalidDataException(set.Speech);
+                var at = DateTime.Now.AddSeconds(2); book.Change(book.All[0] with { At = at }); book.DueAsync(limit.Token).GetAwaiter().GetResult(); var late = DateTime.Now - at;
+                return book.Take() is { } alert && toast.Length > 0 && late < TimeSpan.FromSeconds(2) ? $"\"{alert.Speech}\", {late.TotalMilliseconds:0} ms depois da hora" : throw new InvalidDataException($"não tocou direito ({late})");
+            }
+            finally { File.Delete(file); }
+        });
         Step("Atalho para reativar", () =>
         {
             var file = Path.Combine(folder, "AURA.lnk"); Shortcut.Ensure(file, Environment.ProcessPath!);

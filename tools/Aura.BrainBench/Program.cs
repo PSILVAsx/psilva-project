@@ -14,7 +14,7 @@ using Aura.Core.World;
 ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 {
     InterfaceTools.Create(null!, null!, null!, null!, null!, TimeProvider.System), GuardianTools.Create(null!), DesktopTools.Sound(null!), DesktopTools.Media(null!), DesktopTools.Programs(null!, null!),
-    DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], MemoryTools.Create(null!, null!, TimeProvider.System), new WorldTools(null!, null!, null!, null!, null!).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System),
+    DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new WorldTools(null!, null!, null!, null!, null!).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System),
 }.SelectMany(t => t).Select(t => t.Definition)];
 (string Said, string Want)[] routes =
 [
@@ -32,7 +32,8 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 (string Said, string Want)[] memory =
 [
     ("quando a gente entrega o portal mesmo", "answer"), ("o que está travando o time", "answer|project.summary|memory.recall"), ("qual o nome do meu cachorro", "answer|memory.recall"),
-    ("ah, o cliente falou que só aceita boleto, nada de cartão", "memory.suggest"), ("tenho medo de o João sair no meio do projeto", "memory.suggest|answer|think"), ("qual o aniversário da minha mãe", "answer|memory.recall"), ("o que é um product backlog", "answer"), ("me lembra de ligar para o João às três da tarde", "answer"),
+    ("ah, o cliente falou que só aceita boleto, nada de cartão", "memory.suggest"), ("tenho medo de o João sair no meio do projeto", "memory.suggest|answer|think"), ("qual o aniversário da minha mãe", "answer|memory.recall"), ("o que é um product backlog", "answer"), ("me lembra de ligar para o João às três da tarde", "reminder.add"),
+    ("não posso esquecer de mandar a ata para o cliente amanhã às cinco da tarde", "reminder.add"), ("tem alguma coisa marcada para você me avisar hoje", "reminder.list"), ("a gente combinou que a entrega é dia dez de março", "memory.suggest"),
 ];
 // Contar um problema e pedir conselho não é pedir para guardar.
 (string Said, string Want)[] advice =

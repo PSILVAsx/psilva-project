@@ -45,6 +45,8 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `files.find`, `folders.open`, `list.open`, `list.reveal` | Procura e abre arquivos e pastas pessoais | Reversível |
 | `settings.open` | Abre uma página das Configurações | Reversível |
 | `programs.install` | Instala pelo WinGet | **Sensível** |
+| `reminder.add`, `list`, `cancel`, `move`, `snooze` | Lembretes com hora | Reversível |
+| `reminder.clear` | Cancela todos os lembretes | Sensível, pergunta |
 | `memory.save` | Guarda o que você mandou lembrar | Reversível |
 | `memory.suggest` | Guarda o que você contou, ou o que o cérebro achou importante | **Sensível** |
 | `memory.recall`, `project.list`, `project.summary` | Mostra o que está guardado | Só leitura |
