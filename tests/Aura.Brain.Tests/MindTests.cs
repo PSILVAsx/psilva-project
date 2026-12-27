@@ -37,6 +37,21 @@ public class MindTests
     public void KnowsWhenTheQuestionIsInsideTheDocument(string said, bool inside) => Assert.Equal(inside, LocalMind.Inside(said));
 
     [Theory]
+    [InlineData("o que a Ana quer naquele e-mail", true)] [InlineData("resume o último email do fornecedor", true)] [InlineData("o que chegou de novo no meu e-mail", false)] [InlineData("quais e-mails chegaram hoje", false)] [InlineData("como eu começo um e-mail formal", false)]
+    public void KnowsWhenItIsAboutOneLetter(string said, bool one) => Assert.Equal(one, LocalMind.InsideLetter(said));
+
+    [Theory]
+    [InlineData("abre o Outlook pra mim", true)] [InlineData("fecha o Teams", true)] [InlineData("abre a tela de ligar minha conta do Google", false)] [InlineData("chegou e-mail novo pra mim", false)] [InlineData("quero que você tenha acesso ao meu e-mail", false)]
+    public void KnowsOpeningFromLinking(string said, bool opens) => Assert.Equal(opens, LocalMind.OnlyOpens(said));
+
+    [Theory]
+    [InlineData("copiei um e-mail aqui, o que ele quer dizer", true)] [InlineData("traduz o texto copiado", true)] [InlineData("o que tem na área de transferência", true)] [InlineData("copia essa resposta pra mim", false)] [InlineData("ainda não copiei nada", false)]
+    public void ReadsWhatWasCopied(string said, bool copied) => Assert.Equal(copied, LocalMind.Copied(said));
+
+    [Fact]
+    public void HelpingToWriteIsWriting() => Assert.True(LocalMind.Promises("me ajuda a escrever um e-mail cobrando o fornecedor", "Vou redigir um e-mail firme. Preciso que você me diga o nome."));
+
+    [Theory]
     [InlineData("o que diz a planilha de custos", "Eu não consigo ler arquivos diretamente.", true)] [InlineData("cadê o contrato do fornecedor", "Eu não tenho acesso direto aos arquivos.", true)]
     [InlineData("que erro é esse que apareceu aqui", "Se você quiser, posso tentar ler o que está na tela.", true)]
     [InlineData("qual a diferença entre contrato e proposta", "A proposta oferece, o contrato obriga.", false)] [InlineData("me conta uma piada", "Não tenho acesso a boas piadas.", false)]

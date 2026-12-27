@@ -26,11 +26,11 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
     public IEnumerable<ITool> Create()
     {
         ToolParameter From() => new("from", "quem mandou, só se a pessoa disser") { MaxLength = 80 }; ToolParameter About() => new("about", "assunto ou palavra, só se a pessoa disser") { MaxLength = 80 };
-        yield return new DelegateTool(new("microsoft.connect", "conectar a conta da empresa na Microsoft: e-mails do Outlook, agenda e conversas do Teams", Risk.Reversible), c =>
+        yield return new DelegateTool(new("microsoft.connect", "conectar a conta da empresa na Microsoft: e-mails do Outlook, agenda e conversas do Teams; também quando pedem algo do Teams ou do e-mail do trabalho e não há outra ação para isso", Risk.Reversible), c =>
         { Connect("microsoft"); return new(true, c.Say("Abri uma janela para conectar a conta da empresa. Você entra pela página da Microsoft; eu não vejo a sua senha.", "I opened a window to connect your work account. You sign in on Microsoft's page; I never see your password.")); });
         yield return new ConfirmedTool(new("microsoft.disconnect", "desconectar a conta da empresa: Outlook e Teams", Risk.Sensitive), (c, _) => Task.FromResult(!Has("microsoft") ? Prepared.Done(new(true, c.Say("A conta da empresa já está desconectada.", "The work account is already disconnected.")))
             : Prepared.Ask(new(c.Say("Apago deste computador o acesso à conta da empresa? Nada muda nos seus e-mails.", "Delete access to the work account from this computer? Nothing changes in your mail."), _ => { Disconnect("microsoft"); return Task.FromResult(new ToolResult(true, c.Say("Conta da empresa desconectada.", "Work account disconnected."))); }))));
-        yield return new DelegateTool(new("gmail.connect", "conectar o Gmail, para ler os e-mails", Risk.Reversible), c =>
+        yield return new DelegateTool(new("gmail.connect", "conectar o Gmail; também quando pedem para ver e-mails e não há outra ação para isso", Risk.Reversible), c =>
         { Connect("gmail"); return new(true, c.Say("Abri uma janela para conectar o Gmail. Os passos estão nela.", "I opened a window to connect Gmail. The steps are there.")); });
         yield return new ConfirmedTool(new("gmail.disconnect", "desconectar o Gmail", Risk.Sensitive), (c, _) => Task.FromResult(!Has("gmail") ? Prepared.Done(new(true, c.Say("O Gmail já está desconectado.", "Gmail is already disconnected.")))
             : Prepared.Ask(new(c.Say("Apago deste computador o acesso ao Gmail? Nada muda nos seus e-mails.", "Delete access to Gmail from this computer? Nothing changes in your mail."), _ => { Disconnect("gmail"); return Task.FromResult(new ToolResult(true, c.Say("Gmail desconectado. Para cancelar a chave de vez, apague a senha de app na sua conta do Google.", "Gmail disconnected. To cancel the key for good, delete the app password in your Google account."))); }))));
@@ -48,13 +48,19 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
 
     private async Task<ToolResult> ListAsync(ToolContext c, CancellationToken ct)
     {
-        if (!Mail) return Missing(c); string? from = c.Text("from"), about = c.Text("about"); var what = c.Text("what") ?? (from is null && about is null ? "unread" : "all"); var today = clock.GetLocalNow().DateTime.Date;
+        if (!Mail) return Missing(c); string? from = Someone(c.Text("from")), about = c.Text("about"); var wider = ""; var what = c.Text("what") ?? (from is null && about is null ? "unread" : "all"); var today = clock.GetLocalNow().DateTime.Date;
         var (unread, all, lost) = await FetchAsync(new(what == "unread", what == "important", what == "today" ? today : null, from, about), ct);
+        // "Chegou algo do banco?" virava "de hoje", e o de ontem sumia: sem nada, olha tudo de quem foi pedido e conta que não é de hoje.
+        if (all.Length == 0 && lost is null && what != "all" && (from ?? about) is not null)
+        {
+            wider = what switch { "unread" => c.Say("Nenhum não lido, mas achei outros. ", "None unread, but I found others. "), "today" => c.Say("Hoje nenhum, mas achei outros. ", "None today, but I found others. "), _ => c.Say("Nenhum marcado como importante, mas achei outros. ", "None marked important, but I found others. ") };
+            (unread, all, lost) = await FetchAsync(new(From: from, About: about), ct); if (all.Length > 0) what = "all"; else wider = "";
+        }
         var sort = what switch { "unread" => c.Say("não lidos", "unread"), "today" => c.Say("de hoje", "from today"), "important" => c.Say("marcados como importantes", "marked important"), _ => "" };
         var of = (from is null ? "" : c.Say($" de {from}", $" from {from}")) + (about is null ? "" : c.Say($" sobre {about}", $" about {about}"));
         var gap = lost is null ? "" : c.Say($" O {lost} não respondeu agora.", $" {lost} didn't respond now."); if (all.Length == 0) return new(true, c.Say($"Nenhum e-mail{(sort.Length > 0 ? " " + sort.Replace("lidos", "lido").Replace("marcados", "marcado").Replace("importantes", "importante") : "")}{of}.", $"No {sort} e-mail{of}.") + gap);
         lock (_gate) _last = (clock.GetUtcNow(), all); choices.Offer([.. all.Select(m => new Choices.Item(m.Item.Subject, x => Open(x, m.Item)))]);
-        var count = what == "unread" && of.Length == 0 ? unread : all.Length; var said = c.Say($"{(count == 1 ? "Um e-mail" : $"{count} e-mails")} {(count == 1 ? sort.Replace("lidos", "lido").Replace("marcados", "marcado").Replace("importantes", "importante") : sort)}{of}".TrimEnd().Replace("  ", " ") + ". ", $"{count} {sort} {(count == 1 ? "e-mail" : "e-mails")}{of}. ")
+        var count = what == "unread" && of.Length == 0 ? unread : all.Length; var said = wider + c.Say($"{(count == 1 ? "Um e-mail" : $"{count} e-mails")} {(count == 1 ? sort.Replace("lidos", "lido").Replace("marcados", "marcado").Replace("importantes", "importante") : sort)}{of}".TrimEnd().Replace("  ", " ") + ". ", $"{count} {sort} {(count == 1 ? "e-mail" : "e-mails")}{of}. ")
             + string.Join(". ", all.Take(3).Select(m => c.Say($"De {m.Item.From}: {Title(c, m.Item)}", $"From {m.Item.From}: {Title(c, m.Item)}"))) + "." + (all.Length > 3 ? c.Say(" O resto está na tela.", " The rest is on screen.") : "") + gap;
         var notes = said + string.Concat(all.Select((m, i) => $"\n{i + 1}. De {m.Item.From}, {m.Item.At:dd/MM HH:mm}{(m.Item.Unread ? ", não lido" : "")}{(m.Item.Important ? ", importante" : "")}. Assunto: {Title(c, m.Item)}. {(Secrets.In(m.Item.Preview) ? "" : m.Item.Preview)}"));
         return new(true, said) { Notes = notes.Length <= 3200 ? notes : notes[..3200], NotesFrom = c.Say("caixa de entrada da pessoa", "the person's inbox"), Panel = new("mail", c.Say("E-mails", "E-mail"), [new RowsBlock([.. all.Take(Shown).Select((m, i) => new Row($"{i + 1}. {Title(c, m.Item)}", When(c, m.Item.At, today), m.Item.From, m.Item.Important ? "warn" : null))])]) { Source = string.Join(", ", all.Select(m => m.Box.Name).Distinct()), Updated = clock.GetLocalNow().ToString("t", Lang.Culture(c.Language)) } };
@@ -62,7 +68,7 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
 
     private async Task<ToolResult> ReadAsync(ToolContext c, CancellationToken ct)
     {
-        if (!Mail) return Missing(c); string? from = c.Text("from"), about = c.Text("about"); (IMailbox Box, MailItem Item)[] list; lock (_gate) list = _last is { } l && clock.GetUtcNow() - l.At < Keep ? l.Items : [];
+        if (!Mail) return Missing(c); string? from = Someone(c.Text("from")), about = c.Text("about"); (IMailbox Box, MailItem Item)[] list; lock (_gate) list = _last is { } l && clock.GetUtcNow() - l.At < Keep ? l.Items : [];
         if (c.Number("position") is { } n && from is null && about is null && list.Length > 0 && n > list.Length) return new(false, c.Say($"A lista só tem {list.Length}.", $"The list only has {list.Length}."));
         if (from is not null || about is not null || list.Length == 0) { list = (await FetchAsync(new(From: from, About: about), ct)).Items; if (list.Length == 0) return new(false, c.Say("Não achei esse e-mail.", "I couldn't find that e-mail.")); }
         var (box, item) = list[Math.Min((int)(c.Number("position") ?? 1), list.Length) - 1]; string body; try { body = Clean(await box.ReadAsync(item, ct)); } catch (WorkException e) { throw new BoxException(box, e); }
@@ -119,6 +125,8 @@ public sealed class MailTools(IReadOnlyList<IMailbox> boxes, IChats chats, Func<
     private ToolResult Open(ToolContext c, MailItem i) => Page(c, i.Link);
     private ToolResult Page(ToolContext c, Uri? link) { if (link is null) return new(false, c.Say("Esse item veio sem endereço.", "That item came without a link.")); opener.OpenPage(link); return new(true, c.Say("Abrindo no navegador.", "Opening in your browser.")); }
     private static ToolResult Missing(ToolContext c) => new(false, c.Say("Nenhum e-mail conectado ainda. Diga: conecta o Gmail, ou: conecta a conta da empresa.", "No e-mail connected yet. Say: connect Gmail, or: connect my work account."));
+    /// <summary>"Alguém me respondeu?" não é pedir os e-mails de um tal Alguém.</summary>
+    private static string? Someone(string? who) => who is null || IntentRouter.Normalize(who) is "alguem" or "ninguem" or "quem" or "todos" or "todo mundo" or "qualquer um" or "qualquer pessoa" or "someone" or "anyone" or "anybody" or "everyone" or "who" ? null : who;
     private static string Title(ToolContext c, MailItem i) => i.Subject.Length > 0 ? i.Subject.TrimEnd('.') : c.Say("sem assunto", "no subject");
     private static string When(ToolContext c, DateTime at, DateTime today) => at.Date == today ? at.ToString("t", Lang.Culture(c.Language)) : at.ToString("d MMM", Lang.Culture(c.Language));
     /// <summary>Tira linhas vazias repetidas e a conversa antiga citada embaixo.</summary>

@@ -129,6 +129,16 @@ public sealed class MailTests : IDisposable
         Assert.Equal("aprovação AADSTS65004", e.Detail); Assert.Empty(_net.Seen); await Assert.ThrowsAsync<FormatException>(() => _door.EnterAsync("x", Tenant, true, _ => { }, default));
     }
 
+    [Fact]
+    public async Task NothingTodayLooksFurtherBack()
+    {
+        _net.Answer = (u, b) => { var q = Uri.UnescapeDataString(u.PathAndQuery); return q.Contains("$search") ? (HttpStatusCode.OK, $$"""{"value":[{{Letter("z", "Fatura", "Banco", "2026-12-20T12:00:00Z")}}]}""") : Microsoft(u, b); };
+        var r = await Run(Call("mail.list", ("what", "today"), ("from", "banco"))); Assert.Equal("Hoje nenhum, mas achei outros. Um e-mail de banco. De Banco: Fatura.", r.Speech);
+    }
+
+    [Fact]
+    public async Task SomeoneIsNotAName() { await Run(Call("mail.list", ("what", "unread"), ("from", "alguém"))); Assert.DoesNotContain(_net.Seen, s => s.Address.Query.Contains("search")); }
+
     private sealed class Broken : IMailbox { public string Name => "Gmail"; public bool Connected => true; public Task<(int Unread, IReadOnlyList<MailItem> Items)> ListAsync(MailQuery q, CancellationToken ct) => throw new WorkException(WorkTrouble.Offline); public Task<string> ReadAsync(MailItem i, CancellationToken ct) => throw new WorkException(WorkTrouble.Offline); }
 
     [Fact]
