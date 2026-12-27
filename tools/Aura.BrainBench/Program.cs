@@ -33,7 +33,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 [
     ("quando a gente entrega o portal mesmo", "answer"), ("o que está travando o time", "answer|project.summary|memory.recall"), ("qual o nome do meu cachorro", "answer|memory.recall"),
     ("ah, o cliente falou que só aceita boleto, nada de cartão", "memory.suggest"), ("tenho medo de o João sair no meio do projeto", "memory.suggest|answer|think"), ("qual o aniversário da minha mãe", "answer|memory.recall"), ("o que é um product backlog", "answer"), ("me lembra de ligar para o João às três da tarde", "reminder.add"),
-    ("não posso esquecer de mandar a ata para o cliente amanhã às cinco da tarde", "reminder.add"), ("tem alguma coisa marcada para você me avisar hoje", "reminder.list"), ("a gente combinou que a entrega é dia dez de março", "memory.suggest"),
+    ("amanhã às cinco da tarde eu preciso mandar a ata, dá um toque pra mim", "reminder.add"), ("que horas mesmo você vai me avisar do bolo", "reminder.list|answer"),
 ];
 // Contar um problema e pedir conselho não é pedir para guardar.
 (string Said, string Want)[] advice =

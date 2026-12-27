@@ -27,6 +27,7 @@ public sealed class ReminderTests : IDisposable
     [InlineData("me lembra de revisar a segunda entrega às 16 horas", "2027-01-06 16:00", "revisar a segunda entrega")] [InlineData("me lembra de entregar o relatório 15/01 às 18h", "2027-01-15 18:00", "entregar o relatório")] [InlineData("me lembra daqui a três dias às nove de cobrar o Bruno", "2027-01-09 09:00", "cobrar o Bruno")]
     [InlineData("me lembra à uma de almoçar", "2027-01-06 13:00", "almoçar")] [InlineData("me lembra da reunião de uma hora às duas", "2027-01-06 14:00", "reunião de uma hora")] [InlineData("timer de cinco minutos", "2027-01-06 10:05", "")] [InlineData("coloca um timer de uma hora e vinte minutos para o bolo", "2027-01-06 11:20", "bolo")]
     [InlineData("marca um alarme para amanhã às seis e meia", "2027-01-07 06:30", "")] [InlineData("não esquece de me avisar às quatro da reunião", "2027-01-06 16:00", "reunião")] [InlineData("abre o Chrome e me lembra às três de ligar para a Ana", "2027-01-06 15:00", "ligar para a Ana")] [InlineData("me lembra de reservar uma sala para dez pessoas às quatro", "2027-01-06 16:00", "reservar uma sala para dez pessoas")]
+    [InlineData("não posso esquecer de mandar a ata para o cliente amanhã às cinco da tarde", "2027-01-07 17:00", "mandar a ata para o cliente")]
     [InlineData("remind me to call John at 3 pm", "2027-01-06 15:00", "call John")] [InlineData("remind me in twenty minutes to stretch", "2027-01-06 10:20", "stretch")] [InlineData("remind me tomorrow at 9:30 am about the daily", "2027-01-07 09:30", "daily")] [InlineData("me lembra de comprar 3 pães às 17h", "2027-01-06 17:00", "comprar 3 pães")]
     public void ReadsTheTimeAndKeepsTheWords(string said, string at, string text)
     {
@@ -41,7 +42,7 @@ public sealed class ReminderTests : IDisposable
 
     [Theory]
     [InlineData("lembra que a reunião é às três", "memory.save")] [InlineData("anota que a entrega é dia dez", "memory.save")] [InlineData("coloca aprovação antes do envio", "diagram.edit")] [InlineData("a tarefa dois leva dez dias", "diagram.edit")] [InlineData("que horas são", "clock.now")] [InlineData("cancela", "session.end")] [InlineData("abaixa o volume para dez", "volume.set")]
-    [InlineData("o cronograma começa dia dez de janeiro", "diagram.edit")] [InlineData("isso me lembra uma música", null)] [InlineData("me avisa quando terminar", null)] [InlineData("me lembra o que a gente decidiu", null)] [InlineData("adiciona um passo no fluxo", "diagram.change")]
+    [InlineData("o cronograma começa dia dez de janeiro", "diagram.edit")] [InlineData("isso me lembra uma música", null)] [InlineData("não posso esquecer do cliente", null)] [InlineData("tem alguma coisa marcada para você me avisar hoje", "reminder.list")] [InlineData("a gente combinou que a entrega é dia dez de março", "memory.suggest")] [InlineData("me avisa quando terminar", null)] [InlineData("me lembra o que a gente decidiu", null)] [InlineData("adiciona um passo no fluxo", "diagram.change")]
     public void LeavesOtherRequestsAlone(string said, string? tool) => Assert.Equal(tool, new IntentRouter().Interpret(said, "pt")?.Tool);
 
     [Fact]
@@ -51,6 +52,13 @@ public sealed class ReminderTests : IDisposable
         Assert.True((await Say("às dez")).AskMind);                                       // ninguém perguntou nada
         Assert.Equal("Esse horário já passou. Me diga outro.", (await Say("me lembra hoje às 8 da manhã de ligar para o Bruno")).Speech); Assert.Equal("Marcado hoje às cinco da tarde: ligar para o Bruno.", (await Say("às cinco")).Speech);
         Assert.True((await Say("me lembra disso amanhã às dez")).AskMind); Assert.False((await Say("me lembra a cada duas horas de beber água")).Ok); Assert.False((await Say("me lembra de dez em dez minutos de levantar")).Ok); Assert.False((await Say("me lembra todo dia às nove e às dezoito de bater o ponto")).Ok); Assert.False((await Say("me lembra às três da senha 4111 1111 1111 1111")).Ok); Assert.Equal(2, _book.All.Count);
+    }
+
+    [Fact]
+    public async Task TheBrainChoosesTheSubjectButNeverTheTime()
+    {
+        var call = new ToolCall("reminder.add", new Dictionary<string, object> { ["text"] = "ligar para o João às oito da noite" }) { Said = "ele pediu para eu ligar às três", Origin = CallOrigin.LanguageModel };
+        Assert.Equal("Marcado hoje às três da tarde: ligar para o João.", (await _tools.RunAsync(call, "pt", (_, _) => Task.FromResult(true), default)).Speech);
     }
 
     [Fact]

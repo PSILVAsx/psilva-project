@@ -18,7 +18,7 @@ public sealed partial class IntentRouter
         R("memory.save", @"^(?:anot[ae]|note)(?: ai| isso| ai isso| down)? (?<t>.+)$", m => Save(m)),
         R("memory.save", @"^(?<t>(?:pode )?(?:me cham[ae]|me chamar) de .+|call me .+)$", m => new() { ["text"] = m.Groups["t"].Value, ["kind"] = MemoryKind.Preference }),
         // Contou uma decisão, mas não mandou guardar: ela pergunta.
-        R("memory.suggest", @"^(?:(?:nos |a gente |o time |a equipe )?(?:decidimos|decidiu|ficou decidido|foi decidido)|(?:we |the team )decided)(?: hoje| agora)? (?:que|that) (?<t>.+)$", m => new() { ["text"] = m.Groups["t"].Value, ["kind"] = MemoryKind.Decision }),
+        R("memory.suggest", @"^(?:(?:nos |a gente |o time |a equipe )?(?:decidimos|decidiu|combinamos|combinou|ficou decidido|foi decidido|ficou combinado)|(?:we |the team )decided)(?: hoje| agora)? (?:que|that) (?<t>.+)$", m => new() { ["text"] = m.Groups["t"].Value, ["kind"] = MemoryKind.Decision }),
 
         // Mostrar.
         R("memory.recall", @"^o que (?:e que )?(?:voce|vc|tu) (?:ja )?(?:sabe|lembra|guardou|anotou|aprendeu)(?: (?:de|sobre) (?:mim|nos))?$|^what do you (?:know|remember)(?: about me)?$"),

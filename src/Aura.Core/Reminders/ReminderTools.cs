@@ -73,7 +73,8 @@ public sealed class ReminderTools(ReminderBook book, Func<bool> startsAlone, Tim
 
     private ToolResult Add(ToolContext c, string said, string? told)
     {
-        _asked = null; var now = book.Now; var when = SpokenWhen.Read(said, now); var text = (told is { Length: > 0 } ? told : when.Text).Trim().TrimEnd('.');
+        _asked = null; var now = book.Now; var when = SpokenWhen.Read(said, now); // O cérebro às vezes repete a hora dentro do assunto.
+        var text = (told is { Length: > 0 } ? SpokenWhen.Read(told, now).Text is { Length: > 0 } clean ? clean : told : when.Text).Trim().TrimEnd('.');
         if (Secrets.In(text)) return new(false, c.Say("Isso parece senha, cartão ou documento. Eu não guardo. Use um cofre de senhas.", "That looks like a password, card or ID number. I don't store those. Use a password manager.")) { ForgetsTalk = true };
         // "Me lembra disso": quem sabe o que é "isso" é a conversa.
         if (told is null && IntentRouter.Normalize(text) is "isso" or "disso" or "disto" or "this" or "that" or "it") return new(false, c.Say("Diga do que você quer ser lembrado.", "Tell me what to remind you of.")) { AskMind = true };

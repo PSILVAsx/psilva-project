@@ -51,7 +51,7 @@ public static partial class SpokenWhen
     private const string Month = "(?:janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|january|february|march|april|may|june|july|august|september|october|november|december)";
     private const string L = "(?<![^ ])", R = "(?![^ ])";
     internal const string Things = "(?:lembretes?|alarmes?|despertador(?:es)?|timers?|cronometros?|temporizador(?:es)?|avisos?|reminders?|alarms?)";
-    internal const string Lead = $@"(?:me (?:lembr|avis|alert|acord)\w*|(?:lembr|avis|acord)\w* me|(?:cri|coloc|bot|marc|adicion|agend|faz|faca|poe|ponha|por|program|quero|lig|inici|set|start|create|add|make)\w* (?:(?:um|uma|o|a|an|novo|new|me|the) )*{Things}|remind me|wake me(?: up)?|^lembr[ae](?= (?:de|da|do|das|dos) )|^(?:(?:um|uma|a|an) )?{Things})(?: (?:ai|aqui|please|por favor))?";
+    internal const string Lead = $@"(?:me (?:lembr|avis|alert|acord)\w*|(?:lembr|avis|acord)\w* me|(?:cri|coloc|bot|marc|adicion|agend|faz|faca|poe|ponha|por|program|quero|lig|inici|set|start|create|add|make)\w* (?:(?:um|uma|o|a|an|novo|new|me|the) )*{Things}|remind me|wake me(?: up)?|nao (?:posso|quero|devo|me deixa|me deixe) (?:me )?esquecer|don t let me forget|^lembr[ae](?= (?:de|da|do|das|dos) )|^(?:(?:um|uma|a|an) )?{Things})(?: (?:ai|aqui|please|por favor))?";
 
     private static readonly HashSet<string> Before = ["de", "da", "do", "das", "dos", "que", "para", "pra", "pro", "e", "a", "o", "as", "os", "to", "about", "that", "of", "the", "for", "sobre", "and", "com", "ai", "no", "na", "em"], After = ["de", "da", "do", "das", "dos", "que", "para", "pra", "pro", "e", "a", "o", "as", "os", "to", "at", "on", "of", "no", "na", "em", "and", "la", "por", "favor", "please", "in"];
 
