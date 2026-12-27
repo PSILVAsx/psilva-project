@@ -2,14 +2,14 @@
 @font-face { font-family: Geologica; src: url(fontes/geologica.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
 :root {
   color-scheme: dark;
-  --vazio: #03050d; --tinta: #e9f0ff; --tenue: #8fa2c9; --apagado: #7a8ab3;
+  --vazio: #010206; --tinta: #e9f0ff; --tenue: #8fa2c9; --apagado: #7a8ab3;
   --frio: #58b4ff; --bom: #6fe3b4; --atencao: #ffb95c; --critico: #ff6d6a;
   --painel: 372px;
   font-family: Geologica, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; margin: 0; }
-body { background: radial-gradient(120% 90% at 50% 46%, #070d22 0%, #04071a 38%, var(--vazio) 74%); color: var(--tinta); overflow: hidden; font-size: 16px; line-height: 1.45; font-weight: 320; user-select: none; }
+body { background: radial-gradient(110% 85% at 50% 48%, #03101c 0%, #020711 40%, var(--vazio) 76%); color: var(--tinta); overflow: hidden; font-size: 16px; line-height: 1.45; font-weight: 320; user-select: none; }
 #rosto, #filamentos { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 /* Mapa: ocupa o vazio, atrás do rosto e dos painéis, e se desfaz nas bordas. */
 #mapa { position: fixed; inset: 0; opacity: 0; transform: scale(1.06); transition: opacity .6s, transform 1.4s cubic-bezier(.16,.9,.24,1); pointer-events: none; }
@@ -56,12 +56,13 @@ body.compacto #mapa, body.compacto #diagrama { display: none; }
 .lado { display: flex; flex-direction: column; justify-content: center; gap: 34px; }
 #direita { grid-column: 3; }
 
-/* Painel: sem moldura. Uma névoa clara do lado do núcleo, que se dissolve para fora. */
-.painel { position: relative; padding: 20px 24px 18px; opacity: 0; transform: translateX(var(--vem)) scale(.94); filter: blur(10px); animation: nasce .8s .42s cubic-bezier(.16,.9,.24,1) forwards; }
-.painel::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 26px; background: linear-gradient(var(--rumo), rgba(98,160,255,.17), rgba(60,96,190,.07) 46%, transparent 92%); }
-#esquerda .painel { --vem: 90px; --rumo: 270deg; }
-#direita .painel { --vem: -90px; --rumo: 90deg; }
-@keyframes nasce { to { opacity: 1; transform: none; filter: none; } }
+/* Painel: um vidro de luz, levemente virado para a figura, com as quinas marcadas. */
+.painel { position: relative; padding: 22px 24px 18px; opacity: 0; transform: perspective(1300px) translateX(var(--vem)) scale(.94); filter: blur(10px); animation: nasce .8s .42s cubic-bezier(.16,.9,.24,1) forwards; }
+.painel::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 12px; border: 1px solid rgba(96,196,240,.34); box-shadow: inset 0 0 34px rgba(30,140,200,.13), 0 0 22px rgba(30,140,200,.10);
+  background: linear-gradient(#8fe0ff, #8fe0ff) 22px 0/64px 2px no-repeat, linear-gradient(#8fe0ff, #8fe0ff) calc(100% - 22px) 100%/26px 2px no-repeat, linear-gradient(var(--rumo), rgba(20,96,140,.26), rgba(6,34,56,.40)); }
+#esquerda .painel { --vem: 90px; --rumo: 270deg; --vira: 9deg; }
+#direita .painel { --vem: -90px; --rumo: 90deg; --vira: -9deg; }
+@keyframes nasce { to { opacity: 1; transform: perspective(1300px) rotateY(var(--vira, 0deg)); filter: none; } }
 .painel.sai { animation: some .5s cubic-bezier(.6,0,.9,.4) forwards; }
 @keyframes some { from { opacity: 1; } to { opacity: 0; transform: translateX(var(--vem)) scale(.9); filter: blur(12px); } }
 .painel > * { transition: opacity .6s; }
@@ -129,7 +130,7 @@ body.compacto:not(.com-escuta) #pedidos { display: none; }
 @media (max-width: 1500px) { :root { --painel: 320px; } .numero b { font-size: 48px; } body.com-paineis #legenda { width: min(620px, calc(100vw - 2*var(--painel) - 150px)); } }
 @media (max-width: 1080px) {
   #palco { display: block; top: 46%; bottom: 0; padding: 0 20px 120px; overflow-y: auto; pointer-events: auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 130px), transparent calc(100% - 84px)); }
-  .lado { display: contents; } .painel { margin: 18px auto 0; max-width: 460px; --vem: 0px !important; }
+  .lado { display: contents; } .painel { margin: 18px auto 0; max-width: 460px; --vem: 0px !important; --vira: 0deg !important; }
   body.com-paineis #legenda { width: calc(100vw - 40px); } #legenda { bottom: 18px; } #disse { font-size: 17px; } #ouvi { font-size: 14px; margin-bottom: 4px !important; }
 }
 @media (prefers-reduced-motion: reduce) { .painel, .painel.sai { animation-duration: .01s; animation-delay: 0s; } #filamentos { display: none; } #diagrama .no, #diagrama .nasce, #diagrama .nasce > * { animation: none; transition: none; } }

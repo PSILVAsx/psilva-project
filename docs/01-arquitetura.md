@@ -32,7 +32,7 @@ Só `Aura.App` depende do Windows. Por isso quase tudo é testado sem um PC com 
 |---|---|---|
 | .NET 10 (suporte longo) em um processo | Sensores, eventos, áudio e janela vêm prontos | Python + .NET: dois ambientes, mais disco e memória |
 | WinForms + WebView2 | Menor que WPF; o WebView2 já vem no Windows 11 | Electron: mais de 200 MB só de navegador |
-| Tela em WebGL local | O rosto são cerca de 50 mil partículas desenhadas na placa de vídeo, sem biblioteca externa nem modelo 3D. Em espera, 24 quadros por segundo; com a janela oculta, nenhum | Motores 3D |
+| Tela em WebGL local | O rosto são cerca de 80 mil partículas desenhadas na placa de vídeo, sem biblioteca externa nem modelo 3D. Em espera, 24 quadros por segundo; com a janela oculta, nenhum | Motores 3D |
 | sherpa-onnx para ouvir e falar | Uma só biblioteca nativa para tudo | Whisper.cpp + Piper: duas, e pior em português (ver [07](07-voz.md)) |
 | Regras antes de modelo de linguagem | Resposta imediata, previsível e sem ocupar a placa de vídeo | Mandar toda frase para um modelo |
 | SQLite em arquivo único | Nada para instalar | Servidor de banco |

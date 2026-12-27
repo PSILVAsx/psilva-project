@@ -13,7 +13,7 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
 {
     private const string Host = "aura.local";
     private WebView2 _web = Screen_(); private string _ui = ""; private int _falls;
-    private static WebView2 Screen_() => new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(3, 5, 13) };
+    private static WebView2 Screen_() => new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(1, 2, 6) };
     // O último de cada um: se a tela cair, volta como estava.
     private readonly Dictionary<Type, string> _latest = [];
     private readonly Queue<string> _early = new();
@@ -26,7 +26,7 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
     /// <param name="saved">De onde vem e onde fica guardado o tamanho. Nulo na verificação automática.</param>
     public AuraWindow(bool startHidden, Settings? saved = null)
     {
-        Text = "AURA"; Icon = AuraIcon.Create(32); BackColor = Color.FromArgb(3, 5, 13); FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
+        Text = "AURA"; Icon = AuraIcon.Create(32); BackColor = Color.FromArgb(1, 2, 6); FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
         Controls.Add(_web);
         _remember = saved is not null; _shown = saved is null ? "full" : Views.Contains(saved.View) ? saved.View : "window"; (_windowAt, _popupAt) = (saved?.WindowAt, saved?.PopupAt);
         _mode = startHidden ? "hidden" : _shown;
