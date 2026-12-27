@@ -23,6 +23,19 @@ public class MindTests
     private static Task<Thought> Ask(LocalMind mind, string said = "faz algo", List<string>? notices = null) => mind.ThinkAsync(new(said, "pt"), n => notices?.Add(n), default);
 
     [Fact]
+    public async Task OfferingWhatItCanDoBecomesDoingIt()
+    {
+        var m = new Model("""{"tool":"answer","speech":"Posso fechar o Chrome para você. Quer que eu feche?","title":"","points":[]}""", """{"tool":"windows.close","name":"Chrome"}""");
+        var t = await new LocalMind(m, () => Tools, Time).ThinkAsync(new("não aguento mais esse Chrome", "pt"), _ => { }, default);
+        Assert.Equal("windows.close", t.Call!.Tool); Assert.Equal(2, m.Seen.Count); Assert.Contains("Se ela só fez uma pergunta, use answer", m.Seen[1].Messages[^1].Content);
+    }
+
+    [Theory]
+    [InlineData("Posso fechar o Chrome para você.", true)] [InlineData("Eu ainda não fecho janelas.", true)] [InlineData("Vou abrir o Spotify.", false)]
+    [InlineData("Feche o contrato só depois do aceite.", false)] [InlineData("Você não perde nada em esperar.", false)]
+    public void OnlyCountsOffersOfActionsThatExist(string speech, bool offers) => Assert.Equal(offers, LocalMind.Offers(speech, Tools));
+
+    [Fact]
     public async Task ChoosesAToolAsTheModelNeverAsTheVoice()
     {
         var t = await Ask(Mind(new("""{"tool":"volume.set","percent":50}""")));

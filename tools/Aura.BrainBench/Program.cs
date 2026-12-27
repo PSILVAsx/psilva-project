@@ -241,7 +241,7 @@ if (part == "papo")
 }
 var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "companhia" => company, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
-if (part is "rota" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")
+if (part is "rota" or "ineditas" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")
 {
     foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
@@ -254,7 +254,7 @@ sealed class Probe(LlamaServer server) : ILanguageModel
     public List<string> All { get; } = [];
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
-        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")) return """{"tool":"ignore"}""";
+        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")) return """{"tool":"ignore"}""";
         var text = await server.CompleteAsync(r, partial, c); All.Add(text); return text;
     }
 }

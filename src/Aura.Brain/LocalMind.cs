@@ -116,7 +116,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         try
         {
             var usable = Usable();
-            var read = Read(await model.CompleteAsync(Request(heard, usable, deep: false), flow.Feed, flow.Token), heard.Language, usable);
+            var ask = Request(heard, usable, deep: false); var held = false;
+            // "Posso abrir para você, quer que eu abra?" no lugar de abrir: a fala é segurada e ele escolhe de novo, avisado de que a ação existe.
+            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && Offers(SpeechFlow.Speech(soFar).Text, usable); if (!held) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
+            if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && Offers(only.Speech, usable)))
+                read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + Able)] }, flow.Feed, flow.Token), heard.Language, usable);
             if (read.Deep)
             {
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
@@ -129,6 +133,15 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         }
         catch { flow.Finish(null); throw; }
     }
+
+    private const string Able = "\n[Você consegue fazer isso agora com uma ação da lista. Se a pessoa quer que aconteça, escolha a ação em vez de oferecer ou de dizer que não faz: a confirmação, quando precisa, vem depois. Se ela só fez uma pergunta, use answer.]";
+    private static readonly (string Verb, string[] Tools)[] Doable = [("abr", ["programs.open", "folders.open", "settings.open"]), ("instal", ["programs.install"]), ("baix", ["volume.change", "programs.install"]), ("abaix", ["volume.change"]), ("aument", ["volume.change"]), ("diminu", ["volume.change"]), ("fech", ["windows.close"]), ("paus", ["media.pause"]), ("procur", ["files.find"])];
+
+    /// <summary>A fala oferece, promete ou nega uma ação que ela sabe fazer. Os cérebros menores faziam isso em vez de agir.</summary>
+    internal static bool Offers(string speech, IReadOnlyList<ToolDefinition> usable) =>
+        Offering().Matches(speech).Any(m => Doable.Any(d => m.Groups["v"].Value.StartsWith(d.Verb, StringComparison.OrdinalIgnoreCase) && usable.Any(t => d.Tools.Contains(t.Name))));
+    [GeneratedRegex(@"\b(?:(?:posso|vou|consigo|(?:quer|deseja|gostaria) que eu)(?: (?:te|já|ajudar a|diretamente))*|não) (?<v>(?:abr|instal|baix|abaix|aument|diminu|fech|paus|procur)\w*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Offering();
 
     /// <summary>
     /// Tira o lugar, o projeto ou o quadro que ninguém citou: o modelo completava "São Paulo" para quem não disse cidade.
