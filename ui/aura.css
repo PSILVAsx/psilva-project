@@ -144,6 +144,7 @@ body.compacto #legenda { bottom: 108px; width: calc(100vw - 32px); } body.compac
 body:not(.com-escuta) #barra :is([data-faz=talk], [data-faz=mic]), body:not(.com-escuta) #pedidos { display: none; }
 [data-modo=full] #barra [data-faz=full], [data-modo=window] #barra :is([data-faz=window], [data-faz=minimize], [data-faz=quit]), [data-modo=compact] #barra :is([data-faz=compact], [data-faz=full], [data-faz=minimize]) { display: none; }
 #pedidos { display: none; }
+[data-modo=full]:not(.mexeu) { cursor: none; }
 body.compacto { app-region: drag; } body.compacto :is(#barra, #pedidos) button { app-region: no-drag; }
 body.compacto #barra { top: auto; right: 0; left: 0; bottom: 14px; justify-content: center; gap: 6px; opacity: 1; pointer-events: auto; }
 body.compacto #pedidos { position: fixed; z-index: 5; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; gap: 6px; }

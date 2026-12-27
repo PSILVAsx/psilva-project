@@ -26,6 +26,7 @@ A fala nunca vira comando, caminho ou parâmetro. Ela só escolhe um item de uma
 | Depois de pausar ou trocar | Só um som curto, sem falar | Falar por cima da música atrapalha |
 | Programas | Só o que está no menu Iniciar, clássico ou da Loja | Lista confiável, com os nomes que você vê |
 | Nome mal ouvido | Compara pelo som aproximado, não pela grafia | "Discorde" é o Discord. Na dúvida, ela diz que não achou em vez de arriscar |
+| Mouse e teclado | Nunca são simulados. Ela fala direto com o Windows | Pedido seu em 27/12/2026: nada de cursor andando nem digitação aparecendo. Um teste procura essas chamadas no código e recusa |
 | Janelas | Fechar pergunta; minimizar e maximizar, não | Fechar pode perder trabalho |
 | Arquivos | Procura na hora, por nome, tipo e data, nas pastas pessoais | Sem índice, não gasta disco nem processador em segundo plano. O conteúdo só é lido quando você pede ([23](23-documentos-e-aprendizado.md)) |
 | Abrir arquivo | Só tipos que mostram conteúdo | Um script chamado "gastos" não roda por engano |

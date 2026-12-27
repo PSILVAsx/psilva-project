@@ -182,9 +182,11 @@ public sealed unsafe partial class WindowsWindows : IWindowControl
     private static bool Front(nint h)
     {
         if (SetForegroundWindow(h) && GetForegroundWindow() == h) return true;
-        // O Windows só cede o foco a quem acabou de receber uma tecla; um Alt solto resolve sem efeito colateral.
-        keybd_event(0x12, 0, 0, 0); keybd_event(0x12, 0, 2, 0);
-        SetForegroundWindow(h); return GetForegroundWindow() == h;
+        // O Windows nem sempre cede o foco. Nada de tecla ou mouse simulado: pede a troca e, se ele recusar, põe a janela na frente sem o foco.
+        SwitchToThisWindow(h, true); if (GetForegroundWindow() == h) return true;
+        const uint still = 0x1 | 0x2 | 0x10;                                                       // sem mudar tamanho, lugar nem foco
+        if ((GetWindowLongPtrW(h, -20) & 0x8) != 0) return SetWindowPos(h, -1, 0, 0, 0, 0, still);  // já era "sempre visível": continua sendo
+        return SetWindowPos(h, -1, 0, 0, 0, 0, still) & SetWindowPos(h, -2, 0, 0, 0, 0, still);
     }
     public void MinimizeAll() { foreach (var w in List()) if (!IsIconic(w.Handle)) ShowWindowAsync(w.Handle, 6); }
 
@@ -205,7 +207,8 @@ public sealed unsafe partial class WindowsWindows : IWindowControl
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint h);
     [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool PostMessageW(nint h, uint message, nint w, nint l);
-    [LibraryImport("user32.dll")] private static partial void keybd_event(byte key, byte scan, uint flags, nint extra);
+    [LibraryImport("user32.dll")] private static partial void SwitchToThisWindow(nint h, [MarshalAs(UnmanagedType.Bool)] bool alt);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetWindowPos(nint h, nint after, int x, int y, int width, int height, uint flags);
     [LibraryImport("dwmapi.dll")] private static partial int DwmGetWindowAttribute(nint h, int attribute, out int value, int size);
     [LibraryImport("kernel32.dll")] private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint pid);
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool QueryFullProcessImageNameW(nint process, uint flags, char* name, ref int size);
