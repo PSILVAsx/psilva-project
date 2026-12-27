@@ -112,10 +112,12 @@ public class IntentTests
     [InlineData("como está o desempenho do meu time no sistema novo")] [InlineData("quanto espaço tenho livre na agenda")] [InlineData("explica o que é um processo seletivo")] [InlineData("minha memória está ruim, o que eu posso comer")] [InlineData("abre uma exceção para esse cliente")]
     [InlineData("fecha o contrato ou espero mais um pouco")] [InlineData("o que é um disco rígido")] [InlineData("procura um jeito de dizer não ao cliente")] [InlineData("onde fica a responsabilidade do scrum master")] [InlineData("como chegar a um acordo com o time")]
     [InlineData("volta a falar daquele assunto")] [InlineData("abre o jogo comigo")] [InlineData("otimiza o processo de vendas")] [InlineData("minimiza os riscos do projeto")] [InlineData("vai esquentar a discussão amanhã")] [InlineData("instala uma cultura ágil na empresa como")]
+    // Quer o motivo ou uma opinião: o cérebro olha os números e conclui.
+    [InlineData("AURA, por que meu PC está travando?")] [InlineData("Why is my PC so slow?")] [InlineData("será que meu disco está bom")]
     public void FreePhrasesAreLeftToTheBrain(string said) => Assert.DoesNotContain(new IntentRouter().InterpretAll(said, "pt"), c => c.Sure);
 
     [Theory]
-    [InlineData("AURA, por que meu PC está travando?")] [InlineData("Why is my PC so slow?")] [InlineData("quem está usando a memória")] [InlineData("mostra os erros do computador")] [InlineData("abre o Chrome e abaixa o volume para 30")] [InlineData("abre o Visual Studio Code")] [InlineData("fecha o Word")]
+    [InlineData("meu PC está travando")] [InlineData("quem está usando a memória")] [InlineData("mostra os erros do computador")] [InlineData("abre o Chrome e abaixa o volume para 30")] [InlineData("abre o Visual Studio Code")] [InlineData("fecha o Word")]
     [InlineData("quanto espaço livre eu tenho no disco")] [InlineData("limpa a tela")] [InlineData("fica em segundo plano")] [InlineData("onde fica o Cristo Redentor")] [InlineData("como chegar em Campinas")] [InlineData("procura a planilha de custos de ontem")] [InlineData("a temperatura do processador está boa?")]
     public void ObviousRequestsStayInstant(string said) => Assert.All(Assert.IsAssignableFrom<IReadOnlyCollection<ToolCall>>(new IntentRouter().InterpretAll(said, "pt")) is { Count: > 0 } calls ? calls : throw new InvalidOperationException("não entendeu"), c => Assert.True(c.Sure, c.Tool));
 }

@@ -252,6 +252,25 @@ public class SessionTests
         Assert.Equal("texto de Marie Curie", mind.Notes); Assert.Equal([expected], voice.Finished);
     }
 
+    private sealed class Investigator(params ToolCall[] looks) : IMind
+    {
+        public IReadOnlyList<Finding> Found = []; public bool Answers = true;
+        public Task<Thought> ThinkAsync(Utterance h, Action<string> n, CancellationToken c) { n("Vou verificar."); return Task.FromResult(new Thought(null, null) { Look = looks }); }
+        public Task<ToolResult?> ConcludeAsync(Utterance h, IReadOnlyList<Finding> f, CancellationToken c) { Found = f; return Task.FromResult(Answers ? new ToolResult(true, "É a memória.") : null); }
+        public void Remember(string said, string answered) { }
+        public void ForgetTalk() { }
+    }
+
+    [Theory, InlineData(true, "É a memória."), InlineData(false, "Memória em 94 por cento. Falhou.")]
+    public async Task LooksBeforeConcludingAndNeverActs(bool answers, string expected)
+    {
+        var voice = new FakeVoice(); var acted = false; var mind = new Investigator(new ToolCall("system.overview"), new ToolCall("system.disks"), new ToolCall("volume.set")) { Answers = answers };
+        ITool[] tools = [new DelegateTool(new("system.overview", "ver", Risk.ReadOnly), _ => new(true, "Memória em 94 por cento.") { Panel = new("system", "PC", [new RowsBlock([new Row("Memória", "30 de 32 GB", "quase cheia")])]) }),
+            new DelegateTool(new("system.disks", "discos", Risk.ReadOnly), _ => new(false, "Falhou.")), new DelegateTool(new("volume.set", "som", Risk.Reversible), _ => { acted = true; return new(true, "Mudei."); })];
+        await new AuraSession(new FakeEars("por que essa máquina anda tão devagar"), voice, _screen, new IntentRouter(), new ToolExecutor(tools, new PermissionPolicy(), _audit), Fast, mind).ConverseAsync(true, default);
+        Assert.False(acted); Assert.Equal(["Memória em 94 por cento.\n- Memória: 30 de 32 GB (quase cheia)", "Falhou.", ""], mind.Found.Select(f => f.Text)); Assert.Equal(expected, voice.Finished[^1]);
+    }
+
     private sealed class Alerts(params string[] speeches) : IAlerts
     {
         private readonly Queue<string> _left = new(speeches); public TaskCompletionSource Due = new(TaskCreationOptions.RunContinuationsAsynchronously); public bool Ready;

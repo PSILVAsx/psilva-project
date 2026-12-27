@@ -17,6 +17,9 @@ public sealed partial class IntentRouter
     // Quem pergunta o que é ou por que é quer explicação, não uma medição.
     private const string Explaining = @"^(?:me )?(?:expli\w+|ensin\w+|para que serve|pra que serve|explain|what is an?|how do i|o que (?:e|eh|sao|significa) (?:um|uma)|(?:o que e|qual (?:e )?a diferenca|devo|vale a pena|faz sentido|qual (?:e )?o melhor|qual (?:e )?a melhor|como (?:eu|se|que eu|posso|faco|fazer|melhor\w*)))\b";
 
+    // Quem quer um motivo ou uma opinião quer que o cérebro olhe os números e conclua. Sem ele instalado, a regra ainda mostra os números.
+    private const string Judging = @"\b(?:por ?que|porque|sera que|vale|devo|preciso|consigo|aguenta|da (?:pra|para)|melhor|why|should i|can i|worth|enough)\b";
+
     /// <summary>Verdadeiro quando não há outra leitura razoável para a frase.</summary>
     private static bool Obvious(ToolCall call, string clean)
     {
@@ -25,7 +28,7 @@ public sealed partial class IntentRouter
         return call.Tool switch
         {
             "system.optimize" or "system.cleanup" or "system.emptyBin" or "system.scan" or "system.security" => true,
-            _ when call.Tool.StartsWith("system.", StringComparison.Ordinal) => !Regex.IsMatch(clean, Explaining) && DeviceOnly().IsMatch(clean),
+            _ when call.Tool.StartsWith("system.", StringComparison.Ordinal) => !Regex.IsMatch(clean, Explaining) && !Regex.IsMatch(clean, Judging) && DeviceOnly().IsMatch(clean),
             "ui.mode" when Said("mode") == "hidden" => true,
             "ui.clear" or "ui.mode" or "ui.captions" or "windows.list" => DeviceOnly().IsMatch(clean),
             "volume.set" or "volume.read" or "volume.change" => clean.Split(' ').All(w => DeviceOnly().IsMatch(w) || SpokenNumber.In(w) is not null),

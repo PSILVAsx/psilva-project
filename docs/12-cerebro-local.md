@@ -9,6 +9,7 @@ flowchart LR
   r -- não --> c[Cérebro local]
   c -- ação da lista --> e
   c -- resposta --> v[Fala e painel]
+  c -- precisa de dados --> i[Consulta até 3 fontes e lê] --> v
   c -- pedido difícil --> d[Pensa de novo, com calma] --> v
   c -- não era com ela --> s[Silêncio]
 ```
@@ -63,6 +64,7 @@ Versões menores do modelo foram testadas e recusadas:
 
 ### O que ele faz além de conversar
 
+- **Investiga antes de responder:** em "por que meu PC está lento?" ou "o que eu faço primeiro hoje?", ele escolhe até três consultas, lê os números e só então conclui. A tela mostra de onde veio.
 - **Várias ações em uma frase:** "coloca o Spotify pra tocar e deixa o som em trinta por cento". Se cada parte for um comando conhecido, nem precisa do cérebro. Ela para na primeira ação que falhar.
 - **Fatos com fonte:** em vez de arriscar datas e nomes de cabeça, consulta a Wikipédia e responde com o que leu. Se o texto não trouxer a resposta, ele ainda pode completar de memória: a fonte na tela diz "com apoio da Wikipédia".
 - **Contas exatas:** quem calcula é o programa, não o modelo.
@@ -107,6 +109,7 @@ O que mudou:
 
 - O modelo não executa nada. Ele devolve uma escolha, em formato imposto pelo motor e conferido de novo pela AURA.
 - A lista de ações vem do código. As proibidas nem aparecem para ele; as sensíveis continuam pedindo o seu "sim".
+- Para investigar, só existem 15 consultas, em uma lista fechada no código (`src/Aura.Core/Assistant/Evidence.cs`). Nenhuma muda nada. Depois de ler, ele só pode falar: um texto lido não vira ação.
 - Apagar lembranças não está na lista dele: só o seu pedido direto, reconhecido pelas regras, faz isso.
 - Pergunta, pedido de conselho ou de texto nunca vira anotação: nesse caso as ações de memória saem das opções.
 - O registro marca o que foi escolhido pelo modelo, sem guardar o que foi dito.
@@ -145,7 +148,7 @@ Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de
 ## Limites
 
 - Não chega ao nível de Claude ou GPT. Em projeto complexo, trate como um bom colega que pode errar.
-- Não sabe de fatos recentes. Pesquisa na internet com fonte é a fase 5.
-- Ainda não lê o resultado das ferramentas: abre o diagnóstico, mas não comenta os números.
-- Uma ação por pedido.
+- Não sabe de fatos recentes, fora o que lê na Wikipédia e nas manchetes do dia.
+- Investiga uma vez por pergunta: não faz uma segunda rodada a partir do que descobriu.
+- Uma investigação lê o cérebro duas vezes, então demora mais que uma resposta direta.
 - **Falta provar no seu PC:** velocidade no Ryzen 7 5700X3D, memória e placa de vídeo em uso e a conversa de verdade pelo microfone. Os tempos medidos até aqui são de máquinas de 4 núcleos, sem placa de vídeo.

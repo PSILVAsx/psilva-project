@@ -138,12 +138,24 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     {
         var notice = Task.CompletedTask;
         var thought = await mind.ThinkAsync(heard, text => notice = After(notice, text), cancellation);
+        if (thought.Look.Count > 0) return await LookAsync(mind, thought.Look, heard, notice, cancellation);
         await notice;                                             // não fala a resposta por cima do aviso
         if (thought.Call is not { } call) return thought.Answer;
         Enter(AssistantState.Executing);
         return await ActAsync([call, .. thought.Then], heard, confirm, cancellation);
 
         async Task After(Task before, string text) { await before; await voice.SpeakAsync(text, heard.Language, _ => { }, cancellation); }
+    }
+
+    /// <summary>Consulta tudo ao mesmo tempo, mostra de onde veio e deixa o cérebro concluir. Uma consulta que falha não impede as outras.</summary>
+    private async Task<ToolResult?> LookAsync(IMind mind, IReadOnlyList<ToolCall> looks, Utterance heard, Task notice, CancellationToken cancellation)
+    {
+        // Quem só consulta nunca pergunta nada; se perguntar, a resposta é não.
+        var results = await Task.WhenAll(looks.Select(l => Finding.Sources.Contains(l.Tool) ? executor.RunAsync(l with { Said = heard.Text }, heard.Language, (_, _) => Task.FromResult(false), cancellation) : Task.FromResult(new ToolResult(false, ""))));
+        await notice; foreach (var r in results) if (r is { Ok: true, Panel: { } panel }) display.Send(new PanelMessage(panel));
+        Enter(AssistantState.Thinking);
+        return await mind.ConcludeAsync(heard, [.. looks.Zip(results, (l, r) => Finding.Of(l.Tool, r, 3000 / looks.Count))], cancellation)
+            ?? new(results.Any(r => r.Ok), string.Join(" ", results.Select(r => r.Speech).Where(s => s.Length > 0)));
     }
 
     /// <summary>Faz um trabalho ouvindo o nome dela ao mesmo tempo, para "Aura, cancela" funcionar.</summary>

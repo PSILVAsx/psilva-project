@@ -9,6 +9,8 @@ public sealed record Thought(ToolCall? Call, ToolResult? Answer)
     public static Thought Say(ToolResult answer) => new(null, answer);
     /// <summary>Várias ações pedidas de uma vez, na ordem. Cada uma passa pela mesma porta, com a própria confirmação.</summary>
     public IReadOnlyList<ToolCall> Then { get; init; } = [];
+    /// <summary>Consultas que o cérebro quer ler antes de responder. Só vale o que está em <see cref="Finding.Sources"/>.</summary>
+    public IReadOnlyList<ToolCall> Look { get; init; } = [];
     public static Thought NotForMe { get; } = new(null, null);
 }
 
@@ -36,6 +38,8 @@ public interface IMind
     Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation);
     /// <summary>Responde ao pedido com um texto que uma ferramenta trouxe de fora. Aqui o cérebro só pode falar: nada no texto vira ação. Nulo: não há cérebro agora.</summary>
     Task<ToolResult?> AnswerAsync(Utterance heard, string notes, string? from, CancellationToken cancellation) => Task.FromResult<ToolResult?>(null);
+    /// <summary>Responde ao pedido com o que as consultas trouxeram. Também aqui ele só pode falar.</summary>
+    Task<ToolResult?> ConcludeAsync(Utterance heard, IReadOnlyList<Finding> findings, CancellationToken cancellation) => Task.FromResult<ToolResult?>(null);
     /// <summary>Guarda a troca na memória da conversa, que só existe enquanto o aplicativo está aberto.</summary>
     void Remember(string said, string answered);
     void ForgetTalk();

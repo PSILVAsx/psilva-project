@@ -82,6 +82,13 @@ public sealed class LocalBrain : IMind, IDrafter, ILanguageModel, IDisposable
         catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao ler a consulta: " + e.Message); return null; }
     }
 
+    public async Task<ToolResult?> ConcludeAsync(Utterance heard, IReadOnlyList<Finding> findings, CancellationToken cancellation)
+    {
+        _lastUse = _clock.GetUtcNow();
+        try { return await _mind.ConcludeAsync(heard, findings, cancellation); }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao concluir: " + e.Message); return null; }
+    }
+
     public ToolResult? Unavailable(string language) =>
         _store.Progress is { } done ? new(false, Lang.Pick(language, $"Meu cérebro ainda está baixando, {done * 100:0}%. Quando terminar, eu desenho.", $"My brain is still downloading, {done * 100:0}%. I'll draw when it's done."))
         : _store.Installed ? null : new(false, Lang.Pick(language, "Para desenhar eu preciso do meu cérebro local. Diga: baixa o cérebro.", "To draw I need my local brain. Say: download the brain."));
