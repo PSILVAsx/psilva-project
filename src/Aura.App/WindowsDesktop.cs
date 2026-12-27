@@ -160,7 +160,7 @@ public sealed unsafe partial class WindowsWindows : IWindowControl
             return _names[path] = string.IsNullOrEmpty(name) || name.Length > 40 ? file : name;
         }
     }
-    private static string? PathOf(uint pid)
+    internal static string? PathOf(uint pid)
     {
         var process = OpenProcess(0x1000, false, pid); if (process == 0) return null;             // só consulta
         try { var buffer = stackalloc char[1024]; var n = 1024; return QueryFullProcessImageNameW(process, 0, buffer, ref n) ? new(buffer, 0, n) : null; } finally { CloseHandle(process); }

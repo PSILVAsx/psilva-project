@@ -132,5 +132,31 @@ internal sealed class ControlTest(Action<string, Func<string>, bool> step, bool 
             Must(packages.Available, "não está neste Windows"); _answer = true; var w = Stopwatch.StartNew(); var r = Ask("instala o hyperfine"); Must(r.Ok, r.Speech);
             Must(packages.IsInstalledAsync("sharkdp.hyperfine", default).GetAwaiter().GetResult(), "o WinGet não lista o programa"); return $"[{w.ElapsedMilliseconds} ms] {r.Speech}";
         }, false);
+        var pc = new Aura.Core.Care.ICaretaker[] { new Caretaker() }[0]; IReadOnlyList<Aura.Core.Care.InstalledProgram> Programs() => pc.ProgramsAsync(default).GetAwaiter().GetResult();
+        step("Programas instalados", () => { var all = Programs(); Must(all.Count > 3, "lista vazia"); return $"{all.Count} programas, {all.Count(p => p.SizeMb > 0)} com tamanho, {all.Count(p => p.LastUse is not null)} com data de uso, maior: {all.MaxBy(p => p.SizeMb)!.Name}"; }, true);
+        step("Desinstalar", () =>
+        {
+            if (!install || Programs().FirstOrDefault(p => p.Name.Contains("hyperfine", StringComparison.OrdinalIgnoreCase)) is not { } one) return "nada para remover aqui";
+            var w = Stopwatch.StartNew(); Must(pc.UninstallAsync(one, default).GetAwaiter().GetResult(), $"{one.Name} ({one.Code}) continua instalado"); return $"[{w.ElapsedMilliseconds} ms] {one.Name} saiu";
+        }, false);
+        step("O que daria para limpar", () => { var w = Stopwatch.StartNew(); var junk = Aura.Core.Care.JunkSweeper.Find(pc.Places(), DateTime.UtcNow, default); return $"[{w.ElapsedMilliseconds} ms] {pc.Places().Count} lugares, {junk.Sum(j => j.Files.Count)} arquivos, {junk.Sum(j => j.Bytes) >> 20} MB; lixeira: {pc.Bin()?.Items.ToString() ?? "sem leitura"} itens; abrem com o Windows: {pc.Startup().Count}"; }, true);
+        step("Limpar", () =>
+        {
+            // Uma pasta de teste com um arquivo velho, um novo e um em uso; mais um atalho para fora dela.
+            var root = Path.Combine(Path.GetTempPath(), $"aura-limpeza-{Guid.NewGuid():N}"); var old = Path.Combine(root, "sub", "velho.tmp"); var fresh = Path.Combine(root, "novo.tmp"); var busy = Path.Combine(root, "em-uso.tmp"); Directory.CreateDirectory(Path.GetDirectoryName(old)!);
+            try
+            {
+                foreach (var f in new[] { old, fresh, busy }) File.WriteAllText(f, "teste"); foreach (var f in new[] { old, busy }) { File.SetCreationTimeUtc(f, DateTime.UtcNow.AddDays(-9)); File.SetLastWriteTimeUtc(f, DateTime.UtcNow.AddDays(-9)); }
+                using var held = new FileStream(busy, FileMode.Open, FileAccess.Read, FileShare.Read); var junk = Aura.Core.Care.JunkSweeper.Find([new("temp", "teste", root, TimeSpan.FromDays(2))], DateTime.UtcNow, default); var (freed, kept) = Aura.Core.Care.JunkSweeper.Delete(junk, default);
+                Must(!File.Exists(old) && !Directory.Exists(Path.GetDirectoryName(old)) && File.Exists(fresh) && File.Exists(busy) && freed == 5 && kept == 1, $"saiu {freed}, ficou {kept}"); return "só o velho saiu; o novo e o que estava em uso ficaram";
+            }
+            finally { Directory.Delete(root, true); }
+        }, true);
+        step("Segurança", () =>
+        {
+            var state = pc.SecurityAsync(default).GetAwaiter().GetResult(); var running = pc.RunningAsync(default).GetAwaiter().GetResult(); var mine = Caretaker.Signed(Environment.ProcessPath!); var shell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"PowerShell\7\pwsh.exe"); bool? theirs = File.Exists(shell) ? Caretaker.Signed(shell) : true;
+            Must(mine == false, $"a AURA não é assinada, e a leitura disse {mine}"); Must(theirs == true, $"o PowerShell é assinado, e a leitura disse {theirs}");
+            return $"antivírus: {state.Antivirus ?? "não informado"}, ativo: {state.Active?.ToString() ?? "sem leitura"}; {running.Count} programas examinados, {running.Count(p => p.Signed == true)} assinados; o antivírus sobre a AURA: {pc.IsThreatAsync(Environment.ProcessPath!, default).GetAwaiter().GetResult()?.ToString() ?? "não respondeu"}";
+        }, true);
     }
 }

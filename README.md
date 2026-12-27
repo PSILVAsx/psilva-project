@@ -38,6 +38,8 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Como está a temperatura?" | Temperaturas e ventoinhas |
 | "Onde fica Lisboa?", "tem farmácia perto de mim?", "rota até Campinas", "vai chover amanhã?" | Globo, lugares, rotas e tempo ([o que dizer](docs/14-mapa-e-mundo.md)) |
 | "Me lembra da daily todo dia útil às nove" | Avisa por voz na hora ([o que dizer](docs/16-lembretes.md)) |
+| "Notícias do dia", "fala mais da segunda" | Lê as manchetes com a fonte ([o que dizer](docs/17-noticias.md)) |
+| "Otimiza o computador", "desinstala o Discord", "tem algum programa suspeito?" | Mostra e só apaga com o seu "sim" ([regras](docs/18-cuidar-do-computador.md)) |
 | "Monta o cronograma do site", "cria um mapa de histórias" | Datas em dias úteis e entregas, com planilha |
 | "Desenha o fluxo de aprovação de compras" | Diagrama na tela, que muda e salva por voz ([o que dizer](docs/15-diagramas.md)) |
 | "Lembra que...", "Cria o projeto..." | Guarda e organiza ([o que dizer](docs/13-memoria.md)) |
@@ -95,5 +97,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Memória e projetos](docs/13-memoria.md) | |
 | [Mapa e mundo](docs/14-mapa-e-mundo.md) | |
 | [Diagramas por voz](docs/15-diagramas.md) | [Lembretes com hora](docs/16-lembretes.md) |
+| [Notícias do dia](docs/17-noticias.md) | [Cuidar do computador](docs/18-cuidar-do-computador.md) |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).

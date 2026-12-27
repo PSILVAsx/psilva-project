@@ -1,6 +1,6 @@
 # 12. Cérebro local
 
-Um modelo de linguagem que roda no seu PC, de graça e sem internet depois de baixado. As regras continuam resolvendo os comandos conhecidos na hora; o cérebro só recebe o que sobra.
+Um modelo de linguagem que roda no seu PC, de graça e sem internet depois de baixado. Você fala do jeito que quiser: o cérebro interpreta. As regras são só um atalho para ganhar tempo, e só agem quando a frase inteira é claramente aquele pedido; na dúvida, quem decide é o cérebro. Sem o cérebro instalado, valem só as regras.
 
 ```mermaid
 flowchart LR

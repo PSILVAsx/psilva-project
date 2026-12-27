@@ -53,7 +53,7 @@ public static partial class Rss
     }
 
     internal static HashSet<string> Words(string s) => [.. IntentRouter.Normalize(s).Split(' ').Where(w => w.Length > 3 && !Common().IsMatch(w) || w.Length > 1 && char.IsDigit(w[0]))];
-    private static bool Alike(HashSet<string> a, HashSet<string> b) => a.Count(b.Contains) is var both && both >= 3 && both >= 0.5 * Math.Min(a.Count, b.Count);
+    private static bool Alike(HashSet<string> a, HashSet<string> b) => a.Count(b.Contains) is var both && both >= 3 && both >= 0.4 * Math.Min(a.Count, b.Count);
     private static bool Same(string a, string b) => IntentRouter.Normalize(a) == IntentRouter.Normalize(b);
 
     internal static string Plain(string? html, int most)
@@ -161,8 +161,8 @@ public sealed class NewsTools(IFeeds web, IOpener opener, Choices choices, TimeP
     {
         var english = language == Lang.English; var region = english ? "hl=en-US&gl=US&ceid=US:en" : "hl=pt-BR&gl=BR&ceid=BR:pt-419";
         if (section is null) return [new("Google Notícias", Sites.Search, $"/rss/search?q={Uri.EscapeDataString(topic!.Trim() + " when:7d")}&{region}")];
-        if (english) return [new("BBC News", Sites.Bbc, "/news" + section switch { "politica" => "/politics", "economia" => "/business", "mundo" => "/world", "tecnologia" => "/technology", "ciencia" => "/science_and_environment", "saude" => "/health", _ => "" } + "/rss.xml"), new("Google News", Sites.Search, Top("en"))];
-        Feed google = new("Google Notícias", Sites.Search, Top("pt"));
+        if (english) return [new("BBC News", Sites.Bbc, "/news" + section switch { "politica" => "/politics", "economia" => "/business", "mundo" => "/world", "tecnologia" => "/technology", "ciencia" => "/science_and_environment", "saude" => "/health", _ => "" } + "/rss.xml"), new("Google News", Sites.Search, Top())];
+        Feed google = new("Google Notícias", Sites.Search, Top());
         return section switch
         {
             "" => [new("G1", Sites.G1, "/rss/g1/"), new("Agência Brasil", Sites.Agencia, "/rss/ultimasnoticias/feed.xml"), new("BBC News Brasil", Sites.Bbc, "/portuguese/rss.xml"), google],
@@ -170,8 +170,7 @@ public sealed class NewsTools(IFeeds web, IOpener opener, Choices choices, TimeP
             "politica" or "economia" or "saude" => [new("G1", Sites.G1, $"/rss/g1/{section}/"), new("Agência Brasil", Sites.Agencia, $"/rss/{section}/feed.xml"), google],
             _ => [new("G1", Sites.G1, $"/rss/g1/{section}/"), google],
         };
-        string Top(string _) => section switch { "politica" => Search(english ? "politics" : "política"), "economia" => Section("BUSINESS"), "mundo" => Section("WORLD"), "tecnologia" => Section("TECHNOLOGY"), "ciencia" => Section("SCIENCE"), "saude" => Section("HEALTH"), _ => $"/rss?{region}" };
-        string Section(string id) => $"/rss/headlines/section/topic/{id}?{region}"; string Search(string q) => $"/rss/search?q={Uri.EscapeDataString(q + " when:1d")}&{region}";
+        string Top() => section == "" ? $"/rss?{region}" : $"/rss/search?q={Uri.EscapeDataString(Sections.First(x => x.Id == section) is var x && english ? x.En : x.Pt)}{Uri.EscapeDataString(" when:1d")}&{region}";
     }
 
     // "Do dia", "do Brasil", "gerais": são as principais.

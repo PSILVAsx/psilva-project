@@ -45,6 +45,11 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `files.find`, `folders.open`, `list.open`, `list.reveal` | Procura e abre arquivos e pastas pessoais | Reversível |
 | `settings.open` | Abre uma página das Configurações | Reversível |
 | `programs.install` | Instala pelo WinGet | **Sensível** |
+| `news.today`, `next`, `more` | Notícias, só leitura | Internet |
+| `news.open` | Abre a notícia no navegador, só sites da lista | Reversível |
+| `programs.review`, `system.security` | Programas parados, suspeitos e antivírus | Só leitura |
+| `system.scan` | Verificação rápida do Windows Defender | Reversível |
+| `system.optimize`, `system.cleanup`, `system.emptyBin`, `programs.uninstall` | Limpar e remover | Sensível, pergunta |
 | `reminder.add`, `list`, `cancel`, `move`, `snooze` | Lembretes com hora | Reversível |
 | `reminder.clear` | Cancela todos os lembretes | Sensível, pergunta |
 | `memory.save` | Guarda o que você mandou lembrar | Reversível |

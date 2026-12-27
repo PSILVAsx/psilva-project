@@ -30,5 +30,7 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 | Abrir configurações | Uma página de uma lista fechada | Mudar a configuração |
 | Fechar janela | Pergunta antes. É o mesmo que clicar no X: o programa ainda pode oferecer para salvar | Encerrar à força |
 | Instalar | Um pacote do repositório oficial do WinGet, depois de ler nome, publicador e origem | Outras origens; pacote sem publicador ou sem origem é recusado sem perguntar |
+| Limpar | Nada: a lista de pastas está no código ([18](18-cuidar-do-computador.md)) | Seus documentos, Downloads, senhas |
+| Desinstalar | Um programa da lista do Windows, depois de ler nome e fabricante | Drivers, antivírus e peças do sistema |
 
-Mover, renomear, apagar e desinstalar não existem nesta versão. Pedir isso recebe "ainda não sei fazer".
+Mover, renomear e apagar arquivos seus não existem nesta versão. Pedir isso recebe "ainda não sei fazer".

@@ -24,11 +24,12 @@ public sealed partial class IntentRouter
         bool Name(string? s, int most) => s is null || s.Split(' ').Length <= most && !Regex.IsMatch(s, $@"\b(?:{Talk})\b");
         return call.Tool switch
         {
+            "system.optimize" or "system.cleanup" or "system.emptyBin" or "system.scan" or "system.security" => true,
             _ when call.Tool.StartsWith("system.", StringComparison.Ordinal) => !Regex.IsMatch(clean, Explaining) && DeviceOnly().IsMatch(clean),
             "ui.mode" when Said("mode") == "hidden" => true,
             "ui.clear" or "ui.mode" or "ui.captions" or "windows.list" => DeviceOnly().IsMatch(clean),
             "volume.set" or "volume.read" or "volume.change" => clean.Split(' ').All(w => DeviceOnly().IsMatch(w) || SpokenNumber.In(w) is not null),
-            "programs.open" or "programs.install" or "windows.close" or "windows.focus" or "windows.minimize" or "windows.maximize" or "folders.open" => Name(Said("name"), 4),
+            "programs.open" or "programs.install" or "programs.uninstall" or "windows.close" or "windows.focus" or "windows.minimize" or "windows.maximize" or "folders.open" => Name(Said("name"), 4),
             "files.find" => Name(Said("name"), 5),
             "map.show" or "map.near" => Name(Said("place"), 8) && Name(Said("what"), 4),
             "map.route" => Name(Said("to"), 8) && Name(Said("from"), 8),

@@ -25,6 +25,13 @@ public sealed class ReminderBook(IReminders store, TimeProvider clock, Action<st
     private readonly Lock _gate = new(); private TaskCompletionSource _changed = New(); private Reminder? _last; private DateTime _told;
     private static TaskCompletionSource New() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private readonly Queue<(string Speech, string Language)> _news = [];
+    /// <summary>Diz algo assim que puder: um trabalho longo terminou.</summary>
+    public void Tell(string speech, string language)
+    {
+        lock (_gate) _news.Enqueue((speech, language)); Wake(); try { notify?.Invoke("AURA", speech); } catch (Exception) { /* ainda há a voz */ }
+    }
+
     public DateTime Now => clock.GetLocalNow().DateTime;
     /// <summary>Do mais próximo para o mais distante.</summary>
     public IReadOnlyList<Reminder> All => [.. store.Reminders.OrderBy(r => r.At).ThenBy(r => r.Id)];
@@ -41,7 +48,7 @@ public sealed class ReminderBook(IReminders store, TimeProvider clock, Action<st
     {
         while (true)
         {
-            Task changed; lock (_gate) changed = _changed.Task;
+            Task changed; lock (_gate) { if (_news.Count > 0) return; changed = _changed.Task; }
             if (All.FirstOrDefault() is not { } next) { await changed.WaitAsync(cancellation); continue; }
             var left = next.At - Now; if (left <= TimeSpan.Zero) return;
             using var enough = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -51,6 +58,7 @@ public sealed class ReminderBook(IReminders store, TimeProvider clock, Action<st
 
     public Alert? Take()
     {
+        lock (_gate) if (_news.TryDequeue(out var said)) return new(said.Speech, said.Language, null);
         var now = Now; Reminder[] due = [.. All.Where(r => r.At <= now)]; if (due.Length == 0) return null;
         foreach (var r in due) if (r.Every is { } every) store.ChangeReminder(r with { At = every.Next(r.At.TimeOfDay, now) }); else store.DeleteReminder(r.Id);
         _last = due[^1]; _told = now; var language = due[^1].Language; string Say(string pt, string en) => Lang.Pick(language, pt, en);

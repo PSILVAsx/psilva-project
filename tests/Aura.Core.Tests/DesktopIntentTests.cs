@@ -121,7 +121,7 @@ public class DesktopIntentTests
     public void DoesNotStealOlderRequests(string said, string? expected) => Assert.Equal(expected, Read(said));
 
     [Theory]
-    [InlineData("desinstala o Chrome")]
+    
     [InlineData("não abre o Chrome")]
     [InlineData("apaga o arquivo de ontem")]
     [InlineData("acho que vai chover")]
