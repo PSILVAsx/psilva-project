@@ -14,7 +14,7 @@ using Aura.Core.World;
 ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 {
     InterfaceTools.Create(null!, null!, null!, null!, null!, TimeProvider.System), GuardianTools.Create(null!), DesktopTools.Sound(null!), DesktopTools.Media(null!), DesktopTools.Programs(null!, null!),
-    DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new WorldTools(null!, null!, null!, null!, null!).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Work.WorkTools([], null, null!, null!, null!, null!, null!, null, null!, TimeProvider.System).Create(), new Aura.Core.Care.CareTools(null!, null!, "", [], (_, _) => { }, TimeProvider.System).Create(),
+    DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new Aura.Core.Day.DayTools(null!, null!, null!, null!).Create(), new WorldTools(null!, null!, null!, null!, null!).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Work.WorkTools([], null, null!, null!, null!, null!, null!, null, null!, TimeProvider.System).Create(), new Aura.Core.Care.CareTools(null!, null!, "", [], (_, _) => { }, TimeProvider.System).Create(),
 }.SelectMany(t => t).Select(t => t.Definition)];
 (string Said, string Want)[] routes =
 [
@@ -72,7 +72,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 (string Said, string Want)[] investigate =
 [
     ("por que meu computador está lento", "look|system.diagnose"), ("dá pra instalar um jogo de cem giga sem apertar o disco", "look|system.disks"), ("vale a pena eu colocar mais memória nesse PC", "look"), ("meu computador está saudável ou devo me preocupar", "look|system.diagnose"),
-    ("o que eu deveria fazer primeiro hoje", "look"), ("como está o meu dia, resume pra mim", "look"), ("com esse tempo é melhor marcar o churrasco amanhã ou domingo", "look"), ("o que está fazendo esse PC travar, é a memória ou é o processador", "look|system.diagnose"), ("consigo entregar o portal no prazo com o que tem no quadro", "look|work.advise"), ("quem é mais velho, o Pelé ou o Maradona", "look|web.lookup"),
+    ("o que eu deveria fazer primeiro hoje", "look"), ("como está o meu dia, resume pra mim", "look|day.brief"), ("me situa aí, o que me espera hoje", "look|day.brief"), ("e amanhã, como fica pra mim", "look|day.brief"), ("com esse tempo é melhor marcar o churrasco amanhã ou domingo", "look"), ("o que está fazendo esse PC travar, é a memória ou é o processador", "look|system.diagnose"), ("consigo entregar o portal no prazo com o que tem no quadro", "look|work.advise"), ("quem é mais velho, o Pelé ou o Maradona", "look|web.lookup"),
     ("quanto espaço livre eu tenho no disco", "system.disks"), ("que tempo vai fazer amanhã", "weather.now"), ("o que é memória RAM", "answer|web.lookup"), ("devo usar scrum ou kanban", "answer|think"),
 ];
 string[] talk = ["o que é um MVP, em poucas palavras?", "e no caso de um aplicativo de delivery?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?", "resume isso em uma frase"];
@@ -124,10 +124,10 @@ if (part == "conversa")
         ("por que meu computador está lento", [new("system.overview", "Processador em 18 por cento e memória em 94 por cento.\n- Memória: 94%, 30 de 32 GB"), new("system.processes", "Quem mais usa memória é Chrome, com 9,2 gigabytes.\n- Chrome (41): 9,2 GB\n- Teams (6): 2,1 GB\n- Discord (5): 0,9 GB")],
             [("e depois do Chrome, qual pesa mais", "answer|system.processes"), ("quanto eu ganho se fechar os três", "answer|think|math.calc"), ("então fecha ele", "windows.close")]),
         ("o que eu deveria fazer primeiro hoje", [new("reminder.list", "Você tem 2 lembretes.\n- Enviar a ata ao cliente: hoje, 11:00\n- Dentista: amanhã, 15:00"), new("work.advise", "- Erro no pagamento [Em andamento] sem responsável, ATRASADO há 3 dias\n- Tela de login [Em andamento] Ana, parado há 6 dias")],
-            [("quem está com a tela de login", "answer|work.show"), ("e o que ficou sem dono", "answer"), ("me avisa da ata às dez e meia", "reminder.add")]),
+            [("quem está com a tela de login", "answer|work.show"), ("e o que ficou sem dono", "answer"), ("e o que mais está atrasado além disso", "answer|work.show"), ("me avisa da ata às dez e meia", "reminder.add")]),
     ];
     var good = 0; var total = 0;
-    foreach (var (ask, found, next) in talks)
+    foreach (var (ask, found, next) in talks.Where(t => args.Length < 4 || t.Ask.Contains(args[3], StringComparison.OrdinalIgnoreCase)))
     {
         mind.ForgetTalk(); void Keep(string said) { if (System.Text.Json.JsonDocument.Parse(probe.All[^1]).RootElement.TryGetProperty("speech", out var s)) mind.Remember(said, s.GetString()!); }
         var r = await mind.ConcludeAsync(new(ask, "pt"), found, default); if (r?.Flow is { } f) await f.Panel; Console.WriteLine($"[{ask}] {probe.All[^1]}"); Keep(ask);

@@ -9,7 +9,7 @@ Uma fase só começa quando a anterior está testada no seu PC e com o consumo m
 | **3. Inteligência local** | Modelo de linguagem que cabe nos 8 GB da RTX 3070, carregado só para o que as regras não entendem. Escolhe ferramentas; não executa comandos | Pronta para testar no seu PC ([12](12-cerebro-local.md)) |
 | **4. Memória e idiomas** | Lembrar o que você autorizar. Aprender correções de pronúncia e palavras. Idiomas extras por pacote, só quando pedir | Memória e projetos prontos para testar ([13](13-memoria.md)). Faltam pronúncia e idiomas |
 | **4B. Projetos** | Conselheira para PO e Scrum, histórias, riscos, diagramas desenhados por voz e salvos em formato aberto ([11](11-braco-direito-em-projetos.md)) | Projetos na memória, diagramas por voz ([15](15-diagramas.md)) e Trello e Jira ([19](19-trello-e-jira.md)) prontos, com mapa de histórias e cronograma |
-| **5. Mundo** | Mapa, lugares, rotas, tempo, terremotos e consulta à Wikipédia; notícias por RSS com data e link | Pronta para testar no seu PC ([14](14-mapa-e-mundo.md), [17](17-noticias.md)) |
+| **5. Mundo** | Mapa, lugares, rotas, tempo, terremotos e consulta à Wikipédia; notícias por RSS com data e link; resumo do dia ([20](20-resumo-do-dia.md)) | Pronta para testar no seu PC ([14](14-mapa-e-mundo.md), [17](17-noticias.md)) |
 | **6. Finanças** | Selic, CDI, IPCA, Ibovespa, FIIs e carteira, somente leitura, com fonte e hora em cada número | |
 | **7. E-mail e agenda** | Leitura com permissão mínima. Enviar ou apagar exige confirmação a cada vez | |
 | **8. Proatividade** | Alertas que você liga, com horário de silêncio. Lembretes com hora | Lembretes prontos para testar ([16](16-lembretes.md)). Faltam os alertas |

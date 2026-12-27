@@ -1,6 +1,7 @@
 using Aura.Brain;
 using Aura.Core;
 using Aura.Core.Assistant;
+using Aura.Core.Day;
 using Aura.Core.Desktop;
 using Aura.Core.Diagrams;
 using Aura.Core.Display;
@@ -64,11 +65,11 @@ public sealed class Composition : IDisposable
         var web = Own(new WebReader(new HttpClientHandler { AllowAutoRedirect = false }, clock));
         Online = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), SpeechKey.Load, new(Path.Combine(Settings.Folder, "voz-uso.txt"), OnlineVoice.FreeLetters, clock), clock, Log.Write);
         var book = new ReminderBook(database, clock, shell.Notify); var reminders = new ReminderTools(book, () => Startup.Enabled, clock);
-        ToolExecutor? executor = null; var probe = Own(new WindowsProbe());
+        ToolExecutor? executor = null; var home = new HomeSetting(settings.Home); var probe = Own(new WindowsProbe());
         var workWeb = Own(new WorkWeb(new HttpClientHandler { AllowAutoRedirect = false })); WorkTools? work = null;
         var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions.Where(d => WorkTools.Offered(d, work!.Connected)), clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now, () => board.Shown ? board.Current : null) { Notice = t => display.Send(new CaptionMessage("notice", t)) });
         work = new WorkTools([new Trello(workWeb, WorkKeys.Trello), new Jira(workWeb, WorkKeys.Jira)], board, database, new Explorer(), choices, shell.Connect, WorkKeys.Delete, settings.Board, p => Settings.Change(s => s with { Board = p }), clock);
-        executor = new ToolExecutor([.. work.Create(), .. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock, reminders.Leaving), .. reminders.Create(), .. GuardianTools.Create(probe), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new CareTools(new Caretaker(), probe, Environment.GetFolderPath(Environment.SpecialFolder.Windows), [Path.GetTempPath()], book.Tell, clock).Create(), .. new WorldTools(new(web), display, new HomeSetting(settings.Home), choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. new NewsTools(web, new Explorer(), choices, clock).Create(), .. new DiagramTools(board, brain, database, database, Drawings, clock).Create(), .. brain.Tools()], new PermissionPolicy(), database);
+        executor = new ToolExecutor([.. work.Create(), .. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock, reminders.Leaving), .. reminders.Create(), .. GuardianTools.Create(probe), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new CareTools(new Caretaker(), probe, Environment.GetFolderPath(Environment.SpecialFolder.Windows), [Path.GetTempPath()], book.Tell, clock).Create(), .. new WorldTools(new(web), display, home, choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. new NewsTools(web, new Explorer(), choices, clock).Create(), .. new DiagramTools(board, brain, database, database, Drawings, clock).Create(), .. new DayTools(book, (call, language, ct) => executor!.RunAsync(call, language, (_, _) => Task.FromResult(false), ct), () => home.Current is not null, () => work.Connected).Create(), .. brain.Tools()], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
         Own(Microphone);

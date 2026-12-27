@@ -132,7 +132,7 @@ public class MindTests
     [InlineData("por que o céu é azul", "answer look")] [InlineData("devo usar scrum ou kanban", "answer look")] [InlineData("dá pra entregar o portal olhando o quadro", "answer look")] [InlineData("quanto espaço livre eu tenho no disco", "answer look show")] [InlineData("abre o Chrome", "answer look show")]
     public async Task AJudgementAboutWhatCanBeMeasuredIsNeverAGuess(string said, string offered)
     {
-        ToolDefinition[] tools = [.. Tools, new("system.overview", "ver", Risk.ReadOnly), new("reminder.list", "lembretes", Risk.ReadOnly)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said);
+        ToolDefinition[] tools = [.. Tools, new("system.overview", "ver", Risk.ReadOnly), new("day.brief", "o dia", Risk.ReadOnly)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said);
         var names = m.Seen[0].Schema["anyOf"]!.AsArray().Select(a => (string)a!["properties"]!["tool"]!["const"]!).ToHashSet(); Assert.Equal(offered, string.Join(' ', new[] { names.Contains("answer") ? "answer" : "", names.Contains("look") ? "look" : "", names.Contains("system.overview") ? "show" : "" }.Where(x => x.Length > 0)));
     }
 
@@ -159,8 +159,8 @@ public class MindTests
     {
         ToolDefinition[] tools = [new("work.show", "ver", Risk.Network), new("work.advise", "aconselhar", Risk.Network), new("system.disks", "discos", Risk.ReadOnly)]; var m = new Model("""{"tool":"answer","speech":"Comece pelo pagamento.","title":"","points":[]}""", """{"tool":"ignore"}""", """{"tool":"ignore"}"""); var mind = new LocalMind(m, () => tools, Time);
         await mind.ConcludeAsync(new("o que faço hoje", "pt"), [new("work.advise", "Pagamento, sem responsável")], default); mind.Remember("o que faço hoje", "Comece pelo pagamento.");
-        await Ask(mind, "e o que ficou sem dono"); var schema = m.Seen[1].Schema.ToJsonString(); Assert.DoesNotContain("work.show", schema); Assert.Contains("system.disks", schema); Assert.Contains("Pagamento, sem responsável", m.Seen[1].Messages[^1].Content);
-        await Ask(mind, "quais cartões estão atrasados no Trello"); Assert.Contains("work.show", m.Seen[2].Schema.ToJsonString());
+        await Ask(mind, "e o que ficou sem dono"); var schema = m.Seen[1].Schema.ToJsonString(); Assert.DoesNotContain("work.show", schema); Assert.Contains("system.disks", schema); Assert.Contains("Pagamento, sem responsável", m.Seen[1].Messages[^1].Content); Assert.DoesNotContain(m.Seen[1].Messages, x => x.Content.Contains("Comece pelo pagamento.")); Assert.EndsWith("em uma ou duas frases.]", m.Seen[1].Messages[^1].Content);
+        await Ask(mind, "quais cartões estão atrasados no Trello"); Assert.Contains(m.Seen[2].Messages, x => x.Content == "Comece pelo pagamento."); Assert.Contains("work.show", m.Seen[2].Schema.ToJsonString());
     }
 
     [Theory, InlineData("some com o navegador", false), InlineData("fecha o Chrome e abre o Word", true), InlineData("quero ver o navegador", true)]
