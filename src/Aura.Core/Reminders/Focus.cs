@@ -20,13 +20,15 @@ public sealed class FocusTools(Action<string, string> tell, TimeProvider clock)
             }
             return new(true, c.Say($"Foco por {_minutes} minutos{(_on.Length > 0 ? ": " + _on : "")}. Eu aviso no fim.", $"Focus for {_minutes} minutes{(_on.Length > 0 ? ": " + _on : "")}. I'll tell you when it's over.")) { Panel = Panel(c), EndsConversation = true };
         });
-        yield return new DelegateTool(new("focus.left", "dizer quanto falta do modo foco", Risk.ReadOnly), c =>
-            Left is not { } left ? new(true, c.Say("O modo foco está desligado.", "Focus mode is off.")) : new(true, left <= 1 ? c.Say("Falta menos de um minuto.", "Less than a minute left.") : c.Say($"Faltam {left} minutos.", $"{left} minutes left.")) { Panel = Panel(c) });
+        yield return new DelegateTool(new("focus.left", "dizer quantos minutos ainda faltam do tempo de foco que já está correndo", Risk.ReadOnly), Remaining);
         yield return new DelegateTool(new("focus.stop", "desligar o modo foco antes da hora", Risk.Reversible), c =>
         {
             var left = Left; Clear(); return new(true, left is null ? c.Say("O modo foco já estava desligado.", "Focus mode was already off.") : c.Say("Modo foco desligado.", "Focus mode off."));
         });
     }
+
+    private ToolResult Remaining(ToolContext c) =>
+            Left is not { } left ? new(true, c.Say("O modo foco está desligado.", "Focus mode is off.")) : new(true, left <= 1 ? c.Say("Falta menos de um minuto.", "Less than a minute left.") : c.Say($"Faltam {left} minutos.", $"{left} minutes left.")) { Panel = Panel(c) };
 
     private int? Left { get { lock (_gate) return _timer is null ? null : Math.Max(1, (int)Math.Ceiling((_until - clock.GetUtcNow()).TotalMinutes)); } }
     private void Clear() { lock (_gate) { _timer?.Dispose(); _timer = null; } }

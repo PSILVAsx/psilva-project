@@ -31,6 +31,6 @@ Um sensor que não responde aparece como "sem leitura" e é falado no diagnósti
 
 Nenhum conselho é executado automaticamente.
 
-## Próxima etapa: proatividade
+## Avisos ligados por você
 
-Alertas ligados por você ("me avisa se passar de 85 graus") lerão sensores a cada 30 s ou mais, só enquanto houver alerta ativo, e nunca agirão sozinhos.
+"Me avisa se passar de 85 graus" lê os sensores a cada 30 segundos, só enquanto houver aviso ligado, e nunca age sozinho. Detalhes em [22](22-atas-e-foco.md).

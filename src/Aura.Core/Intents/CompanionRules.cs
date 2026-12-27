@@ -18,7 +18,7 @@ public sealed partial class IntentRouter
         R("minutes.open", @"^(?:abr|mostr|ver|le|open|show)\w* (?:a |minha |the |last |ultima )*(?:ata|minutes)(?: (?:da (?:ultima )?reuniao|de hoje|anterior))?$"),
 
         R("focus.stop", @"^(?:(?:desl?ig|desativ|encerr|par|sai|cancel|termin|turn off|stop|end)\w* (?:d?o |the )?(?:modo )?(?:foco|pomodoro|focus)(?: mode)?)$"),
-        R("focus.left", @"^(?:quanto (?:tempo )?falta|how (?:much time|long)(?: is)? left)(?: (?:do|no|para|pro|pra|de|in|of|o|acabar|terminar|fim|the))* (?:modo )?(?:foco|pomodoro|focus)(?: mode)?(?: acabar| terminar)?$"),
+        R("focus.left", @"^(?:quanto (?:tempo )?falta|how (?:much time|long)(?: is)? left)(?: (?:do|no|para|pro|pra|de|in|of|o|acabar|terminar|fim|the))* (?:modo )?(?:foco|pomodoro|focus)(?: mode)?(?: acabar| terminar)?$|^quant[oa]s? (?:tempo |minutos? )?(?:(?:ainda|eu|mais|me) )*(?:tenho|falta|faltam|resta|restam) (?:.* )?(?:foco|focad[oa]|concentrad[oa]|concentracao)$"),
         R("focus.start", @"^(?:(?:lig|ativ|entr|inici|comec|quero|coloc|start|turn on)\w* )?(?:(?:o|em|no|um|the|a) )*(?:modo (?:de )?foco|pomodoro|focus mode)(?: (?:de|por|durante|for) (?<n>.+?) ?(?:minutos?|min|minutes?))?(?: (?:em|no|na|para|pra|on|to) (?<o>.+))?$|^(?:quero |vou |preciso )(?:me )?(?:focar|concentrar)(?: (?:por|durante) (?<n>.+?) (?:minutos?|min))?(?: (?:em|no|na) (?<o>.+))?$",
             m => { var a = new Dictionary<string, object>(); if (m.Groups["n"].Success) { if (SpokenNumber.In(m.Groups["n"].Value) is not { } n || n < 5) return null; a["minutes"] = (double)n; } if (m.Groups["o"].Success) a["on"] = m.Groups["o"].Value; return a; }),
 

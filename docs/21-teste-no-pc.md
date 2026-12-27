@@ -36,6 +36,8 @@ Diga **"Aura, baixa o cérebro"** e confirme. São 5,8 GB, e o andamento aparece
 | "Meu time estoura a sprint toda vez, o que eu faço?" | Um conselho |
 | "Me lembra de beber água daqui a dois minutos" | Avisa na hora |
 | "Resume o meu dia" | Lembretes e notícias |
+| "Começa a ata", fale umas frases, "Aura, encerra a ata" | Um resumo e um arquivo na pasta `Atas` |
+| "Modo foco por cinco minutos" | Avisa no fim |
 
 ## 4. Medir
 
