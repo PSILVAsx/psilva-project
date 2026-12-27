@@ -106,7 +106,7 @@ h2 { margin: 0 0 12px; font-size: 19px; font-weight: 400; line-height: 1.25; col
 .serie .eixo { fill: var(--apagado); font-size: 12.5px; }
 .serie .grade { stroke: rgba(92,195,255,.4); stroke-width: 1.4; stroke-dasharray: 0 6; stroke-linecap: round; }
 .serie .nome { font-size: 13px; }
-.texto { margin: 0; color: var(--tinta); }
+.texto { margin: 0; color: var(--tinta); white-space: pre-line; }
 [data-nivel=ok] { --tom: var(--bom); } [data-nivel=warn] { --tom: var(--atencao); } [data-nivel=critical] { --tom: var(--critico); }
 
 /* A pergunta de sim ou não: no centro, em âmbar, e só responde à voz. */
