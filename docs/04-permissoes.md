@@ -28,7 +28,8 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 | Abrir programa | Um item da lista do menu Iniciar, lida do Windows | Caminhos, comandos, parâmetros |
 | Ler documento | O arquivo que você pediu, nas suas pastas pessoais, o que você copiou, ou a janela da frente, uma vez, quando você pede ([23](23-documentos-e-aprendizado.md)) | Nada é executado; o que está escrito nele nunca vira ação |
 | Abrir arquivo | Um resultado de busca nas suas pastas pessoais, se for de um tipo que só mostra conteúdo (documento, imagem, som, vídeo) | Programas, scripts, atalhos, documentos com macro: ela só mostra a pasta |
-| Abrir configurações | Uma página de uma lista fechada | Mudar a configuração |
+| Abrir configurações | Uma página de uma lista fechada | |
+| Ajustes do Windows | 14 ajustes de uma lista fechada, só do seu usuário, com o valor de antes guardado ([26](26-ajustes-do-windows.md)) | Antivírus, firewall, drivers, registro livre, comandos |
 | Fechar janela | Pergunta antes. É o mesmo que clicar no X: o programa ainda pode oferecer para salvar | Encerrar à força |
 | Instalar | Um pacote do repositório oficial do WinGet, depois de ler nome, publicador e origem | Outras origens; pacote sem publicador ou sem origem é recusado sem perguntar |
 | Limpar | Nada: a lista de pastas está no código ([18](18-cuidar-do-computador.md)) | Seus documentos, Downloads, senhas |

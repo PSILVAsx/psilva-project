@@ -12,6 +12,7 @@ Uma fase só começa quando a anterior está testada no seu PC e com o consumo m
 | **5. Mundo** | Mapa, lugares, rotas, tempo, terremotos e consulta à Wikipédia; notícias por RSS com data e link; resumo do dia ([20](20-resumo-do-dia.md)) | Pronta para testar no seu PC ([14](14-mapa-e-mundo.md), [17](17-noticias.md)) |
 | **6. Finanças** | Selic, CDI, IPCA, Ibovespa, FIIs e carteira, somente leitura, com fonte e hora em cada número | |
 | **7. E-mail e agenda** | Leitura com permissão mínima. Enviar ou apagar exige confirmação a cada vez | Agenda, Gmail e conta da empresa (Outlook e Teams) prontos para testar. Escreve o e-mail e abre a página preenchida, sem enviar ([24](24-agenda-email-teams.md)) |
+| **7B. Configurar por voz** | OBS e ajustes do Windows, por listas fechadas e com volta ao que era | Prontos para testar ([25](25-obs.md), [26](26-ajustes-do-windows.md)) |
 | **8. Proatividade** | Alertas que você liga, com horário de silêncio. Lembretes com hora | Lembretes ([16](16-lembretes.md)) e avisos do computador ([22](22-atas-e-foco.md)) prontos para testar. Falta o horário de silêncio |
 
 ## Melhorias pequenas a encaixar

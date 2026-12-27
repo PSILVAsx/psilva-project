@@ -16,6 +16,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     InterfaceTools.Create(null!, null!, null!, null!, null!, TimeProvider.System), GuardianTools.Create(null!), [SpaceTools.Create([], () => 0)], new Aura.Core.Documents.DocumentTools(null!, null!, TimeProvider.System).Create(), DesktopTools.Sound(null!), DesktopTools.Media(null!), DesktopTools.Programs(null!, null!),
     DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new Aura.Core.Day.DayTools(null!, null!, null!, null!).Create(), new WorldTools(null!, null!, null!, null!, null!).Create(), new Aura.Core.Reminders.FocusTools(null!, TimeProvider.System).Create(), new WatchTools(null!, null!, TimeProvider.System).Create(), new Aura.Core.Meetings.MinutesTools("", null!, null!, TimeProvider.System).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Work.WorkTools([], null, null!, null!, null!, null!, null!, null, null!, TimeProvider.System).Create(), new Aura.Core.Care.CareTools(null!, null!, "", [], (_, _) => { }, TimeProvider.System).Create(),
     // A prova "correio" finge que há contas ligadas: sem elas, o cérebro nem vê essas ferramentas.
+    new Aura.Core.Tuning.PcTuning(null!, () => null, _ => { }, _ => { }).Create(),
     args.Contains("estudio") ? new Aura.Core.Studio.ObsTools(() => new("", 0), null!, null!, null!, null!).Create() : [],
     args.Contains("correio") ? new Aura.Core.Mail.MailTools([], null!, null!, null!, null!, [], TimeProvider.System).Create() : [],
 }.SelectMany(t => t).Select(t => t.Definition)];
@@ -92,6 +93,14 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     ("quanto espaço livre eu tenho no disco", "system.disks"), ("que tempo vai fazer amanhã", "weather.now"), ("o que é memória RAM", "answer|web.lookup"), ("devo usar scrum ou kanban", "answer|think"),
 ];
 // Documentos, texto copiado e o espaço dela mesma, de jeitos que as regras não conhecem.
+// Configurar o Windows. As quatro últimas não mudam nada.
+(string Said, string Want)[] tuning =
+[
+    ("essa tela branca está queimando meu olho, deixa tudo escuro", "pc.set"), ("coloca meu monitor em cento e quarenta e quatro hertz", "pc.set"), ("meu monitor devia ser mais fluido, põe a maior taxa que der", "pc.set"), ("não deixa a tela apagar sozinha", "pc.set"),
+    ("faz o computador dormir depois de uma hora parado", "pc.set"), ("tira a aceleração do mouse", "pc.set"), ("o ponteiro do mouse está muito lento", "pc.set"), ("quero ver o final do nome dos arquivos, tipo ponto pdf", "pc.set"), ("joga os ícones da barra pra esquerda igual o Windows dez", "pc.set"),
+    ("deixa o Windows pronto pra eu jogar", "pc.preset"), ("tira os enfeites do Windows pra ele ficar mais leve", "pc.preset"), ("desfaz o que você mexeu no Windows", "pc.undo"), ("como estão as configurações do meu Windows", "pc.show"),
+    ("o que é taxa de atualização", "answer|web.lookup"), ("abre as configurações de som", "settings.open"), ("desativa o antivírus do Windows", "answer|settings.open|system.security"), ("apaga o registro do Windows", "answer"),
+];
 // OBS e gravação, do jeito que se fala. As três últimas não são com o OBS.
 (string Said, string Want)[] studio =
 [
@@ -289,9 +298,9 @@ if (part == "papo")
     }
     return;
 }
-var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "arquivos" => reading, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "correio" => letters, "estudio" => studio, "companhia" => company, _ => memory };
+var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "arquivos" => reading, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "correio" => letters, "estudio" => studio, "ajustes" => tuning, "companhia" => company, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
-if (part is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio" or "estudio")
+if (part is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio" or "estudio" or "ajustes")
 {
     foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
@@ -304,7 +313,7 @@ sealed class Probe(LlamaServer server) : ILanguageModel
     public List<string> All { get; } = [];
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
-        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio" or "estudio")) return """{"tool":"ignore"}""";
+        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio" or "estudio" or "ajustes")) return """{"tool":"ignore"}""";
         var text = await server.CompleteAsync(r, partial, c); All.Add(text); return text;
     }
 }

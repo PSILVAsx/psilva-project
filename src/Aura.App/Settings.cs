@@ -31,6 +31,9 @@ public sealed record Settings
     /// <summary>Com a janela escondida, mostrar o rosto no canto quando ela for chamada.</summary>
     public bool ShowOnWake { get; init; } = true;
 
+    /// <summary>Como eram os ajustes do Windows que ela mudou, para "volta o Windows como era".</summary>
+    public string? PcBefore { get; init; }
+
     /// <summary>Como a janela estava: full, window ou compact.</summary>
     public string View { get; init; } = "window";
     /// <summary>Esquerda, topo, largura e altura da janela comum; e esquerda e topo do pop-up.</summary>

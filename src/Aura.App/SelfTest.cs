@@ -201,6 +201,18 @@ internal static class SelfTest
             try { if (WorkKeys.Trello() != t || WorkKeys.Jira() != j) throw new InvalidOperationException("a chave lida não é a guardada"); } finally { WorkKeys.Delete("trello"); WorkKeys.Delete("jira"); }
             return WorkKeys.Trello() is null && WorkKeys.Jira() is null ? "guarda, lê e apaga" : throw new InvalidOperationException("a chave não foi apagada");
         });
+        Step("Ajustes do Windows", () =>
+        {
+            var pc = new WindowsSettings(); var read = Aura.Core.Tuning.PcTuning.Items.Select(i => (i, Now: pc.Read(i.Id))).ToArray(); var said = string.Join(", ", read.Select(x => $"{x.i.Id}={x.Now ?? "?"}")) + $"; taxas: {string.Join("/", pc.Rates())}";
+            if (Environment.GetEnvironmentVariable("CI") is null) return said;            // no PC de verdade, só lê
+            var wrong = new List<string>(); var other = new Dictionary<string, string> { ["screen.off"] = "17", ["sleep"] = "45", ["mouse.speed"] = "13" };
+            foreach (var (i, now) in read)
+            {
+                if (now is null || i.Id == "refresh") continue; var next = other.GetValueOrDefault(i.Id) ?? i.Values.First(v => v != now);
+                try { pc.Write(i.Id, next); if (pc.Read(i.Id) != next) wrong.Add($"{i.Id} não mudou para {next}"); pc.Write(i.Id, now); if (pc.Read(i.Id) != now) wrong.Add($"{i.Id} não voltou"); } catch (Aura.Core.Tuning.PcSettingException e) { wrong.Add($"{i.Id}: {e.Message}"); }
+            }
+            return wrong.Count == 0 ? "muda e volta todos; " + said : throw new InvalidOperationException(string.Join("; ", wrong) + " | " + said);
+        });
         Step("Endereço da agenda no cofre", () =>
         {
             if (WorkKeys.Calendars().Count > 0) return "já existe uma agenda; não mexi nela";
