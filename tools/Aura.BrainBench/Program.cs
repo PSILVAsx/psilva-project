@@ -85,7 +85,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 (string Said, string Want)[] papers =
 [
     ("me resume aquele contrato do fornecedor que está em PDF", "document.read"), ("dá uma olhada nesse texto que eu copiei e me diz se está claro", "document.read"), ("o que diz a planilha de custos sobre o marketing", "document.read"), ("cadê o contrato do fornecedor", "files.find"),
-    ("traduz pra inglês o que está na área de transferência", "document.read"), ("coloca essa sua resposta pra eu colar no e-mail", "text.copy"), ("você está pesando muito no meu disco", "aura.space|system.disks|look"), ("o que é um contrato de adesão", "answer|web.lookup"),
+    ("traduz pra inglês o que está na área de transferência", "document.read"), ("coloca essa sua resposta pra eu colar no e-mail", "text.copy"), ("que erro é esse que apareceu aqui pra mim", "document.read|system.incidents|look"), ("não estou entendendo essa mensagem na minha tela, me explica", "document.read"), ("quanto deu a foto do recibo do mercado", "document.read"), ("você está pesando muito no meu disco", "aura.space|system.disks|look"), ("o que é um contrato de adesão", "answer|web.lookup"),
 ];
 string[] talk = ["o que é um MVP, em poucas palavras?", "e no caso de um aplicativo de delivery?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?", "resume isso em uma frase"];
 string[] deep = ["me ajuda a priorizar três coisas: login social, relatório mensal pro diretor e corrigir um erro que derruba dois por cento dos pagamentos. Tenho só uma sprint e dois desenvolvedores."];

@@ -13,6 +13,9 @@ internal static class Compactor
 {
     private static readonly HashSet<string> Worth = new(StringComparer.OrdinalIgnoreCase) { ".dll", ".exe", ".js", ".mjs", ".css", ".html", ".json", ".txt", ".nome" };
 
+    /// <summary>O que o Windows respondeu da última vez, para o registro.</summary>
+    public static string Said { get; private set; } = "";
+
     /// <summary>Quanto o arquivo ocupa de verdade.</summary>
     public static long OnDisk(string file)
     {
@@ -36,10 +39,20 @@ internal static class Compactor
             var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "compact.exe")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             foreach (var a in new[] { "/c", "/i", "/q", "/exe:lzx" }.Concat(some.Select(f => f.FullName))) start.ArgumentList.Add(a);
             using var p = Process.Start(start)!; try { p.PriorityClass = ProcessPriorityClass.Idle; } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-            _ = p.StandardOutput.ReadToEndAsync(CancellationToken.None); _ = p.StandardError.ReadToEndAsync(CancellationToken.None);
+            var said = p.StandardOutput.ReadToEndAsync(CancellationToken.None); var wrong = p.StandardError.ReadToEndAsync(CancellationToken.None);
             if (!p.WaitForExit(120_000)) { p.Kill(true); return Math.Max(0, before - Size()); }
+            var all = (said.GetAwaiter().GetResult() + " " + wrong.GetAwaiter().GetResult()).ReplaceLineEndings(" ").Trim(); Said = $"[{p.ExitCode}] {(all.Length > 300 ? all[^300..] : all)}";
         }
         File.WriteAllText(mark, now); return Math.Max(0, before - Size());
+    }
+
+    // Peças que versões anteriores traziam e esta não: quem extrai por cima fica com elas à toa.
+    private static readonly string[] Dropped = ["clrgc", "clrgcexp", "clretwrc", "msquic", "System.Security.Cryptography.Pkcs", "System.Net.Mail", "System.Net.HttpListener", "Microsoft.Win32.Registry.AccessControl"];
+    public static long RemoveDropped(string program)
+    {
+        var freed = 0L;
+        foreach (var file in Dropped.Select(n => new FileInfo(Path.Combine(program, n + ".dll"))).Where(f => f.Exists)) try { var n = file.Length; file.Delete(); freed += n; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return freed;
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint GetCompressedFileSizeW(string file, out uint high);

@@ -41,7 +41,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Onde fica Lisboa?", "tem farmácia perto de mim?", "rota até Campinas", "vai chover amanhã?" | Globo, lugares, rotas e tempo ([o que dizer](docs/14-mapa-e-mundo.md)) |
 | "Me lembra da daily todo dia útil às nove" | Avisa por voz na hora ([o que dizer](docs/16-lembretes.md)) |
 | "Começa a ata", "encerra a ata" | Anota a reunião em texto, sem gravar som, e resume decisões e tarefas ([como funciona](docs/22-atas-e-foco.md)) |
-| "Resume o contrato do fornecedor", "traduz o que eu copiei", "copia isso" | Lê PDF, Word, Excel e PowerPoint no seu computador ([como funciona](docs/23-documentos-e-aprendizado.md)) |
+| "Resume o contrato do fornecedor", "traduz o que eu copiei", "que erro é esse na tela?", "copia isso" | Lê PDF, Word, Excel, PowerPoint, fotos e a janela aberta, no seu computador ([como funciona](docs/23-documentos-e-aprendizado.md)) |
 | "Modo foco por 25 minutos", "me avisa se a placa passar de 80 graus" | Avisa por voz ([detalhes](docs/22-atas-e-foco.md)) |
 | "Bom dia, Aura", "o que eu tenho amanhã?" | Lembretes, tempo, quadro e notícias em poucas frases ([o que entra](docs/20-resumo-do-dia.md)) |
 | "Notícias do dia", "fala mais da segunda" | Lê as manchetes com a fonte ([o que dizer](docs/17-noticias.md)) |
