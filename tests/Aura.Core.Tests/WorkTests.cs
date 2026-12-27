@@ -123,6 +123,12 @@ public sealed class WorkTests : IDisposable
         Assert.DoesNotContain("S3GR3D0", $"{_jira} {new TrelloAccount("k", "S3GR3D0")}"); foreach (var host in new[] { "evil.com", "atlassian.net.evil.com", "a.b.atlassian.net", "empresa.atlassian.net@evil.com" }) await Assert.ThrowsAsync<InvalidOperationException>(() => _web.SendAsync(HttpMethod.Get, host, "/", null, null, default));
     }
 
+    [Theory, InlineData("o LOJA-7 já está pronto", true), InlineData("terminei o PORT-12", true), InlineData("PORT 12 concluído", true), InlineData("a sprint 7 já está pronta", false), InlineData("o Windows 11 está pronto", false), InlineData("o contrato já está pronto", false)]
+    public void AFinishedCardMoves(string said, bool moves)
+    {
+        var call = new IntentRouter().Interpret(said, "pt"); Assert.Equal(moves, call?.Tool == "work.move"); if (moves) Assert.Equal("concluído", call!.Arguments["to"]);
+    }
+
     [Theory]
     [InlineData("https://Empresa.atlassian.net/jira/software/projects/X", "empresa.atlassian.net")] [InlineData("empresa", "empresa.atlassian.net")] [InlineData("http://empresa.atlassian.net", null)] [InlineData("jira.empresa.com.br", null)] [InlineData("empresa.atlassian.net.evil.com", null)] [InlineData("", null)]
     public void OnlyAtlassianGetsTheKey(string typed, string? site) => Assert.Equal(site, JiraAccount.SiteOf(typed));

@@ -111,7 +111,7 @@ O que mudou:
 
 - O modelo não executa nada. Ele devolve uma escolha, em formato imposto pelo motor e conferido de novo pela AURA.
 - A lista de ações vem do código. As proibidas nem aparecem para ele; as sensíveis continuam pedindo o seu "sim".
-- Para investigar, só existem 15 consultas, em uma lista fechada no código (`src/Aura.Core/Assistant/Evidence.cs`). Nenhuma muda nada. Depois de ler, ele só pode falar: um texto lido não vira ação.
+- Para investigar, só existem 16 consultas, em uma lista fechada no código (`src/Aura.Core/Assistant/Evidence.cs`). Nenhuma muda nada. Depois de ler, ele só pode falar: um texto lido não vira ação.
 - Cidade, projeto ou quadro que ninguém citou é descartado: ela usa a sua cidade, o projeto aberto ou o último quadro.
 - Apagar lembranças não está na lista dele: só o seu pedido direto, reconhecido pelas regras, faz isso.
 - Pergunta, pedido de conselho ou de texto nunca vira anotação: nesse caso as ações de memória saem das opções.
@@ -148,8 +148,12 @@ Depois, com Trello, Jira e a investigação somados (parte das frases serviu par
 
 | Conjunto | Acertos |
 |---|---|
-| Trello e Jira | 17 de 18 |
-| Perguntas que exigem olhar antes de concluir | 14 de 14 |
+| Trello e Jira | 16 de 18 |
+| Perguntas que exigem olhar antes de concluir | 16 de 16 |
+| Perguntas emendadas depois de investigar | 6 de 7 |
+| Repetição de frases antigas (livres, indiretas, mapa) | 51 de 53 |
+
+Dos erros, "Trello ou Jira, qual é melhor", o jogo de cem gigas e "e o que ficou sem dono" foram corrigidos e medidos de novo. "Some com o navegador" e "o LOJA-7 já está pronto" o cérebro continuou errando, então viraram atalho. "E o que mais está atrasado além disso" consulta o quadro de novo em vez de usar o que já leu: demora mais, mas a informação é a certa.
 
 Só pedir ao modelo que olhasse não bastou: ele errou as 5 primeiras, respondendo de cabeça ou só abrindo o painel. Agora, em um julgamento sobre o computador, o dia, o quadro ou o tempo, responder sem olhar não é uma opção.
 
