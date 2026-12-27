@@ -48,6 +48,10 @@ public class MindTests
     [InlineData("copiei um e-mail aqui, o que ele quer dizer", true)] [InlineData("traduz o texto copiado", true)] [InlineData("o que tem na área de transferência", true)] [InlineData("copia essa resposta pra mim", false)] [InlineData("ainda não copiei nada", false)]
     public void ReadsWhatWasCopied(string said, bool copied) => Assert.Equal(copied, LocalMind.Copied(said));
 
+    [Theory]
+    [InlineData("como eu escrevo uma boa proposta comercial", true)] [InlineData("me ensina como montar um relatório de sprint", true)] [InlineData("como eu começo a ler esse contrato", false)] [InlineData("como ficou o relatório", false)]
+    public void KnowsWhenItIsAskedToTeach(string said, bool teach) => Assert.Equal(teach, LocalMind.HowTo(said));
+
     [Fact]
     public void HelpingToWriteIsWriting() => Assert.True(LocalMind.Promises("me ajuda a escrever um e-mail cobrando o fornecedor", "Vou redigir um e-mail firme. Preciso que você me diga o nome."));
 
