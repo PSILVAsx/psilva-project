@@ -14,7 +14,7 @@ public sealed class CareTools(ICaretaker pc, ISystemProbe probe, string windows,
 
     public IEnumerable<ITool> Create()
     {
-        yield return Confirmed("system.optimize", "otimizar o computador: achar o que ocupa espaço ou memória à toa e limpar", async (c, ct) =>
+        yield return Confirmed("system.optimize", "otimizar o computador: achar o que ocupa espaço ou memória à toa e limpar; formatar ou apagar tudo não é isto: use answer e recuse", async (c, ct) =>
         {
             var junk = Find(ct); var programs = await pc.ProgramsAsync(ct); var use = await probe.ProcessesAsync(ct); var startup = pc.Startup(); var bin = pc.Bin(); var bytes = junk.Sum(j => j.Bytes);
             var rows = new List<Row>(); var tips = new List<string>();

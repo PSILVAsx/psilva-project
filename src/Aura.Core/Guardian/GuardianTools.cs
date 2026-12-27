@@ -56,7 +56,7 @@ public static class GuardianTools
             return new(spoken.Count > 0, speech) { Panel = f.Panel("temperature", c.Say("Temperatura", "Temperature"), s.At, new RowsBlock(rows)), Leads = Hot(s) ? [Heavy("cpu")] : [] };
         });
 
-        yield return new DelegateTool(new("system.processes", "listar os processos que mais consomem", Risk.ReadOnly)
+        yield return new DelegateTool(new("system.processes", "dizer quais programas mais consomem memória ou processador, quem é o culpado", Risk.ReadOnly)
         { Parameters = [new("sort", "ordem") { Allowed = ["memory", "cpu"] }] }, async (c, ct) =>
         {
             var all = await probe.ProcessesAsync(ct); var f = new Format(c); var byCpu = c.Text("sort") == "cpu";

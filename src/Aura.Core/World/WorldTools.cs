@@ -90,7 +90,7 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
             };
         });
 
-        yield return Net("world.time", "dizer que horas são agora em outra cidade ou país", [Sites.Places, Sites.Weather], [new("place", "cidade ou país") { Required = true, MaxLength = 120 }], async (c, ct) =>
+        yield return Net("world.time", "dizer que horas são agora em outra cidade ou país, inclusive para saber se é tarde para ligar para lá", [Sites.Places, Sites.Weather], [new("place", "cidade ou país") { Required = true, MaxLength = 120 }], async (c, ct) =>
         {
             var said = c.Text("place")!; if (await Resolve(said, c, ct) is not { } p) return Unknown(c, said);
             var here = clock.GetLocalNow(); var there = clock.GetUtcNow().ToOffset(await atlas.OffsetAsync(p, ct)); var culture = Lang.Culture(c.Language); var gap = there.Offset - here.Offset; var hours = Math.Abs(gap.TotalHours).ToString("0.#", culture);

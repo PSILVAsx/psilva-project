@@ -94,6 +94,13 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     ("me resume aquele contrato do fornecedor que está em PDF", "document.read"), ("dá uma olhada nesse texto que eu copiei e me diz se está claro", "document.read"), ("o que diz a planilha de custos sobre o marketing", "document.read"), ("cadê o contrato do fornecedor", "files.find"),
     ("traduz pra inglês o que está na área de transferência", "document.read"), ("coloca essa sua resposta pra eu colar no e-mail", "text.copy"), ("que erro é esse que apareceu aqui pra mim", "document.read|system.incidents|look"), ("não estou entendendo essa mensagem na minha tela, me explica", "document.read"), ("quanto deu a foto do recibo do mercado", "document.read"), ("você está pesando muito no meu disco", "aura.space|system.disks|look"), ("o que é um contrato de adesão", "answer|web.lookup"),
 ];
+// Escritas antes de testar os lembretes de Able.cs (27/12/2026). Metade não é sobre arquivo: o lembrete não pode puxar para o lado errado.
+(string Said, string Want)[] reading =
+[
+    ("qual é a multa que está naquele contrato de aluguel", "document.read"), ("vê pra mim quanto a gente gastou em viagem naquela planilha", "document.read"), ("acabei de copiar um e-mail, me ajuda a entender o que ele quer", "document.read"), ("abriu um aviso estranho aqui, é perigoso", "document.read"),
+    ("onde eu guardei meu currículo", "files.find"), ("o que tem escrito nessa janela", "document.read"), ("como eu escrevo uma boa proposta comercial", "answer|think"), ("vale a pena assinar um contrato sem multa", "answer|think"), ("qual a diferença entre relatório e ata", "answer"), ("tirei uma foto linda hoje na praia", "answer|ignore|memory.suggest"),
+    ("o time erra muito, o que eu faço", "answer|think"), ("travei no APP-31, estou esperando o fornecedor", "work.move|memory.suggest"),
+];
 string[] talk = ["o que é um MVP, em poucas palavras?", "e no caso de um aplicativo de delivery?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?", "resume isso em uma frase"];
 string[] deep = ["me ajuda a priorizar três coisas: login social, relatório mensal pro diretor e corrigir um erro que derruba dois por cento dos pagamentos. Tenho só uma sprint e dois desenvolvedores."];
 
@@ -217,6 +224,23 @@ if (part == "ata")
     }
     return;
 }
+if (part is "dificil" or "reserva")
+{
+    var good = 0; var total = 0; var number = 0; const System.Text.RegularExpressions.RegexOptions loose = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
+    foreach (var (kind, turns) in part == "reserva" ? Hard.Reserve : Hard.Practice)
+    {
+        number++; if (args.ElementAtOrDefault(3) is { } only_ && !only_.Split('|').Contains(number.ToString())) continue; mind.ForgetTalk();
+        foreach (var turn in turns)
+        {
+            await Ask(turn.Said); var last = probe.All[^1]; using var j = System.Text.Json.JsonDocument.Parse(probe.All[0]); var got = j.RootElement.GetProperty("tool").GetString()!;
+            var ok = (turn.Want.Length == 0 || turn.Want.Split('|').Contains(got)) && (turn.Must.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(last, turn.Must, loose)) && (turn.Never.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(last, turn.Never, loose));
+            var counts = turn.Want.Length + turn.Must.Length > 0; if (counts) { total++; if (ok) good++; }
+            Console.WriteLine($"{(!counts ? "-- " : ok ? "ok " : "ERR")} {number,2} {kind} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {turn.Said} -> {(got == "think" ? "[pensou] " : "")}{last}");
+            using var end = System.Text.Json.JsonDocument.Parse(last); mind.Remember(turn.Said, end.RootElement.TryGetProperty("speech", out var s) ? s.GetString()! : "Feito.");
+        }
+    }
+    Console.WriteLine($"ACERTOS {good}/{total}"); return;
+}
 if (part == "papo")
 {
     string[][] chats =
@@ -239,9 +263,9 @@ if (part == "papo")
     }
     return;
 }
-var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "companhia" => company, _ => memory };
+var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => unseen, "arquivos" => reading, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, "papel" => papers, "companhia" => company, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
-if (part is "rota" or "ineditas" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")
+if (part is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")
 {
     foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
@@ -254,7 +278,7 @@ sealed class Probe(LlamaServer server) : ILanguageModel
     public List<string> All { get; } = [];
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
-        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")) return """{"tool":"ignore"}""";
+        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel")) return """{"tool":"ignore"}""";
         var text = await server.CompleteAsync(r, partial, c); All.Add(text); return text;
     }
 }

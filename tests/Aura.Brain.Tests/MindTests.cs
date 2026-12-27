@@ -22,6 +22,13 @@ public class MindTests
     private static LocalMind Mind(Model m) => new(m, () => Tools, Time);
     private static Task<Thought> Ask(LocalMind mind, string said = "faz algo", List<string>? notices = null) => mind.ThinkAsync(new(said, "pt"), n => notices?.Add(n), default);
 
+    [Theory]
+    [InlineData("o que diz a planilha de custos", "from file")] [InlineData("esse texto que eu copiei está claro", "from copied")] [InlineData("apareceu um erro aqui", "from screen")] [InlineData("comecei o PORT-12", "work.move")]
+    public void RemindsItOfWhatItCanSee(string said, string note) => Assert.Contains(note, Able.For(said, [new("document.read", "", Risk.ReadOnly), new("work.move", "", Risk.Sensitive)]));
+
+    [Fact]
+    public void RemindsOnlyWhenTheSubjectComesUpAndTheActionExists() { Assert.Equal("", Able.For("me conta uma piada", [new("document.read", "", Risk.ReadOnly)])); Assert.Equal("", Able.For("o que diz a planilha", Tools)); }
+
     [Fact]
     public async Task OfferingWhatItCanDoBecomesDoingIt()
     {
