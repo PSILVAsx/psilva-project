@@ -15,6 +15,8 @@ public static class Sites
     public static readonly string[] Readable = ["globo.com", "ebc.com.br", "bbc.com", "bbc.co.uk", "news.google.com"];
     /// <summary>Páginas dos quadros da pessoa.</summary>
     public static readonly string[] Work = ["trello.com", "atlassian.net"];
+    /// <summary>Onde os e-mails da conta da Microsoft abrem no navegador.</summary>
+    public static readonly string[] Mail = ["outlook.office.com", "outlook.office365.com", "outlook.live.com", "outlook.cloud.microsoft"];
     /// <summary>Salas de reunião que ela aceita abrir a partir da agenda.</summary>
     public static readonly string[] Meetings = ["teams.microsoft.com", "teams.live.com", "meet.google.com", "zoom.us", "webex.com"];
 }

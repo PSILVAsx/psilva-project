@@ -267,6 +267,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     [
         ("system.overview", @"\b(?:meu|minha|esse|essa|este|esta|nesse|nessa|neste|nesta|desse|dessa|no meu|my|this) (?:pc|computador|máquina|notebook|note|disco|ssd|hd|processador|placa de vídeo|computer|machine|laptop|disk)\b|\b(?:o|do|no) (?:pc|computador|disco|ssd|hd|processador)\b|\bcab\w+\b.*\b(?:gigas?|gigabytes?|gb|teras?)\b"),
         ("calendar.show", @"\b(?:minhas? (?:agenda|reuni(?:ão|ões)|compromissos)|(?:meu|próximo|tenho) (?:compromisso|reunião)|horários? livres?|my (?:calendar|meetings?))\b"),
+        ("mail.list", @"\b(?:meus?|minha|my) (?:e-?mails?|caixa de entrada|inbox)\b"),
         ("day.brief", @"\b(?:meu dia|minha (?:agenda|semana)|my (?:day|week))\b|\b(?:eu|i)\b.*\b(?:primeiro|começ\w+|first|start)\b.*\b(?:hoje|agora|amanhã|today|now)\b|\bpor onde (?:eu )?começ\w+ (?:hoje|o dia)\b"),
         ("work.advise", @"\b(?:quadro|board)\b|\b(?:no|do|meu|in|on|my) (?:trello|jira)\b"),
         ("weather.now", @"\b(?:com esse tempo|previsão|chov\w+|chuva|guarda-chuva|casaco|weather|rain|umbrella)\b"),

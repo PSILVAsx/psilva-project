@@ -194,7 +194,7 @@ internal static class SelfTest
         });
         Step("Janelas do Trello, do Jira e da agenda", () =>
         {
-            foreach (var (name, form) in new (string, Form)[] { ("trello", new TrelloForm()), ("jira", new JiraForm()), ("agenda", new CalendarForm()) })
+            foreach (var (name, form) in new (string, Form)[] { ("trello", new TrelloForm()), ("jira", new JiraForm()), ("agenda", new CalendarForm()), ("empresa", new MicrosoftForm()) })
                 using (form) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, $"tela-{name}.png")); form.Hide(); }
             if (WorkKeys.Trello() is not null || WorkKeys.Jira() is not null) return "já existe uma chave; não mexi nela";
             var t = new Aura.Core.Work.TrelloAccount(new string('a', 32), new string('b', 64)); var j = new Aura.Core.Work.JiraAccount("teste.atlassian.net", "teste@example.com", new string('c', 192), null, "eu"); WorkKeys.Save(t); WorkKeys.Save(j);
@@ -207,6 +207,13 @@ internal static class SelfTest
             var a = Aura.Core.Calendars.CalendarAccount.Of("https://calendar.google.com/calendar/ical/teste%40example.com/private-" + new string('a', 32) + "/basic.ics")!; WorkKeys.Save(a);
             try { if (WorkKeys.Calendars() is not [var read] || read != a) throw new InvalidOperationException("o endereço lido não é o guardado"); } finally { WorkKeys.Delete("google"); }
             return WorkKeys.Calendars().Count == 0 ? "guarda, lê e apaga" : throw new InvalidOperationException("o endereço não foi apagado");
+        });
+        Step("Chave da Microsoft no cofre", () =>
+        {
+            if (WorkKeys.Microsoft() is not null) return "já existe uma conta; não mexi nela";
+            var k = new Aura.Core.Mail.MicrosoftKey(Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), "Teste", true, string.Concat(Enumerable.Range(0, 5000).Select(i => (char)('a' + i % 26)))); WorkKeys.Save(k);
+            try { if (WorkKeys.Microsoft() != k) throw new InvalidOperationException("a chave lida não é a guardada"); } finally { WorkKeys.DeleteMicrosoft(); }
+            return WorkKeys.Microsoft() is null ? "guarda em pedaços, lê e apaga" : throw new InvalidOperationException("a chave não foi apagada");
         });
         Step("Janela da medição", () => { using var form = new ExamForm((_, _) => Task.FromResult("")); form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-medir.png")); form.Hide(); return $"{form.Width}x{form.Height}"; });
         Window(folder);

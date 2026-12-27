@@ -47,6 +47,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Notícias do dia", "fala mais da segunda" | Lê as manchetes com a fonte ([o que dizer](docs/17-noticias.md)) |
 | "Otimiza o computador", "desinstala o Discord", "tem algum programa suspeito?" | Mostra e só apaga com o seu "sim" ([regras](docs/18-cuidar-do-computador.md)) |
 | "Conecta a minha agenda", "qual é a próxima reunião?", "entra na reunião" | Lê a agenda do Google e do Outlook, com as reuniões do Teams, e abre a sala ([como conectar](docs/24-agenda-email-teams.md)) |
+| "Conecta a conta da empresa", "tenho e-mail novo?", "resume o segundo e-mail", "tem mensagem no Teams?" | Lê os e-mails do Outlook e as conversas do Teams, sem enviar nem apagar nada ([como conectar](docs/24-agenda-email-teams.md)) |
 | "Conecta o Trello", "como está a sprint?", "manda as histórias para o Jira" | Lê seus quadros e aconselha; só cria e move com o seu "sim" ([como conectar](docs/19-trello-e-jira.md)) |
 | "Monta o cronograma do site", "cria um mapa de histórias" | Datas em dias úteis e entregas, com planilha |
 | "Desenha o fluxo de aprovação de compras" | Diagrama na tela, que muda e salva por voz ([o que dizer](docs/15-diagramas.md)) |

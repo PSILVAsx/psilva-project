@@ -31,6 +31,9 @@ public sealed record CalendarAccount(string Service, Uri Address)
     internal static readonly IReadOnlyDictionary<string, string> Hosts = new Dictionary<string, string> { ["calendar.google.com"] = "google", ["outlook.live.com"] = "outlook", ["outlook.office365.com"] = "outlook", ["outlook.office.com"] = "outlook" };
 }
 
+/// <summary>De onde vêm os compromissos.</summary>
+public interface ICalendarSource { string Service { get; } string Name { get; } Task<IReadOnlyList<Meeting>> ReadAsync(DateTime from, DateTime to, CancellationToken cancellation); }
+
 /// <summary>Baixa e entende a agenda. Fica só na memória, por poucos minutos; nada é gravado no disco.</summary>
 public sealed partial class CalendarReader : IDisposable
 {
@@ -38,6 +41,10 @@ public sealed partial class CalendarReader : IDisposable
     private readonly HttpClient _http; private readonly TimeProvider _clock; private readonly Lock _gate = new(); private readonly Dictionary<Uri, (DateTimeOffset At, Ical.Net.Calendar Read)> _kept = [];
 
     public CalendarReader(HttpMessageHandler handler, TimeProvider clock) { _clock = clock; _http = new(handler) { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = Largest }; _http.DefaultRequestHeaders.UserAgent.ParseAdd("AURA-Assistente/1.0"); }
+    /// <summary>Uma agenda ligada pelo endereço secreto.</summary>
+    public ICalendarSource Of(CalendarAccount account) => new Source(this, account);
+    private sealed record Source(CalendarReader Reader, CalendarAccount Account) : ICalendarSource { public string Service => Account.Service; public string Name => Account.Name; public Task<IReadOnlyList<Meeting>> ReadAsync(DateTime from, DateTime to, CancellationToken cancellation) => Reader.ReadAsync(Account, from, to, cancellation); }
+
     public void Forget() { lock (_gate) _kept.Clear(); }
 
     /// <returns>Os compromissos que tocam o período, em ordem.</returns>

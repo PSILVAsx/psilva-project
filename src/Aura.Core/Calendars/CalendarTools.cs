@@ -7,7 +7,7 @@ namespace Aura.Core.Calendars;
 
 /// <summary>A agenda da pessoa por voz: Google, Outlook e as reuniões do Teams, que moram na agenda do Outlook. Só leitura.</summary>
 /// <param name="connect">Abre a janela para colar o endereço: ele vale como chave e não se diz em voz alta.</param>
-public sealed class CalendarTools(CalendarReader reader, Func<IReadOnlyList<CalendarAccount>> accounts, IOpener opener, Action connect, Action<string> disconnect, TimeProvider clock)
+public sealed class CalendarTools(CalendarReader reader, Func<IReadOnlyList<ICalendarSource>> accounts, IOpener opener, Action connect, Action<string> disconnect, TimeProvider clock)
 {
     private const int Shown = 8; private static readonly TimeSpan Soon = TimeSpan.FromMinutes(20), Gap = TimeSpan.FromMinutes(30);
     private static readonly string[] Hosts = [.. CalendarAccount.Hosts.Keys], Weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
@@ -78,7 +78,7 @@ public sealed class CalendarTools(CalendarReader reader, Func<IReadOnlyList<Cale
     /// <summary>Uma agenda fora do ar não esconde a outra.</summary>
     private async Task<(IReadOnlyList<Meeting> All, List<(string Name, WorkTrouble Why)> Lost)> ReadAsync(DateTime from, DateTime to, CancellationToken ct)
     {
-        var parts = await Task.WhenAll(accounts().Select(async a => { try { return (a, Read: (IReadOnlyList<Meeting>)await reader.ReadAsync(a, from, to, ct), Why: (WorkTrouble?)null); } catch (WorkException e) { return (a, [], e.Trouble); } }));
+        var parts = await Task.WhenAll(accounts().Select(async a => { try { return (a, Read: (IReadOnlyList<Meeting>)await a.ReadAsync(from, to, ct), Why: (WorkTrouble?)null); } catch (WorkException e) { return (a, [], e.Trouble); } }));
         // O mesmo convite costuma estar nas duas agendas.
         return ([.. parts.SelectMany(p => p.Read).DistinctBy(m => (m.Title, m.Start, m.End)).OrderByDescending(m => m.AllDay).ThenBy(m => m.Start)], [.. parts.Where(p => p.Why is not null).Select(p => (p.a.Name, p.Why!.Value))]);
     }

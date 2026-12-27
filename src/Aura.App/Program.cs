@@ -120,7 +120,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
         var startup = new ToolStripMenuItem("Iniciar com o Windows") { CheckOnClick = true, Checked = Startup.Enabled };
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
         var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam());
-        menu.Items.AddRange([_mute, new ToolStripMenuItem("Testar microfones...", null, (_, _) => TestMicrophones()), Microphones(), startup, william, new ToolStripMenuItem("Conectar a agenda...", null, (_, _) => ConnectWork("calendar")), new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
+        menu.Items.AddRange([_mute, new ToolStripMenuItem("Testar microfones...", null, (_, _) => TestMicrophones()), Microphones(), startup, william, new ToolStripMenuItem("Conectar a agenda...", null, (_, _) => ConnectWork("calendar")), new ToolStripMenuItem("Conectar a conta da empresa...", null, (_, _) => ConnectWork("microsoft")), new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
         menu.Items.Add("Medir neste PC...", null, (_, _) => Measure());
         menu.Items.Add($"Desativar (volta com {Shortcut.Keys})", null, (_, _) => Deactivate());
         return menu;
@@ -140,7 +140,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
     private void ConnectWork(string service)
     {
         if (_connecting) return; _connecting = true;
-        try { using Form form = service switch { "jira" => new JiraForm(), "calendar" => new CalendarForm(), _ => new TrelloForm() }; form.ShowDialog(); } finally { _connecting = false; }
+        try { using Form form = service switch { "jira" => new JiraForm(), "calendar" => new CalendarForm(), "microsoft" => new MicrosoftForm(), _ => new TrelloForm() }; form.ShowDialog(); } finally { _connecting = false; }
     }
 
     /// <summary>Chave se cola, não se diz em voz alta.</summary>

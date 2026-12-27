@@ -23,7 +23,7 @@ public sealed class CalendarTests : IDisposable
     private readonly Clock _clock = new(); private readonly Net _net = new(); private readonly Opener _opener = new(); private readonly AuraDatabase _db = new(":memory:"); private readonly CalendarReader _reader; private readonly List<CalendarAccount> _accounts = []; private readonly ToolExecutor _executor; private int _windows;
     public CalendarTests()
     {
-        _reader = new(_net, _clock); _executor = new([.. new CalendarTools(_reader, () => _accounts, _opener, () => _windows++, s => _accounts.RemoveAll(a => a.Service == s), _clock).Create()], new PermissionPolicy(), _db);
+        _reader = new(_net, _clock); _executor = new([.. new CalendarTools(_reader, () => [.. _accounts.Select(_reader.Of)], _opener, () => _windows++, s => _accounts.RemoveAll(a => a.Service == s), _clock).Create()], new PermissionPolicy(), _db);
     }
     public void Dispose() { _reader.Dispose(); _db.Dispose(); }
 

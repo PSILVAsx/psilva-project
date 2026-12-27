@@ -93,6 +93,9 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
 
     private static bool Few(DocumentText read) => read.Text.Count(char.IsLetterOrDigit) < 20;
 
+    /// <summary>Um texto que veio de outra ferramenta, como um e-mail. Fica aberto igual a um documento.</summary>
+    public ToolResult Study(ToolContext c, Reading reading) => Study(c, reading, null);
+
     private ToolResult Study(ToolContext c, Reading reading, FoundFile? file)
     {
         // Senha, cartão e chave de acesso nem chegam ao cérebro: a resposta é falada em voz alta.

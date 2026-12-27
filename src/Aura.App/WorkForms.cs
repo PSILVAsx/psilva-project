@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Aura.Core.Calendars;
+using Aura.Core.Mail;
 using Aura.Core.Work;
 
 namespace Aura.App;
@@ -13,7 +14,28 @@ internal static class WorkKeys
     public static JiraAccount? Jira() { try { return Vault.Load(JiraTarget) is { } k && JsonSerializer.Deserialize<string?[]>(k.User) is [{ } site, { } email, var cloud, var me] ? new(site, email, k.Secret, cloud, me) : null; } catch (JsonException) { return null; } }
     public static void Save(TrelloAccount a) => Vault.Save(TrelloTarget, a.Key, a.Token);
     public static void Save(JiraAccount a) => Vault.Save(JiraTarget, JsonSerializer.Serialize(new[] { a.Site, a.Email, a.Cloud, a.Me }), a.Token);
-    public static void Delete(string service) => Vault.Delete(service switch { "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+    public static void Delete(string service) => Vault.Delete(service switch { "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+
+    private const string MicrosoftTarget = "Aura/Microsoft"; private const int Piece = 1200, Pieces = 8;
+    public static MicrosoftKey? Microsoft()
+    {
+        if (Vault.Load(MicrosoftTarget) is not { } k) return null;
+        // Cada credencial do Windows guarda até 2560 bytes, e a chave da Microsoft pode passar disso: ela fica em pedaços.
+        try
+        {
+            if (JsonSerializer.Deserialize<string[]>(k.User) is not [var client, var tenant, var name, var chats, var count] || !int.TryParse(count, out var n) || n is < 1 or > Pieces) return null;
+            var rest = Enumerable.Range(1, n - 1).Select(i => Vault.Load($"{MicrosoftTarget}/{i}")?.Secret).ToArray(); return rest.Contains(null) ? null : new(client, tenant, name, chats == "1", k.Secret + string.Concat(rest));
+        }
+        catch (JsonException) { return null; }
+    }
+    public static void Save(MicrosoftKey a)
+    {
+        var parts = a.Refresh.Chunk(Piece).Select(p => new string(p)).ToArray(); if (parts.Length is 0 or > Pieces) throw new System.ComponentModel.Win32Exception("A chave da Microsoft veio grande demais.");
+        for (var i = 1; i < parts.Length; i++) Vault.Save($"{MicrosoftTarget}/{i}", "Aura", parts[i]);
+        Vault.Save(MicrosoftTarget, JsonSerializer.Serialize(new[] { a.Client, a.Tenant, a.Name, a.Chats ? "1" : "0", parts.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) }), parts[0]);
+        for (var i = parts.Length; i < Pieces; i++) Vault.Delete($"{MicrosoftTarget}/{i}");
+    }
+    public static void DeleteMicrosoft() { Vault.Delete(MicrosoftTarget); for (var i = 1; i < Pieces; i++) Vault.Delete($"{MicrosoftTarget}/{i}"); }
 
     private const string CalendarTarget = "Aura/Agenda/";
     public static IReadOnlyList<CalendarAccount> Calendars() => [.. new[] { "google", "outlook" }.Select(s => Vault.Load(CalendarTarget + s) is { } k ? CalendarAccount.Of(k.Secret) : null).OfType<CalendarAccount>()];
@@ -29,7 +51,7 @@ internal abstract class ConnectForm : Form
     {
         Text = title; Font = new Font("Segoe UI", 10); AutoScaleMode = AutoScaleMode.Dpi; AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen; TopMost = true;
         var remove = new Button { Text = "Remover chave", AutoSize = true, Enabled = connected }; var cancel = new Button { Text = "Fechar", AutoSize = true, DialogResult = DialogResult.Cancel };
-        remove.Click += (_, _) => { try { WorkKeys.Delete(service); remove.Enabled = false; _status.Text = "Chave removida deste computador."; } catch (System.ComponentModel.Win32Exception e) { _status.Text = "O Windows não deixou remover. " + e.Message; } };
+        remove.Click += (_, _) => { try { if (service == "microsoft") WorkKeys.DeleteMicrosoft(); else WorkKeys.Delete(service); remove.Enabled = false; _status.Text = "Chave removida deste computador."; } catch (System.ComponentModel.Win32Exception e) { _status.Text = "O Windows não deixou remover. " + e.Message; } };
         _save.Click += async (_, _) => await TryAsync();
         remove.Visible = service is "trello" or "jira";                                             // a agenda se desconecta por voz, dizendo qual
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill }; buttons.Controls.AddRange([cancel, _save, remove]);
@@ -49,13 +71,14 @@ internal abstract class ConnectForm : Form
             if (IsDisposed || _closing.IsCancellationRequested) return; _status.Text = $"Conectado como {name}. Pode fechar."; ActiveControl = CancelButton as Control;
         }
         catch (FormatException e) { _status.Text = e.Message; }
-        catch (WorkException e) { _status.Text = e.Trouble switch { WorkTrouble.Denied => "O serviço não aceitou a chave. Confira se copiou inteira.", WorkTrouble.Offline => "O serviço não respondeu. Confira a internet e tente de novo.", WorkTrouble.Missing => "Endereço não encontrado. Confira o que foi digitado.", _ => "O serviço recusou o pedido. Tente de novo em instantes." }; }
+        catch (WorkException e) { _status.Text = e.Detail.StartsWith("aprovação", StringComparison.Ordinal) ? "A empresa não liberou, ou a entrada foi cancelada. Se apareceu \"precisa de aprovação do administrador\", peça ao TI. " + e.Detail[9..].Trim() : e.Detail == "tempo" ? "A entrada não terminou em cinco minutos. Clique em Conectar para tentar de novo." : e.Trouble switch { WorkTrouble.Denied => "O serviço não aceitou a chave. Confira se copiou inteira.", WorkTrouble.Offline => "O serviço não respondeu. Confira a internet e tente de novo.", WorkTrouble.Missing => "Endereço não encontrado. Confira o que foi digitado.", _ => "O serviço recusou o pedido. Tente de novo em instantes." }; }
         catch (System.ComponentModel.Win32Exception e) { _status.Text = "O Windows não deixou guardar a chave. " + e.Message; }
         catch (OperationCanceledException) { }
         finally { if (!IsDisposed) _save.Enabled = true; }
     }
     protected override void OnFormClosed(FormClosedEventArgs e) { _closing.Cancel(); base.OnFormClosed(e); }
 
+    protected void Tell(string text) => _status.Text = text;
     protected static Label Note(string t) => new() { Text = t, AutoSize = true, MaximumSize = new(470, 0), Margin = new(3, 6, 3, 2) };
     protected static TextBox Box(bool secret = false, string hint = "") => new() { Width = 470, UseSystemPasswordChar = secret, PlaceholderText = hint };
     protected static LinkLabel Page(string text, Func<string?> address)
@@ -119,5 +142,26 @@ internal sealed class CalendarForm : ConnectForm
         var a = CalendarAccount.Of(_address.Text) ?? throw new FormatException("Esse não parece o endereço da agenda. Ele começa com https:// e termina em .ics, do Google ou do Outlook.");
         using var reader = new CalendarReader(new HttpClientHandler { AllowAutoRedirect = false }, TimeProvider.System); var today = DateTime.Today; var found = await reader.ReadAsync(a, today, today.AddDays(7), cancellation);
         cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(a); _address.Clear(); return $"{a.Name}, com {found.Count} compromissos nos próximos sete dias";
+    }
+}
+
+/// <summary>A conta da empresa. A senha é digitada na página da Microsoft, no navegador; aqui só entram os dois códigos do cadastro.</summary>
+internal sealed class MicrosoftForm : ConnectForm
+{
+    private readonly TextBox _client = Box(hint: "ID do aplicativo (cliente)"), _tenant = Box(hint: "ID do diretório (locatário)"); private readonly CheckBox _chats = new() { Text = "Ler também as conversas do Teams (costuma exigir aprovação do TI)", AutoSize = true, Margin = new(3, 8, 3, 2) };
+    public MicrosoftForm()
+    {
+        var known = WorkKeys.Microsoft(); if (known is not null) { _client.Text = known.Client; _tenant.Text = known.Tenant; _chats.Checked = known.Chats; }
+        Build("Conectar a conta da empresa", "microsoft", known is not null,
+            Note((known is null ? "" : $"Já conectada como {known.Name}. ") + "Você entra pela página da Microsoft; a AURA não vê a sua senha. Ela só pede para ler e-mails e agenda. Se a empresa tiver regras sobre isso, combine antes com o TI."),
+            Page("1. Só na primeira vez: abrir a página da Microsoft e escolher \"Novo registro\". Nome: AURA. Tipo: só esta organização. Em URI de redirecionamento, escolha \"Cliente público/nativo\" e escreva http://localhost", () => "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade"),
+            Note("2. Na página que abrir depois do registro, copie os dois códigos para cá."), _client, _tenant, _chats,
+            Note("3. Clique em Conectar e entre com a conta da empresa no navegador. Se aparecer \"precisa de aprovação do administrador\", o TI tem de liberar."));
+    }
+    protected override async Task<string> ConnectAsync(WorkWeb web, CancellationToken cancellation)
+    {
+        using var door = new MicrosoftSignIn(new HttpClientHandler { AllowAutoRedirect = false });
+        var (access, key) = await door.EnterAsync(_client.Text.Trim(), _tenant.Text.Trim(), _chats.Checked, page => { TopMost = false; Tell("Entre com a conta da empresa na página que abriu no navegador. Espero até cinco minutos."); Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }, cancellation);
+        using var handler = new HttpClientHandler { AllowAutoRedirect = false }; var name = await MicrosoftAccount.CheckAsync(handler, access, cancellation); cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(key with { Name = name }); return name;
     }
 }

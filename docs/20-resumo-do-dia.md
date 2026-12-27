@@ -21,6 +21,6 @@
 
 ## Limites
 
-- Não vê agenda nem e-mail: ainda não há ligação com eles.
+- Só vê a agenda que você conectar. E-mails não entram no resumo; peça "tenho e-mail novo?".
 - Se você tem mais de um quadro, usa o último consultado. Enquanto não consultar nenhum, diz que não conseguiu ver o quadro.
 - Não fala sozinha de manhã: espera você chamar.

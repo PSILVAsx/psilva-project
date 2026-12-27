@@ -6,7 +6,7 @@ Pedido em 27/12/2026: ligar a Aura ao Gmail, ao Outlook, às agendas e ao Teams.
 |---|---|---|---|
 | **A. Agenda** | Google, Outlook e as reuniões do Teams | Endereço secreto da agenda, só de leitura | Pronto para testar no seu PC |
 | **B. Gmail** | Ler e-mails; rascunho e envio só com o seu "sim" | Senha de app do Google | Próximo |
-| **C. Conta Microsoft** | E-mails do Outlook e conversas do Teams | Autorização da Microsoft, com um cadastro gratuito seu | Depende do tipo da sua conta |
+| **C. Conta Microsoft** | E-mails do Outlook e conversas do Teams | Autorização na página da Microsoft, com um cadastro feito na conta da empresa | Pronto para testar; pode precisar da aprovação do TI |
 
 ## Agenda
 
@@ -24,7 +24,34 @@ Diga "conecta a minha agenda". Abre uma janela com os passos de cada serviço e 
 | "O que eu tenho hoje?" | O resumo do dia passa a trazer a agenda |
 | "Desconecta a agenda do Google" | Apaga o endereço do computador, depois do "sim" |
 
-## Decisões
+## Conta da empresa: Outlook e Teams
+
+Diga "conecta a conta da empresa". A janela mostra os passos:
+
+1. **Só na primeira vez**, na [página de registros da Microsoft](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), crie um registro chamado AURA, só para a sua organização, com o redirecionamento "Cliente público/nativo" e o endereço `http://localhost`.
+2. Cole na janela o **ID do aplicativo (cliente)** e o **ID do diretório (locatário)**. Eles são identificadores, não senhas.
+3. Clique em Conectar e entre na página da Microsoft, no seu navegador. A Aura não vê a senha nem o código do celular.
+
+| Você diz | Ela faz |
+|---|---|
+| "Tenho e-mail novo?", "Tem e-mail importante?", "Mostra meus e-mails de hoje" | Diz quantos são, fala os três primeiros e lista o resto |
+| "Lê o segundo e-mail", "Resume o e-mail da Ana" | Lê o e-mail inteiro e o cérebro responde sobre ele. Dá para continuar perguntando |
+| "Tem mensagem no Teams?", "O que a Marina falou no Teams?" | Mostra as conversas recentes, ou lê uma delas |
+| "Como está minha agenda?" | Passa a incluir a agenda da empresa, sem precisar do endereço secreto |
+| "Desconecta a conta da empresa" | Apaga o acesso deste computador, depois do "sim" |
+
+**O que pode impedir.** Quem decide é a empresa. Ela pode não deixar você criar o registro, ou pedir aprovação do administrador para ler e-mails, agenda e conversas; nas regras recomendadas pela Microsoft, esses três acessos costumam pedir. Se aparecer "precisa de aprovação do administrador", o pedido é com o TI. A Aura não tenta contornar.
+
+| Assunto | Decisão | Motivo |
+|---|---|---|
+| Entrada | Navegador da pessoa, código de autorização com PKCE, volta por uma porta sorteada neste computador | É o caminho para programas de computador, sem senha dentro da Aura |
+| Permissões | `User.Read`, `Mail.Read`, `Calendars.Read` e, só se você marcar, `Chat.Read` | Sem permissão de escrever, nem um defeito da Aura conseguiria enviar ou apagar. O Teams é separado para um bloqueio não derrubar o resto |
+| Chave de acesso | Cofre do Windows, em pedaços; nunca vai para o registro | Cada credencial do Windows guarda até 2560 bytes |
+| Texto de e-mail e de conversa | Vai ao cérebro como documento: ele só responde, sem poder agir. Linhas com senha ou código são tiradas | Um e-mail pode trazer ordens escondidas |
+| O que foi lido | Só na memória; o e-mail aberto some em 30 minutos | Nada da empresa fica no disco |
+| Identidade | Cadastro próprio; nunca o de outro programa | Fingir ser outro aplicativo seria contornar a autenticação |
+
+## Decisões da agenda
 
 | Assunto | Decisão | Motivo |
 |---|---|---|
@@ -40,4 +67,6 @@ Diga "conecta a minha agenda". Abre uma janela com os passos de cada serviço e 
 - Ela ainda não marca, muda nem recusa compromissos: o endereço só permite ler.
 - O Google e o Outlook podem demorar para refletir uma mudança recente nesse endereço.
 - Convites que você recusou podem aparecer.
-- Os testes usam agendas de exemplo. Falta provar com a sua.
+- Enviar, responder e fazer rascunho ainda não existem. Quando existirem, só com o seu "sim" a cada vez.
+- Das conversas do Teams, ela lê as privadas e de grupo, não os canais das equipes. Traz as 30 mensagens mais recentes.
+- Os testes usam contas de exemplo. Falta provar com a sua.

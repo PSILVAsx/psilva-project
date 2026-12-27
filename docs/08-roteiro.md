@@ -11,7 +11,7 @@ Uma fase só começa quando a anterior está testada no seu PC e com o consumo m
 | **4B. Projetos** | Conselheira para PO e Scrum, histórias, riscos, diagramas desenhados por voz e salvos em formato aberto ([11](11-braco-direito-em-projetos.md)) | Projetos na memória, diagramas por voz ([15](15-diagramas.md)) e Trello e Jira ([19](19-trello-e-jira.md)) prontos, com mapa de histórias e cronograma |
 | **5. Mundo** | Mapa, lugares, rotas, tempo, terremotos e consulta à Wikipédia; notícias por RSS com data e link; resumo do dia ([20](20-resumo-do-dia.md)) | Pronta para testar no seu PC ([14](14-mapa-e-mundo.md), [17](17-noticias.md)) |
 | **6. Finanças** | Selic, CDI, IPCA, Ibovespa, FIIs e carteira, somente leitura, com fonte e hora em cada número | |
-| **7. E-mail e agenda** | Leitura com permissão mínima. Enviar ou apagar exige confirmação a cada vez | Agenda pronta para testar; e-mail e Teams a seguir ([24](24-agenda-email-teams.md)) |
+| **7. E-mail e agenda** | Leitura com permissão mínima. Enviar ou apagar exige confirmação a cada vez | Agenda e conta da empresa (Outlook e Teams) prontas para testar; Gmail a seguir ([24](24-agenda-email-teams.md)) |
 | **8. Proatividade** | Alertas que você liga, com horário de silêncio. Lembretes com hora | Lembretes ([16](16-lembretes.md)) e avisos do computador ([22](22-atas-e-foco.md)) prontos para testar. Falta o horário de silêncio |
 
 ## Melhorias pequenas a encaixar
