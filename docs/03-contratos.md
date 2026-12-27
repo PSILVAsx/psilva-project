@@ -50,6 +50,9 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `programs.review`, `system.security` | Programas parados, suspeitos e antivírus | Só leitura |
 | `system.scan` | Verificação rápida do Windows Defender | Reversível |
 | `system.optimize`, `system.cleanup`, `system.emptyBin`, `programs.uninstall` | Limpar e remover | Sensível, pergunta |
+| `work.show`, `work.advise`, `work.places`, `work.open` | Ler o Trello e o Jira | Rede |
+| `work.add`, `work.move`, `work.send`, `work.disconnect` | Criar e mover cartões; apagar a chave | Sensível, pergunta |
+| `work.connect` | Abrir a janela da chave | Reversível |
 | `reminder.add`, `list`, `cancel`, `move`, `snooze` | Lembretes com hora | Reversível |
 | `reminder.clear` | Cancela todos os lembretes | Sensível, pergunta |
 | `memory.save` | Guarda o que você mandou lembrar | Reversível |

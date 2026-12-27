@@ -20,7 +20,7 @@ A AURA deixa de ser só quem cuida do PC. Ela é auxiliar e conselheira: ajuda a
 2. A AURA confere a descrição, recusa o que não for diagrama e desenha na tela.
 3. "Salva" grava em formato aberto, editável em outras ferramentas: Mermaid, draw.io, BPMN 2.0, SVG.
 
-Começar por arquivo evita senha e funciona sem internet. Conectar a Jira, Trello, Azure DevOps, Miro ou Figma vem depois, uma por vez: primeiro ler, depois alterar com confirmação.
+Começar por arquivo evita senha e funciona sem internet. O Trello e o Jira já se conectam ([19](19-trello-e-jira.md)). Azure DevOps, Miro ou Figma vêm depois, um por vez: primeiro ler, depois alterar com confirmação.
 
 ## Autodidata
 

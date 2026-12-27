@@ -40,6 +40,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Me lembra da daily todo dia útil às nove" | Avisa por voz na hora ([o que dizer](docs/16-lembretes.md)) |
 | "Notícias do dia", "fala mais da segunda" | Lê as manchetes com a fonte ([o que dizer](docs/17-noticias.md)) |
 | "Otimiza o computador", "desinstala o Discord", "tem algum programa suspeito?" | Mostra e só apaga com o seu "sim" ([regras](docs/18-cuidar-do-computador.md)) |
+| "Conecta o Trello", "como está a sprint?", "manda as histórias para o Jira" | Lê seus quadros e aconselha; só cria e move com o seu "sim" ([como conectar](docs/19-trello-e-jira.md)) |
 | "Monta o cronograma do site", "cria um mapa de histórias" | Datas em dias úteis e entregas, com planilha |
 | "Desenha o fluxo de aprovação de compras" | Diagrama na tela, que muda e salva por voz ([o que dizer](docs/15-diagramas.md)) |
 | "Lembra que...", "Cria o projeto..." | Guarda e organiza ([o que dizer](docs/13-memoria.md)) |
@@ -98,5 +99,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Mapa e mundo](docs/14-mapa-e-mundo.md) | |
 | [Diagramas por voz](docs/15-diagramas.md) | [Lembretes com hora](docs/16-lembretes.md) |
 | [Notícias do dia](docs/17-noticias.md) | [Cuidar do computador](docs/18-cuidar-do-computador.md) |
+| [Trello e Jira](docs/19-trello-e-jira.md) | |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).
