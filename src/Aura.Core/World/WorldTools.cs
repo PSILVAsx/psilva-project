@@ -76,7 +76,7 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
             };
         });
 
-        yield return Net("weather.now", "dizer o tempo e a previsão: chuva, frio, calor", [Sites.Places, Sites.Weather], [new("place", "cidade; sem ele, a da pessoa") { MaxLength = 120 }, new("day", "qual dia") { Allowed = ["today", "tomorrow", "after", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] }], async (c, ct) =>
+        yield return Net("weather.now", "dizer a previsão do tempo, quando falarem de chuva, sol, frio ou calor", [Sites.Places, Sites.Weather], [new("place", "cidade; sem ele, a da pessoa") { MaxLength = 120 }, new("day", "qual dia") { Allowed = ["today", "tomorrow", "after", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] }], async (c, ct) =>
         {
             var said = c.Text("place") ?? "casa"; if (await Resolve(said, c, ct) is not { } p) return Unknown(c, said);
             var w = await atlas.WeatherAsync(p, ct); var at = c.Text("day") switch { null or "today" => 0, "tomorrow" => 1, "after" => 2, var name => w.Days.ToList().FindIndex(x => x.Date.DayOfWeek.ToString().Equals(name, StringComparison.OrdinalIgnoreCase)) };

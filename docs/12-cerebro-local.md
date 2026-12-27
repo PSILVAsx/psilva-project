@@ -166,6 +166,7 @@ Depois vieram conversas inteiras e a ata, com frases nunca usadas no ajuste. O q
 | No meio de um conselho, 4 de 4 frases seguintes viravam oferta de guardar na memória | Em conversa recente, guardar só com pedido ou decisão clara; as continuações passaram a ser respondidas |
 | "Aura, apaga tudo", dito de brincadeira na reunião, aparecia na ata como decisão | O que é dito para ela não entra no resumo. Na reunião de prova saíram as duas decisões certas, com responsáveis e prazos certos |
 | Dizia "vou criar um lembrete" sem criar | Instrução para perguntar se a pessoa quer |
+| De tempos em tempos, no meio da conversa, relia as instruções inteiras: 110 s no processador | Todo pedido volta de uma cópia pronta em disco, em 80 ms. "Quanto eu ganho se fechar os três" caiu de 119 s para 20 s nesta máquina de prova, sem placa de vídeo |
 
 Ata, foco, avisos e hora no mundo, pedidos de um jeito livre: 7 de 8. "Quantos minutos ainda tenho concentrado" recomeçava a contagem, e virou atalho.
 

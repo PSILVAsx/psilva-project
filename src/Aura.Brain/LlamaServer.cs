@@ -129,8 +129,9 @@ public sealed class LlamaServer : IDisposable
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(request.Reason ? DeepPatience : Patience);
         try { if (!request.Aside) await PrepareAsync(request.Messages[0].Content, limit.Token); return await StreamAsync(request, partial, limit.Token); }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
-        // Um raciocínio longo tira da memória o ponto de volta às instruções: o próximo pedido recomeça do arquivo.
-        finally { if (request.Reason || request.Aside) _ready = null; }
+        // O motor guarda só dois pontos de volta, para gastar pouca memória. Em uma conversa o das instruções logo saía da lista,
+        // e ele relia tudo (3.900 peças; 110 s no processador). Voltar do arquivo leva 80 ms: todo pedido recomeça dele.
+        finally { _ready = null; }
     }
 
     private async Task<string> StreamAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)

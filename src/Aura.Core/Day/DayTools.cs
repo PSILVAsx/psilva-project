@@ -20,7 +20,7 @@ public sealed class DayTools(ReminderBook book, Func<ToolCall, string, Cancellat
 
     public IEnumerable<ITool> Create()
     {
-        yield return new DelegateTool(new("day.brief", "resumir o dia da pessoa: lembretes, tempo, quadro de trabalho e notícias", Risk.Network)
+        yield return new DelegateTool(new("day.brief", "resumir como está ou como fica o dia da pessoa, hoje ou amanhã: lembretes, tempo, quadro de trabalho e notícias", Risk.Network)
         { Parameters = [new("day", "qual dia") { Allowed = ["today", "tomorrow"] }, new("hello", "a frase foi só um bom dia", ParameterKind.Flag)], Timeout = TimeSpan.FromSeconds(30) }, BriefAsync);
     }
 
