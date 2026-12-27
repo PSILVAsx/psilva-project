@@ -13,6 +13,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        SpaceTools.Measure = Compactor.OnDisk;
         if (args.Contains("--selftest")) return SelfTest.Run(args);
         using var single = new Mutex(true, @"Local\Aura.Unica", out var first);
         using var open = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal);
@@ -184,6 +185,13 @@ internal sealed class AuraContext : ApplicationContext, IShell
             }
             _window.Send(new ControlsMessage(_mute.Checked));
             _ = Task.Run(() => _aura.Session.RunAsync(_stop.Token)); Log.Write("Pronta. Dados em " + Settings.Folder);
+            // Sem pressa: só depois que tudo abriu, e só na primeira vez de cada versão.
+            _ = Task.Run(async () =>
+            {
+                try { await Task.Delay(TimeSpan.FromMinutes(1), _stop.Token); if (Composition.Compact(_stop.Token) is > 0 and var saved) Log.Write($"Programa compactado: menos {saved / 1_000_000} MB no disco"); }
+                catch (OperationCanceledException) { }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException) { Log.Write("O programa não foi compactado: " + e.Message); }
+            });
         }
         catch (OperationCanceledException) { }
         catch (Exception e)

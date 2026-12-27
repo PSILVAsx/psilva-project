@@ -21,9 +21,11 @@ public static class SpaceTools
         { Panel = new("space", c.Say("Meu espaço no disco", "My disk space"), [new RowsBlock([.. sizes.Select(s => new Row(s.Name, Size(s.Bytes, c.Language)))])]) };
     });
 
+    /// <summary>Como medir um arquivo. No Windows, conta o espaço de verdade, já com a compressão do disco.</summary>
+    public static Func<string, long> Measure { get; set; } = f => new FileInfo(f).Length;
     public static long SizeOf(string folder)
     {
-        try { return Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }).Sum(f => f.Length) : File.Exists(folder) ? new FileInfo(folder).Length : 0; }
+        try { return Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }).Sum(f => Measure(f.FullName)) : File.Exists(folder) ? Measure(folder) : 0; }
         catch (IOException) { return 0; }                       // um arquivo sumiu no meio da conta
     }
 

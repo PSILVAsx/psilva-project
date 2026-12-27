@@ -166,6 +166,18 @@ internal static class SelfTest
             var file = Path.Combine(folder, "documento.pdf"); var b = new UglyToad.PdfPig.Writer.PdfDocumentBuilder(); b.AddPage(595, 842).AddText("Entrega em 20 de janeiro", 12, new(50, 700), b.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica)); File.WriteAllBytes(file, b.Build());
             return Aura.Core.Documents.DocumentReader.Read(file, default).Text;
         });
+        Step("Ler imagem, tela e PDF escaneado", () =>
+        {
+            var eyes = new WindowsEyes(); if (!eyes.Ready) return "sem leitor para o idioma deste Windows";
+            var photo = Path.Combine(folder, "foto.png"); using (var b = new Bitmap(900, 220)) { using (var g = System.Drawing.Graphics.FromImage(b)) using (var font = new Font("Segoe UI", 32)) { g.Clear(Color.White); g.DrawString("Invoice total 4500\nDue date January 20", font, Brushes.Black, 20, 20); } b.Save(photo); }
+            var read = eyes.ReadFileAsync(photo, default).GetAwaiter().GetResult(); if (!read.Contains("4500") || !read.Contains("January")) throw new InvalidOperationException("Imagem: " + read);
+            var scan = Path.Combine(folder, "escaneado.pdf"); var pdf = new UglyToad.PdfPig.Writer.PdfDocumentBuilder(); pdf.AddPage(595, 842).AddPng(File.ReadAllBytes(photo), new(40, 600, 540, 722)); File.WriteAllBytes(scan, pdf.Build());
+            if (Aura.Core.Documents.DocumentReader.Read(scan, default).Text.Length > 0) throw new InvalidOperationException("O PDF de teste tem texto.");
+            var (paper, pages) = eyes.ReadPdfAsync(scan, 5, default).GetAwaiter().GetResult(); if (pages != 1 || !paper.Contains("4500")) throw new InvalidOperationException($"PDF ({pages}): {paper}");
+            var window = eyes.ReadWindowAsync(default).GetAwaiter().GetResult();
+            return $"{read.Trim().ReplaceLineEndings(" / ")}; PDF: {paper.Trim().ReplaceLineEndings(" / ")}; janela: {window?.Title ?? "nenhuma"} ({window?.Text.Length ?? 0} letras)";
+        });
+        Step("Compactar o programa", () => { var w = Stopwatch.StartNew(); var before = SpaceTools.SizeOf(Composition.Resources); var mark = Path.Combine(folder, "compacto.txt"); var saved = Compactor.Run(mark, default, Composition.Resources); return $"{before / 1_000_000} MB para {SpaceTools.SizeOf(Composition.Resources) / 1_000_000} MB, menos {saved / 1_000_000} MB, em {w.Elapsed.TotalSeconds:0} s; de novo: {Compactor.Run(mark, default, Composition.Resources)}"; });
         Say("Espaço da AURA", string.Join("; ", Composition.Parts.Select(p => $"{p.Portuguese}: {p.Bytes / 1_000_000} MB")));
         Step("Testar microfones", () => { using var form = new MicrophoneForm(""); form.Show(); Application.DoEvents(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-microfones.png")); return $"{form.Width}x{form.Height}, {WasapiMicrophone.Devices().Count} aparelhos"; });
         Step("Botões do pop-up", () => string.Join(", ", new[] { "day", "news", "pc" }.Select(b => new Aura.Core.Intents.IntentRouter().Interpret(AuraContext.Phrase(b), Lang.Portuguese)?.Tool ?? throw new InvalidDataException(b))));

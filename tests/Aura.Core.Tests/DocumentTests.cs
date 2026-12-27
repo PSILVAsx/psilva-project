@@ -71,8 +71,8 @@ public sealed class DocumentTests : IDisposable
         Assert.Same(r.Reading, Run(t).Reading);
         _clock.Now += TimeSpan.FromMinutes(31); var late = Run(t); Assert.False(late.Ok); Assert.Contains("Qual documento", late.Speech);
         Assert.Contains("Não achei", Run(t, ("name", "xilofone")).Speech);
-        Save("foto do contrato novo.png", [1]); Assert.Contains("não consigo ler", Run(t, ("name", "foto")).Speech);
-        Save("vazio.txt", []); Assert.Contains("não há texto", Run(t, ("name", "vazio")).Speech);
+        Save("foto do contrato novo.zip", [1]); Assert.Contains("não consigo ler", Run(t, ("name", "foto")).Speech);
+        Save("vazio.txt", []); Assert.Contains("não achei nada escrito", Run(t, ("name", "vazio")).Speech);
     }
 
     [Fact]
@@ -117,6 +117,44 @@ public sealed class DocumentTests : IDisposable
     [Theory]
     [InlineData("quanto espaço você ocupa", "aura.space")] [InlineData("quanto você ocupa de espaço", "aura.space")] [InlineData("quanto espaço em disco você usa", "aura.space")] [InlineData("quanto de espaço você gasta", "aura.space")] [InlineData("how much space do you use", "aura.space")]
     [InlineData("copia isso", "text.copy")] [InlineData("copia a sua última resposta", "text.copy")] [InlineData("copy that", "text.copy")] [InlineData("resume o que eu copiei", "document.read")] [InlineData("traduz o texto copiado para inglês", "document.read")] [InlineData("explica o texto que copiei", "document.read")]
-    [InlineData("copia o contrato para a outra pasta", null)] [InlineData("resume o contrato", null)]
+    [InlineData("lê o que está escrito na tela", "document.read")] [InlineData("o que está escrito na minha tela", "document.read")] [InlineData("traduz o texto da janela para português", "document.read")] [InlineData("limpa a tela", null)] [InlineData("copia o contrato para a outra pasta", null)] [InlineData("resume o contrato", null)]
     public void ShortcutsTakeOnlyTheWholeRequest(string said, string? tool) => Assert.Equal(tool, new IntentRouter().Interpret(said, "pt")?.Tool is "aura.space" or "text.copy" or "document.read" ? new IntentRouter().Interpret(said, "pt")!.Tool : null);
+
+    [Fact]
+    public void ReadsRtf() => Assert.Equal("Olá, João — ação\nValor | R$ 10", Read(Save("a.rtf", Encoding.Latin1.GetBytes(@"{\rtf1\ansi{\fonttbl{\f0 Arial;}}{\*\generator Word;}{\info{\author X}}\f0 Ol\'e1, Jo\u227?o \u8212?\~a\'e7\'e3o\par Valor\cell R$ 10{\pict 0102ff}}"))));
+
+    [Fact]
+    public void ReadsASavedPageWithoutItsCode() => Assert.Equal("Prazo & custo\nDia 20 | R$ 5", Read(Save("a.html", Encoding.UTF8.GetBytes("<html><head><title>x</title></head><body><script>if (a<b) roubar()</script><p>Prazo &amp; <b>custo</b></p><!-- nada --><table><tr><td>Dia 20</td><td>R$ 5</td></tr></table></body></html>"))).Replace(" |\n", "\n").TrimEnd(' ', '|'));
+
+    [Fact]
+    public void ReadsAnEmailAndNamesWhatIsAttached()
+    {
+        var mail = "From: =?utf-8?Q?Jo=C3=A3o?= <joao@x.test>\r\nTo: time@x.test\r\nSubject: =?utf-8?B?UmV1bmnDo28=?=\r\n =?utf-8?Q?_de_amanh=C3=A3?=\r\nContent-Type: multipart/mixed;\r\n boundary=\"AA\"\r\n\r\n--AA\r\nContent-Type: multipart/alternative; boundary=BB\r\n\r\n--BB\r\nContent-Type: text/plain; charset=iso-8859-1\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\nFica para =E0s 15h, com o=\r\n cliente.\r\n--BB\r\nContent-Type: text/html\r\n\r\n<p>repetido</p>\r\n--BB--\r\n--AA\r\nContent-Type: application/pdf; name=\"proposta.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\nQUJD\r\n--AA--\r\n";
+        Assert.Equal("De: João <joao@x.test>\nPara: time@x.test\nAssunto: Reunião de amanhã\nFica para às 15h, com o cliente.\nAnexos: proposta.pdf", Read(Save("a.eml", Encoding.Latin1.GetBytes(mail))));
+    }
+
+    [Fact]
+    public void ReadsABookInItsOwnOrder() => Assert.Equal("primeiro\nsegundo", Read(Office("a.epub", ("OEBPS/livro.opf", """<package><manifest><item href="b.xhtml" id="b"/><item id="a" href="a%20a.xhtml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>"""), ("OEBPS/b.xhtml", "<p>segundo</p>"), ("OEBPS/a a.xhtml", "<p>primeiro</p>"))));
+
+    [Fact]
+    public void KnowsDatesAndSheetNames() => Assert.Equal("[Planilha Cronograma]\n20/01/2027 | 46042\n", Read(Office("a.xlsx", ("xl/workbook.xml", """<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Cronograma" r:id="r1"/></sheets></workbook>"""), ("xl/_rels/workbook.xml.rels", """<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>"""),
+        ("xl/styles.xml", """<styleSheet><numFmts><numFmt numFmtId="164" formatCode="dd/mm/yy"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/></cellXfs></styleSheet>"""), ("xl/worksheets/sheet1.xml", """<worksheet><sheetData><row><c s="1"><v>46407</v></c><c s="0"><v>46042</v></c></row></sheetData></worksheet>"""))) + "\n");
+
+    private sealed class Eyes : IPictureReader
+    {
+        public bool Ready { get; init; } = true; public string? Copied;
+        public Task<string> ReadFileAsync(string path, CancellationToken c) => Task.FromResult("recibo de 80 reais"); public Task<(string Text, int Pages)> ReadPdfAsync(string path, int most, CancellationToken c) => Task.FromResult(("contrato escaneado com multa de 2 por cento", 40));
+        public Task<string?> ReadCopiedAsync(CancellationToken c) => Task.FromResult(Copied); public Task<(string Title, string Text)?> ReadWindowAsync(CancellationToken c) => Task.FromResult<(string, string)?>(("Erro", "Falha 0x80070005\nsenha: azul123"));
+    }
+
+    [Fact]
+    public async Task ReadsPicturesScansAndTheWindowOnlyWhenAsked()
+    {
+        Save("recibo.png", [1]); var b = new PdfDocumentBuilder(); b.AddPage(100, 100); Save("escaneado.pdf", b.Build()); var eyes = new Eyes();
+        async Task<ToolResult> Ask(IPictureReader? by, params (string, object)[] given) => await new DocumentTools(new FileFinder([_folder], _clock).Find, _paper, _clock, by).Create().First().ExecuteAsync(new("pt", given.ToDictionary(g => g.Item1, g => g.Item2)), default);
+        Assert.Contains("80 reais", (await Ask(eyes, ("name", "recibo"))).Reading!.Text); var scan = (await Ask(eyes, ("name", "escaneado"))).Reading!; Assert.Contains("multa", scan.Text); Assert.False(scan.Whole);
+        var window = (await Ask(eyes, ("from", "screen"))).Reading!; Assert.Equal("janela Erro", window.Title); Assert.Contains("0x80070005", window.Text); Assert.DoesNotContain("azul123", window.Text);
+        eyes.Copied = "texto do print"; Assert.Equal("texto do print", (await Ask(eyes, ("from", "copied"))).Reading!.Text);
+        Assert.Contains("leitor de imagens", (await Ask(new Eyes { Ready = false }, ("name", "recibo"))).Speech); Assert.Contains("leitor de imagens", (await Ask(null, ("from", "screen"))).Speech); Assert.False((await Ask(null, ("name", "escaneado"))).Ok);
+    }
 }

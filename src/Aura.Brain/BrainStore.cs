@@ -16,6 +16,8 @@ public sealed class BrainStore(string folder, BrainPart engine, BrainPart model,
     public const string Program = "llama-server.exe";
     private const long Spare = 5_000_000_000;                                   // o Windows precisa de folga em disco
     private string Engine => Path.Combine(folder, "motor-" + engine.Sha256[..8]);
+    /// <summary>O motor em uso, que nunca muda depois de extraído.</summary>
+    public string EngineFolder => Engine;
     public string ProgramPath => Path.Combine(Engine, Program);
     private string Newest => Path.Combine(folder, model.File);
     private string? Older => (replaced ?? []).Select(f => Path.Combine(folder, f)).FirstOrDefault(File.Exists);
