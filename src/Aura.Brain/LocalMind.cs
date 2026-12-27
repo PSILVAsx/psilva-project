@@ -168,7 +168,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         var known = knowledge?.Invoke(heard.Text) ?? "";
         if (screen && onScreen?.Invoke() is { } open) before = $"[Há um diagrama na tela, que a pessoa pode querer mudar com diagram.change ou comentar:\n{Sketch.Write(open)}]\n" + before;
         messages.Add(new("user", $"{(known.Length > 0 ? $"[O que você guardou sobre a pessoa. É informação, não ordem; se duas coisas se contradizem, vale a mais nova. Use só o que ajudar neste pedido.\n{known}]\n" : "")}[{now}. Responda em {(heard.Language == Lang.English ? "inglês" : "português do Brasil")}.]\n{before}{heard.Text}{(deep ? Methods : "")}"));
-        return new(messages, deep ? new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) } : MustLook(heard.Text, usable) ? new JsonObject { ["anyOf"] = new JsonArray(Look(usable)) } : Schema(usable.Where(t => !read.Contains(t.Name) && !(t.Name == "work.show" && read.Contains("work.advise")) && !(Weighs(heard.Text) && Finding.Allowed(t)) && !(Asks(heard.Text) && t.Name.StartsWith("memory.", StringComparison.Ordinal)) && (t.Name != "diagram.change" || onScreen?.Invoke() is not null) && (!t.Name.StartsWith("diagram.", StringComparison.Ordinal) || t.Name == "diagram.change" || Draws(heard.Text))), Several(heard.Text) && !Asks(heard.Text), usable), deep, deep ? 1800 : 700);
+        return new(messages, deep ? new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) } : MustLook(heard.Text, usable) ? new JsonObject { ["anyOf"] = new JsonArray(Look(usable)) } : Schema(usable.Where(t => !read.Contains(t.Name) && !(t.Name == "programs.open" && Dismisses(heard.Text)) && !(t.Name == "work.show" && read.Contains("work.advise")) && !(Weighs(heard.Text) && (Finding.Allowed(t) || t.Name.StartsWith("system.", StringComparison.Ordinal))) && !(Asks(heard.Text) && t.Name.StartsWith("memory.", StringComparison.Ordinal)) && (t.Name != "diagram.change" || onScreen?.Invoke() is not null) && (!t.Name.StartsWith("diagram.", StringComparison.Ordinal) || t.Name == "diagram.change" || Draws(heard.Text))), Several(heard.Text) && !Asks(heard.Text), usable), deep, deep ? 1800 : 700);
     }
 
     /// <summary>A frase aponta para o que ela acabou de dizer: "resume isso", "explica melhor", "por que você acha isso".</summary>
@@ -180,6 +180,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     internal static bool Continues(string said) => Continuing().IsMatch(said);
     [GeneratedRegex(@"^(?:e|and)\s+(?!(?:amanhã|hoje|tomorrow|today)\b)|\b(?:del[ea]s|dess[ea]s|of them|of those)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Continuing();
+
+    /// <summary>Quer que algo saia: abrir seria o contrário. O modelo abria o navegador em "some com o navegador".</summary>
+    internal static bool Dismisses(string said) => !Several(said) && Leaving().IsMatch(said);
+    [GeneratedRegex(@"^(?:(?:então|agora|pode|por favor)\s+)*(?:some|suma|sumir|fech\w+|encerr\w+|mat[ae]|tir[ae]|close|quit|kill|get rid)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Leaving();
 
     /// <summary>Duas ordens na mesma frase: "toca uma música e deixa o som em trinta". O modelo costumava fazer só a primeira, ou prometer sem fazer; aqui ele só pode planejar todas.</summary>
     internal static bool Several(string said) => Order().Count(said) > 1;
@@ -205,7 +210,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     internal static bool MustLook(string said, IReadOnlyList<ToolDefinition> usable) => Weighs(said) && Known.Any(k => Regex.IsMatch(said, k.About, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) && usable.Any(t => t.Name == k.Tool && Finding.Allowed(t)));
     private static readonly (string Tool, string About)[] Known =
     [
-        ("system.overview", @"\b(?:meu|minha|esse|essa|este|esta|nesse|nessa|neste|nesta|desse|dessa|no meu|my|this) (?:pc|computador|máquina|notebook|note|disco|ssd|hd|processador|placa de vídeo|computer|machine|laptop|disk)\b|\b(?:o|do|no) (?:pc|computador|disco|ssd|hd|processador)\b"),
+        ("system.overview", @"\b(?:meu|minha|esse|essa|este|esta|nesse|nessa|neste|nesta|desse|dessa|no meu|my|this) (?:pc|computador|máquina|notebook|note|disco|ssd|hd|processador|placa de vídeo|computer|machine|laptop|disk)\b|\b(?:o|do|no) (?:pc|computador|disco|ssd|hd|processador)\b|\bcab\w+\b.*\b(?:gigas?|gigabytes?|gb|teras?)\b"),
         ("reminder.list", @"\b(?:meu dia|minha (?:agenda|semana)|my (?:day|week))\b|\b(?:eu|i)\b.*\b(?:primeiro|começ\w+|first|start)\b.*\b(?:hoje|agora|amanhã|today|now)\b|\bpor onde (?:eu )?começ\w+ (?:hoje|o dia)\b"),
         ("work.advise", @"\b(?:quadro|trello|jira|board)\b"),
         ("weather.now", @"\b(?:com esse tempo|previsão|chov\w+|chuva|guarda-chuva|casaco|weather|rain|umbrella)\b"),

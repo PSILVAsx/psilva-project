@@ -87,6 +87,14 @@ public sealed class DesktopToolTests : IDisposable
     }
 
     [Fact]
+    public async Task BrowserIsAKindOfProgramNotAName()
+    {
+        var programs = new FakePrograms("Microsoft Edge", "Mozilla Firefox", "Paint"); Assert.True((await Run(DesktopTools.Programs(programs, new(_clock)), "programs.open", ("name", "navegador"))).Ok); Assert.Equal(["Mozilla Firefox"], programs.Opened);
+        var windows = new FakeWindows(new(1, "Desenho - Paint", "Paint"), new(2, "Notícias - Microsoft Edge", "Microsoft Edge"), new(3, "E-mail - Google Chrome", "Google Chrome"));
+        var p = await DesktopTools.Windows(windows).Single(t => t.Definition.Name == "windows.close").PrepareAsync(new("pt", new Dictionary<string, object> { ["name"] = "navegador" }), default); Assert.Equal("Fechar Microsoft Edge?", p.Proposal!.Question);
+    }
+
+    [Fact]
     public async Task ClosingAlwaysAsksAndClosesOnlyWhatWasConfirmed()
     {
         var windows = new FakeWindows(new(1, "Notícias - Google Chrome", "Google Chrome"), new(2, "gastos.xlsx - Excel", "Microsoft Excel"), new(3, "E-mail - Google Chrome", "Google Chrome")); var tools = DesktopTools.Windows(windows).ToList();

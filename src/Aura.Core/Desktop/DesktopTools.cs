@@ -57,7 +57,7 @@ public static class DesktopTools
         yield return new DelegateTool(new("programs.open", "abrir um programa instalado, como navegador, Spotify ou Excel", Risk.Reversible)
         { Parameters = [Name(), new("glued", "o artigo pode ter engolido um s", ParameterKind.Flag)], Timeout = TimeSpan.FromSeconds(20) }, async (c, ct) =>
         {
-            var said = c.Text("name")!; var all = await catalog.ListAsync(ct); var ranked = NameMatcher.Rank(said, all, p => p.Name);
+            var said = c.Text("name")!; var all = await catalog.ListAsync(ct); if (NameMatcher.Browser(said) && NameMatcher.Browsers.Select(b => all.FirstOrDefault(p => NameMatcher.Score(b, p.Name) >= NameMatcher.Enough)).FirstOrDefault(p => p is not null) is { } browser) return Launch(c, browser); var ranked = NameMatcher.Rank(said, all, p => p.Name);
             if (c.Flag("glued") && NameMatcher.Rank("s" + said, all, p => p.Name) is { Count: > 0 } other && (ranked.Count == 0 || other[0].Score > ranked[0].Score)) ranked = other;
             if (ranked.Count == 0) return new(false, c.Say($"Não achei {said} entre os programas instalados. Para instalar, diga: instala, e o nome.", $"I couldn't find {said} among your programs. To install it, say install and the name.")) { AskMind = c.Heard };
             var close = ranked.TakeWhile(r => ranked[0].Score - r.Score < NameMatcher.Clear).Select(r => r.Item).DistinctBy(p => p.Name).Take(6).ToList();
@@ -89,6 +89,7 @@ public static class DesktopTools
         List<WindowEntry> Find(string? name)
         {
             var all = windows.List(); if (name is null) return [.. all.Take(1)];
+            if (NameMatcher.Browser(name) && all.FirstOrDefault(w => NameMatcher.Browsers.Any(b => NameMatcher.Score(b, w.Program) >= NameMatcher.Enough)) is { } front) return [.. all.Where(w => w.Program == front.Program)];
             var ranked = NameMatcher.Rank(name, all, w => w.Program);
             if (ranked.Count > 0) return [.. all.Where(w => w.Program == ranked[0].Item.Program)];
             // O título costuma ser "documento - Programa"; vale qualquer um dos pedaços.

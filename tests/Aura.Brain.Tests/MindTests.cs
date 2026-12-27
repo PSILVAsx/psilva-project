@@ -128,7 +128,7 @@ public class MindTests
     }
 
     [Theory]
-    [InlineData("por que meu computador está lento", "look")] [InlineData("vale a pena eu colocar mais memória nesse PC", "look")] [InlineData("o que eu deveria fazer primeiro hoje", "look")] [InlineData("resume o meu dia", "look")] [InlineData("why is my computer slow", "look")]
+    [InlineData("por que meu computador está lento", "look")] [InlineData("vale a pena eu colocar mais memória nesse PC", "look")] [InlineData("o que eu deveria fazer primeiro hoje", "look")] [InlineData("resume o meu dia", "look")] [InlineData("será que cabe um jogo de cem giga aqui", "look")] [InlineData("why is my computer slow", "look")]
     [InlineData("por que o céu é azul", "answer look")] [InlineData("devo usar scrum ou kanban", "answer look")] [InlineData("dá pra entregar o portal olhando o quadro", "answer look")] [InlineData("quanto espaço livre eu tenho no disco", "answer look show")] [InlineData("abre o Chrome", "answer look show")]
     public async Task AJudgementAboutWhatCanBeMeasuredIsNeverAGuess(string said, string offered)
     {
@@ -161,6 +161,13 @@ public class MindTests
         await mind.ConcludeAsync(new("o que faço hoje", "pt"), [new("work.advise", "Pagamento, sem responsável")], default); mind.Remember("o que faço hoje", "Comece pelo pagamento.");
         await Ask(mind, "e o que ficou sem dono"); var schema = m.Seen[1].Schema.ToJsonString(); Assert.DoesNotContain("work.show", schema); Assert.Contains("system.disks", schema); Assert.Contains("Pagamento, sem responsável", m.Seen[1].Messages[^1].Content);
         await Ask(mind, "quais cartões estão atrasados no Trello"); Assert.Contains("work.show", m.Seen[2].Schema.ToJsonString());
+    }
+
+    [Theory, InlineData("some com o navegador", false), InlineData("fecha o Chrome e abre o Word", true), InlineData("quero ver o navegador", true)]
+    public async Task NeverOpensWhatShouldLeave(string said, bool offered)
+    {
+        ToolDefinition[] tools = [new("programs.open", "abrir", Risk.Reversible), new("windows.close", "fechar", Risk.Sensitive)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said);
+        Assert.Equal(offered, m.Seen[0].Schema.ToJsonString().Contains("programs.open")); Assert.Contains("windows.close", m.Seen[0].Schema.ToJsonString());
     }
 
     [Fact]

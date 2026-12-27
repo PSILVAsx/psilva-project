@@ -16,6 +16,10 @@ public static partial class NameMatcher
     public sealed record Ranked<T>(T Item, double Score);
 
     /// <summary>Os candidatos parecidos o bastante, do melhor para o pior.</summary>
+    /// <summary>"Navegador" é o que o programa faz, não o nome dele.</summary>
+    public static readonly string[] Browsers = ["Google Chrome", "Mozilla Firefox", "Firefox", "Brave", "Opera", "Vivaldi", "Microsoft Edge"];
+    public static bool Browser(string spoken) => Intents.IntentRouter.Normalize(spoken) is "navegador" or "navegador de internet" or "browser" or "web browser" or "internet";
+
     public static IReadOnlyList<Ranked<T>> Rank<T>(string spoken, IEnumerable<T> items, Func<T, string> name)
     {
         var said = Words(spoken); if (said.Length == 0) return [];
