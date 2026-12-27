@@ -27,7 +27,7 @@ public sealed class CareTests : IDisposable
     public void Dispose() { _db.Dispose(); Directory.Delete(_root, true); }
     private Task<ToolResult> Say(string said, bool yes = true) { var call = new IntentRouter().Interpret(said, "pt"); Assert.NotNull(call); Assert.True(call.Sure); return Run(call, yes); }
     private Task<ToolResult> Run(ToolCall call, bool yes = true) { _question = null; return _tools.RunAsync(call, "pt", (p, _) => { _question = p.Question; return Task.FromResult(yes); }, default); }
-    private string Put(string path, int days, int kb = 1024) { var f = Path.Combine(_root, path); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllBytes(f, new byte[kb * 1024]); File.SetLastWriteTimeUtc(f, new DateTime(2027, 1, 6, 13, 0, 0).AddDays(-days)); return f; }
+    private string Put(string path, int days, int kb = 1024) { var f = Path.GetFullPath(Path.Combine(_root, path)); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllBytes(f, new byte[kb * 1024]); File.SetLastWriteTimeUtc(f, new DateTime(2027, 1, 6, 13, 0, 0).AddDays(-days)); return f; }
     // O relógio do teste fica no futuro da criação real dos arquivos, então a data de criação não interfere.
     private JunkPlace Place(string folder, string? busy = null) => new("temp", folder == "cache" ? "cache do Chrome" : "temporários antigos", Path.Combine(_root, folder), TimeSpan.FromDays(2), busy);
 

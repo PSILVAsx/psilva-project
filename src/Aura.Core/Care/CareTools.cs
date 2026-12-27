@@ -17,7 +17,7 @@ public sealed class CareTools(ICaretaker pc, ISystemProbe probe, string windows,
         yield return Confirmed("system.optimize", "otimizar o computador: achar o que ocupa espaço ou memória à toa e limpar", async (c, ct) =>
         {
             var junk = Find(ct); var programs = await pc.ProgramsAsync(ct); var use = await probe.ProcessesAsync(ct); var startup = pc.Startup(); var bin = pc.Bin(); var bytes = junk.Sum(j => j.Bytes);
-            var rows = new List<Row> { new(c.Say("Arquivos sem necessidade", "Files you don't need"), Size(c, bytes)) }; var tips = new List<string>();
+            var rows = new List<Row>(); var tips = new List<string>();
             if (bin is { Items: > 0 } b) { rows.Add(new(c.Say("Lixeira", "Recycle bin"), Size(c, b.Bytes))); if (b.Bytes > 500L << 20) tips.Add(c.Say($"A lixeira tem {Spoken(c, b.Bytes)}.", $"The recycle bin holds {Spoken(c, b.Bytes)}.")); }
             var idle = Idle(programs).Take(3).ToArray(); rows.AddRange(idle.Select(p => new Row(p.Name, Size(c, (long)(p.SizeMb * 1048576)), Used(c, p))));
             if (idle.Length > 0) tips.Add(c.Say($"{idle[0].Name} ocupa {Spoken(c, (long)(idle[0].SizeMb * 1048576))} e não abre {Since(c, idle[0])}.", $"{idle[0].Name} takes {Spoken(c, (long)(idle[0].SizeMb * 1048576))} and hasn't been opened {Since(c, idle[0])}."));
@@ -108,7 +108,7 @@ public sealed class CareTools(ICaretaker pc, ISystemProbe probe, string windows,
             var (freed, kept) = JunkSweeper.Delete(junk, ct);
             return Task.FromResult(new ToolResult(true, c.Say($"Pronto, liberei {Spoken(c, freed)}.", $"Done, I freed {Spoken(c, freed)}.") + (kept > 0 ? c.Say($" {(kept == 1 ? "Um arquivo ficou" : $"{kept} arquivos ficaram")} porque algum programa está usando.", $" {kept} file{(kept == 1 ? "" : "s")} stayed because a program is using {(kept == 1 ? "it" : "them")}.") : "")));
         })
-        { Panel = new("care", panel?.Title ?? c.Say("O que vai ser apagado", "What will be deleted"), [new RowsBlock([.. groups.Select(g => new Row(g.Name, Size(c, g.Bytes), c.Say($"{g.Files} arquivos", $"{g.Files} files")))]), .. panel?.Blocks ?? []]) };
+        { Panel = new("care", panel?.Title ?? c.Say("O que vai ser apagado", "What will be deleted"), [new RowsBlock([.. groups.Select(g => new Row(char.ToUpper(g.Name[0], Lang.Culture(c.Language)) + g.Name[1..], Size(c, g.Bytes), c.Say($"{g.Files} arquivos", $"{g.Files} files")))]), .. panel?.Blocks ?? []]) };
     }
 
     /// <summary>Grandes e sem abrir há três meses. Sem registro de uso não entra: não dá para afirmar.</summary>

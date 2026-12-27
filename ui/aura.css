@@ -84,9 +84,9 @@ h2 { margin: 0 0 14px; font-size: 17px; font-weight: 420; line-height: 1.25; }
 .medidor text { fill: var(--tinta); font-size: 21px; font-weight: 260; text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; }
 .linhas { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
 .linhas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
-.linhas .r { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linhas .r { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .linhas .v { font-variant-numeric: tabular-nums; color: var(--tom, var(--tinta)); }
-.linhas .d { grid-column: 1 / -1; font-size: 14px; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.linhas .d { grid-column: 1 / -1; font-size: 14px; color: var(--tenue); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .serie svg { display: block; width: 100%; height: 120px; overflow: visible; }
 .serie path { fill: none; stroke-width: 2; stroke-linejoin: round; }
 .serie .eixo { fill: var(--apagado); font-size: 12px; }
