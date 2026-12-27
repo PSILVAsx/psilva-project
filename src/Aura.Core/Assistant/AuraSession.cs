@@ -66,14 +66,14 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     {
         void Wake() { certain = true; if (announced) { announced = false; return; } Enter(AssistantState.Activating); voice.Play(Cue.Wake); mind?.Woken(); }
         if (certain) Wake();
-        var patience = _options.FirstSilence; var first = true; string? before = null;
+        var patience = _options.FirstSilence; var first = true; string? before = null; Utterance? next = null;
         while (true)
         {
             // Entre uma resposta e a próxima escuta, nunca por cima da pessoa.
-            if (!first && alerts?.Take() is { } alert && await AnnounceAsync(alert, cancellation)) patience = _options.FirstSilence;
+            if (!first && next is null && alerts?.Take() is { } alert && await AnnounceAsync(alert, cancellation)) patience = _options.FirstSilence;
             first = false;
             Enter(AssistantState.Listening);
-            var heard = await ears.ListenAsync(patience, cancellation);
+            var heard = next ?? await ears.ListenAsync(patience, cancellation); next = null;
             if (heard is null) return;
             if (IntentRouter.Normalize(heard.Text).Length == 0) { Wake(); continue; }      // só repetiu o nome
             // "Não, eu queria o mapa": quando o que ela queria é um comando conhecido, ele já serve.
@@ -109,18 +109,22 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             if (result.Chime) voice.Play(Cue.Done);
             var interrupted = result.Speech.Length > 0 && await SpeakAsync(result.Speech, heard.Language, cancellation);
             if (result.EndsConversation && !interrupted) return;
-            if (!interrupted && result.Ok && asked is not null && meant is not null && _did is { } did && Correction.Teaches(asked, meant, did.Tool)) await LearnAsync(asked, meant, heard.Language, cancellation);
+            if (!interrupted && result.Ok && asked is not null && meant is not null && _did is { } did && Correction.Teaches(asked, meant, did.Tool)) next = await LearnAsync(asked, meant, heard.Language, cancellation);
             patience = interrupted ? _options.FirstSilence : _options.FollowUpSilence;
         }
     }
 
     /// <summary>Só aprende com um "sim": o que ela guarda é a pessoa quem decide.</summary>
-    private async Task LearnAsync(string said, string meant, string language, CancellationToken cancellation)
+    /// <returns>O que a pessoa disse, se em vez de responder ela já fez outro pedido.</returns>
+    private async Task<Utterance?> LearnAsync(string said, string meant, string language, CancellationToken cancellation)
     {
-        said = said.Trim().TrimEnd('.', '!', '?'); var question = Lang.Pick(language, $"Quando você disser \"{said}\", faço sempre assim?", $"When you say \"{said}\", should I always do this?");
-        if (!await ConfirmAsync(new(question, _ => Task.FromResult(new ToolResult(true, ""))), language, cancellation, once: true)) return;
+        said = said.Trim().TrimEnd('.', '!', '?');
+        await SpeakAsync(Lang.Pick(language, $"Quando você disser \"{said}\", faço sempre assim?", $"When you say \"{said}\", should I always do this?"), language, cancellation, AssistantState.Confirming);
+        Enter(AssistantState.Confirming); var heard = await ears.ListenAsync(_options.FirstSilence, cancellation); if (heard is null) return null;
+        if (IntentRouter.YesOrNo(heard.Text) is not { } yes) return heard;
+        display.Send(new CaptionMessage("user", heard.Text)); if (!yes) return null;
         var learned = await executor.RunAsync(new("vocabulary.learn", new Dictionary<string, object> { ["phrase"] = said, ["meaning"] = meant }), language, (_, _) => Task.FromResult(false), cancellation);
-        await SpeakAsync(learned.Ok ? Lang.Pick(language, "Aprendi.", "Learned.") : learned.Speech, language, cancellation);
+        await SpeakAsync(learned.Ok ? Lang.Pick(language, "Aprendi.", "Learned.") : learned.Speech, language, cancellation); return null;
     }
 
     /// <summary>A última resposta como texto, para colar em outro lugar. Se a tela ainda está sendo escrita, espera um pouco.</summary>
@@ -280,11 +284,11 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         { return new(false, Lang.Pick(language, "Cancelado.", "Cancelled.")); }
     }
 
-    private async Task<bool> ConfirmAsync(Proposal proposal, string language, CancellationToken cancellation, bool once = false)
+    private async Task<bool> ConfirmAsync(Proposal proposal, string language, CancellationToken cancellation)
     {
         if (proposal.Panel is not null) display.Send(new PanelMessage(proposal.Panel));
-        if (!once) voice.Play(Cue.Warning);
-        for (var attempt = 0; attempt < (once ? 1 : 2); attempt++)
+        voice.Play(Cue.Warning);
+        for (var attempt = 0; attempt < 2; attempt++)
         {
             await SpeakAsync(attempt == 0 ? proposal.Question : Lang.Pick(language, "Preciso de um sim ou um não.", "I need a yes or a no."), language, cancellation, AssistantState.Confirming);
             Enter(AssistantState.Confirming);

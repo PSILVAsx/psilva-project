@@ -383,6 +383,14 @@ public class SessionTests
     }
 
     [Fact]
+    public async Task ANewRequestInsteadOfTheYesIsStillDone()
+    {
+        var voice = new FakeVoice(); var levels = new List<double>(); ITool[] tools = [new DelegateTool(new("volume.set", "volume", Risk.Reversible) { Parameters = [new("percent", "de 0 a 100", ParameterKind.Number)] }, c => { levels.Add(c.Number("percent") ?? -1); return new(true, "Feito."); })];
+        await Thinking(new("põe no talo", "não, eu queria o volume em cem por cento", "volume em trinta por cento", null), voice, new Teacher(), tools).ConverseAsync(true, default);
+        Assert.Equal([100, 30], levels); Assert.DoesNotContain("Aprendi.", voice.Finished);
+    }
+
+    [Fact]
     public async Task StudiesADocumentAndCopiesTheAnswer()
     {
         var voice = new FakeVoice(); var mind = new Teacher(); string? pasted = null; ITool[] tools = [new DelegateTool(new("document.read", "ler", Risk.ReadOnly) { Parameters = [new("from", "de onde")] }, _ => new(true, "Sem cérebro.") { Reading = new("ata.docx", "O prazo é dia 20.") }),
