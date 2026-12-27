@@ -32,6 +32,21 @@ public class MindTests
     public void PointsAtReasoningAndAtTheLastWord(string said, string note) { var got = Able.For(said, Tools); if (note.Length == 0) Assert.Equal("", got); else Assert.Contains(note, got); }
 
     [Theory]
+    [InlineData("o que diz a planilha de custos", "Eu não consigo ler arquivos diretamente.", true)] [InlineData("cadê o contrato do fornecedor", "Eu não tenho acesso direto aos arquivos.", true)]
+    [InlineData("que erro é esse que apareceu aqui", "Se você quiser, posso tentar ler o que está na tela.", true)]
+    [InlineData("qual a diferença entre contrato e proposta", "A proposta oferece, o contrato obriga.", false)] [InlineData("me conta uma piada", "Não tenho acesso a boas piadas.", false)]
+    public void NoticesWhenItDeniesReading(string said, string speech, bool blind) => Assert.Equal(blind, LocalMind.Blind(said, speech));
+
+    [Fact]
+    public async Task DenyingToReadBecomesReading()
+    {
+        ToolDefinition[] with = [.. Tools, new("document.read", "ler", Risk.ReadOnly) { Parameters = [new("name", "nome")] }];
+        var m = new Model("""{"tool":"answer","speech":"Eu não consigo ler arquivos diretamente.","title":"","points":[]}""", """{"tool":"document.read","name":"custos"}""");
+        var t = await new LocalMind(m, () => with, Time).ThinkAsync(new("o que diz a planilha de custos", "pt"), _ => { }, default);
+        Assert.Equal("document.read", t.Call!.Tool); Assert.DoesNotContain("answer", m.Seen[1].Schema!.ToJsonString());
+    }
+
+    [Theory]
     [InlineData("escreve os critérios de aceite do login", "Vou escrever os critérios de aceite. Precisa de algo específico?", true)]
     [InlineData("me sugere três nomes para o time", "Claro! Posso sugerir alguns nomes.", true)]
     [InlineData("escreve os critérios de aceite do login", "São quatro critérios, começando pelo e-mail válido.", false)]

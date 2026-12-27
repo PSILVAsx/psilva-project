@@ -119,8 +119,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             var usable = Usable();
             var ask = Request(heard, usable, deep: false); var held = false;
             // "Posso abrir para você, quer que eu abra?" no lugar de abrir: a fala é segurada e ele escolhe de novo, avisado de que a ação existe.
-            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
-            if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && (Offers(only.Speech, usable) || Promises(heard.Text, only.Speech))))
+            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
+            // Negou ou só ofereceu ler: escolhe entre ler e procurar, sem poder responder outra vez que não consegue.
+            if (!flow.Started.IsCompleted && read.Thought.Answer is { } blind && Blind(heard.Text, blind.Speech) && usable.Where(t => t.Name is "document.read" or "files.find").ToArray() is { Length: > 0 } reading)
+                read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + ReadIt)], Schema = new JsonObject { ["anyOf"] = new JsonArray([.. reading.Select(Action)]) } }, null, flow.Token), heard.Language, usable);
+            else if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && (Offers(only.Speech, usable) || Promises(heard.Text, only.Speech))))
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + (Writing().IsMatch(heard.Text) ? WriteIt : DoIt))] }, flow.Feed, flow.Token), heard.Language, usable);
             // Quando a "conta" veio com letras ou texto, o pedido era para raciocinar, não para a calculadora.
             if (read.Thought.Call is { Tool: "math.calc" } sum && Calculator.Solve(sum.Arguments.GetValueOrDefault("expression") as string ?? "") is null) read = (read.Thought, true);
@@ -138,6 +141,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     }
 
     private const string DoIt = "\n[Você consegue fazer isso agora com uma ação da lista. Se a pessoa quer que aconteça, escolha a ação em vez de oferecer ou de dizer que não faz: a confirmação, quando precisa, vem depois. Se ela só fez uma pergunta, use answer.]";
+    private const string ReadIt = "\n[Você consegue. Quer saber o que está dentro: document.read, com from copied, screen ou file. Quer só achar onde está: files.find. Em name, só a palavra que identifica o arquivo.]";
+    /// <summary>O pedido é sobre algo que ela lê, e a fala nega ou só oferece ler.</summary>
+    internal static bool Blind(string said, string speech) => Able.Reads(said) && Denying().IsMatch(speech);
+    [GeneratedRegex(@"\bnão (?:tenho|possuo) (?:como|acesso)\b|\b(?:consigo|posso|quer que eu|I can|I can't|I cannot)(?: (?:te|tentar|try to))* (?:ler|leia|acess\w+|abr\w+|procur\w+|busc\w+|busqu\w+|enxergar|ver o que|read|access|open|look for)\b|\bnão consigo ver\b|\bpreciso (?:ver|ler) o que\b|\bI don't have access\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Denying();
     private const string WriteIt = "\n[Escreva agora, já nesta resposta, com o conteúdo inteiro em points. Se faltar um detalhe, suponha o mais comum e diga o que supôs. Não anuncie que vai escrever nem pergunte antes.]";
 
     /// <summary>Pediram um texto e a fala só anuncia que vai escrever, ou pergunta antes de começar.</summary>

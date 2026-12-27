@@ -19,6 +19,9 @@ internal static partial class Able
         (Board(), "work.advise", "Mostrar cartões é work.show. Riscos, prazo, prioridade ou o que dizer sobre o quadro é análise: work.advise."),
     ];
 
+    /// <summary>O assunto é algo que ela lê: um arquivo, o que foi copiado ou a tela.</summary>
+    internal static bool Reads(string said) => Copied().IsMatch(said) || Screen().IsMatch(said) || File().IsMatch(said);
+
     /// <returns>Texto para juntar ao pedido, ou vazio.</returns>
     internal static string For(string said, IReadOnlyCollection<ToolDefinition> usable)
     {
