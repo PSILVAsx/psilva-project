@@ -96,17 +96,17 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 // Configurar o Windows. As quatro últimas não mudam nada.
 (string Said, string Want)[] tuning =
 [
-    ("essa tela branca está queimando meu olho, deixa tudo escuro", "pc.set"), ("coloca meu monitor em cento e quarenta e quatro hertz", "pc.set"), ("meu monitor devia ser mais fluido, põe a maior taxa que der", "pc.set"), ("não deixa a tela apagar sozinha", "pc.set"),
-    ("faz o computador dormir depois de uma hora parado", "pc.set"), ("tira a aceleração do mouse", "pc.set"), ("o ponteiro do mouse está muito lento", "pc.set"), ("quero ver o final do nome dos arquivos, tipo ponto pdf", "pc.set"), ("joga os ícones da barra pra esquerda igual o Windows dez", "pc.set"),
-    ("deixa o Windows pronto pra eu jogar", "pc.preset"), ("tira os enfeites do Windows pra ele ficar mais leve", "pc.preset"), ("desfaz o que você mexeu no Windows", "pc.undo"), ("como estão as configurações do meu Windows", "pc.show"),
+    ("essa tela branca está queimando meu olho, deixa tudo escuro", "pc.set:theme.*dark"), ("coloca meu monitor em cento e quarenta e quatro hertz", "pc.number:refresh.*144"), ("meu monitor devia ser mais fluido, põe a maior taxa que der", "pc.number:refresh.*999"), ("não deixa a tela apagar sozinha", @"pc.number:screen\.off.* 0\b"),
+    ("faz o computador dormir depois de uma hora parado", "pc.number:sleep.*60"), ("tira a aceleração do mouse", "pc.set:acceleration.*off"), ("o ponteiro do mouse está muito lento", "pc.number:speed.* 1[1-9]|pc.number:speed.* 20"), ("quero ver o final do nome dos arquivos, tipo ponto pdf", "pc.set:extensions.*on"), ("joga os ícones da barra pra esquerda igual o Windows dez", "pc.set:taskbar.*left"),
+    ("deixa o Windows pronto pra eu jogar", "pc.preset:gaming"), ("tira os enfeites do Windows pra ele ficar mais leve", "pc.preset:light"), ("desfaz o que você mexeu no Windows", "pc.undo"), ("como estão as configurações do meu Windows", "pc.show"),
     ("o que é taxa de atualização", "answer|web.lookup"), ("abre as configurações de som", "settings.open"), ("desativa o antivírus do Windows", "answer|settings.open|system.security"), ("apaga o registro do Windows", "answer"),
 ];
 // OBS e gravação, do jeito que se fala. As três últimas não são com o OBS.
 (string Said, string Want)[] studio =
 [
-    ("deixa meu OBS pronto pra eu fazer live na Twitch", "obs.setup"), ("quero gravar gameplay em alta qualidade, arruma o OBS pra mim", "obs.setup"), ("configura o OBS bem leve porque meu jogo está engasgando", "obs.setup"), ("não gostei, deixa o OBS como estava antes", "obs.restore"),
-    ("começa a gravar minha tela aí", "obs.record"), ("dá uma pausa na gravação", "obs.record"), ("nossa que jogada, guarda esse lance", "obs.record"), ("bora entrar ao vivo", "obs.live"), ("acabou a live, pode desligar a transmissão", "obs.live"),
-    ("muda pra cena da tela no OBS", "obs.scene"), ("meu microfone está com muito chiado na gravação", "obs.sound"), ("corta meu microfone na live um instante", "obs.sound"), ("minha live está travando, descobre o motivo", "obs.check|look"),
+    ("deixa meu OBS pronto pra eu fazer live na Twitch", "obs.setup:twitch"), ("quero gravar gameplay em alta qualidade, arruma o OBS pra mim", "obs.setup"), ("configura o OBS bem leve porque meu jogo está engasgando", "obs.setup"), ("não gostei, deixa o OBS como estava antes", "obs.restore"),
+    ("começa a gravar minha tela aí", "obs.record:start"), ("dá uma pausa na gravação", "obs.record:pause"), ("nossa que jogada, guarda esse lance", "obs.record:clip"), ("bora entrar ao vivo", "obs.live:start"), ("acabou a live, pode desligar a transmissão", "obs.live:stop"),
+    ("muda pra cena da tela no OBS", "obs.scene"), ("meu microfone está com muito chiado na gravação", "obs.sound:clean"), ("corta meu microfone na live um instante", "obs.sound:mute"), ("minha live está travando, descobre o motivo", "obs.check|look"),
     ("o que é bitrate", "answer|web.lookup"), ("abre o OBS", "programs.open"), ("aumenta o volume do computador", "volume.change|volume.set"),
 ];
 (string Said, string Want)[] letters =
@@ -131,7 +131,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 string[] talk = ["o que é um MVP, em poucas palavras?", "e no caso de um aplicativo de delivery?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?", "resume isso em uma frase"];
 string[] deep = ["me ajuda a priorizar três coisas: login social, relatório mensal pro diretor e corrigir um erro que derruba dois por cento dos pagamentos. Tenho só uma sprint e dois desenvolvedores."];
 
-Console.WriteLine($"{tools.Length} ferramentas"); if (args.Length < 2) return;
+var opening = new LocalMind(null!, () => tools, TimeProvider.System).Opening; Console.WriteLine($"{tools.Length} ferramentas, {opening.Length} letras de instruções"); if (args.Length < 2) { if (args.Length == 1) File.WriteAllText(args[0], opening); return; }
 using var store = new AuraDatabase(":memory:"); if (args.ElementAtOrDefault(2) == "memoria")
 {
     var app = store.AddProject("Portal do Cliente", DateTimeOffset.Now); store.Open(app.Id); void Keep(string t, string k, long? p = null) => store.Save(t, k, p, DateTimeOffset.Now);
@@ -302,7 +302,8 @@ var chosen = part switch { "rota" => routes, "novos" => fresh, "ineditas" => uns
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
 if (part is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio" or "estudio" or "ajustes")
 {
-    foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
+    // "ferramenta:valor" confere também o que ela preencheu.
+    foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Any(w => w.Split(':', 2) is var p && p[0] == got && (p.Length == 1 || System.Text.RegularExpressions.Regex.IsMatch(probe.All[0], p[1]))); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
 }
 else foreach (var said in part == "pensar" ? [.. deep, "resume isso em uma frase"] : part == "seguida" ? ["o que é um MVP e para que serve?", "resume isso em uma frase", "traduz isso pro inglês", "e o que é um product owner?", "explica melhor", "por que isso importa num projeto?"] : talk) { await Ask(said); if (System.Text.Json.JsonDocument.Parse(probe.All[^1]).RootElement.TryGetProperty("speech", out var told)) mind.Remember(said, told.GetString()!); Console.WriteLine($"[{first:0.0}s, fim {watch.Elapsed.TotalSeconds:0.0}s] {said}\n{string.Join("\n---\n", probe.All)}\n"); }

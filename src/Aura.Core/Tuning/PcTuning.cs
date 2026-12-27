@@ -49,10 +49,14 @@ public sealed class PcTuning(IPcSettings pc, Func<string?> load, Action<string?>
 
     public IEnumerable<ITool> Create()
     {
-        yield return new DelegateTool(new("pc.set", "mudar um ajuste do Windows: tema escuro ou claro, hertz do monitor, plano de energia, tempo para apagar a tela ou dormir, mouse, modo de jogo, extensões e arquivos ocultos, transparência, animações, barra de tarefas", Risk.Reversible)
-        { Parameters = [new("item", "o ajuste") { Required = true, Allowed = [.. Items.Select(i => i.Id)] }, new("value", "on, off, dark, light, saver, balanced, performance, left, center, max ou um número: hertz, minutos (0 é nunca) ou velocidade de 1 a 20") { Required = true, MaxLength = 20 }] }, Set);
+        yield return new DelegateTool(new("pc.set", "mudar um ajuste do Windows: tema escuro ou claro, plano de energia, aceleração do mouse, modo de jogo, final do nome dos arquivos, arquivos ocultos, transparência, animações, barra de tarefas", Risk.Reversible)
+        { Parameters = [new("item", "o ajuste") { Required = true, Allowed = [.. Items.Where(i => i.Values.Length > 0).Select(i => i.Id)] }, new("value", "o valor") { Required = true, Allowed = [.. Items.SelectMany(i => i.Values).Distinct()] }] }, c => Set(c, c.Text("value")!));
+        // Número separado: com texto livre, o cérebro deixava o valor vazio.
+        yield return new DelegateTool(new("pc.number", "mudar um ajuste do Windows que é um número: hertz do monitor, minutos até a tela apagar, minutos até o computador dormir, velocidade do mouse", Risk.Reversible)
+        { Parameters = [new("item", "refresh: hertz do monitor, para a imagem ficar mais fluida. screen.off: só a tela apaga. sleep: o computador dorme. mouse.speed: rapidez do ponteiro") { Required = true, Allowed = [.. Items.Where(i => i.Values.Length == 0).Select(i => i.Id)] }, new("number", "hertz (999 é a maior taxa que a tela aceita), minutos (0 é nunca) ou velocidade de 1 a 20 (10 é o normal)", ParameterKind.Number) { Required = true }] },
+            c => Set(c, c.Number("number") is { } n && n >= 0 && n < 100000 ? c.Text("item") == "refresh" && n >= 999 ? "max" : Math.Round(n).ToString(CultureInfo.InvariantCulture) : ""));
         yield return new ConfirmedTool(new("pc.preset", "deixar o Windows pronto para um uso: jogos, PC mais leve ou economia de energia", Risk.Sensitive) { Parameters = [new("kind", "gaming é para jogos; light deixa o Windows mais leve; quiet economiza energia") { Required = true, Allowed = [.. Presets.Keys] }] }, (c, _) => Task.FromResult(Prepare(c)));
-        yield return new DelegateTool(new("pc.undo", "voltar os ajustes do Windows que a Aura mudou para como eram antes", Risk.Reversible) { Parameters = [new("item", "só este ajuste") { Allowed = [.. Items.Select(i => i.Id)] }] }, Undo);
+        yield return new DelegateTool(new("pc.undo", "voltar os ajustes do Windows que a Aura mudou para como eram antes", Risk.Reversible), Undo);
         yield return new DelegateTool(new("pc.keep", "manter a nova taxa da tela, quando a pessoa diz que a imagem ficou boa", Risk.Reversible), Keep);
         yield return new DelegateTool(new("pc.show", "mostrar como estão os ajustes do Windows que a Aura sabe mudar", Risk.ReadOnly), Show);
     }
@@ -80,10 +84,10 @@ public sealed class PcTuning(IPcSettings pc, Func<string?> load, Action<string?>
     /// <summary>Guarda o que havia, muda e confere se o Windows aceitou.</summary>
     private void Change(string item, string was, string value) { Remember(item, was); pc.Write(item, value); if (pc.Read(item) != value) throw new PcSettingException("o Windows não manteve a mudança"); }
 
-    private ToolResult Set(ToolContext c)
+    private ToolResult Set(ToolContext c, string wanted)
     {
         var i = Item(c.Text("item")!); if (pc.Read(i.Id) is not { } was) return new(false, c.Say($"Este computador não me deixa ver {Name(c, i)}.", $"This computer won't let me read the {Name(c, i)}."));
-        if (Accept(i, c.Text("value")!) is not { } value)
+        if (Accept(i, wanted) is not { } value)
             return new(false, i.Id == "refresh" ? c.Say($"A sua tela aceita {string.Join(", ", pc.Rates().Order())} hertz nesta resolução. Se falta a taxa que você esperava, confira se o cabo é DisplayPort ou HDMI novo.", $"Your screen takes {string.Join(", ", pc.Rates().Order())} hertz at this resolution. If the one you expected is missing, check that the cable is DisplayPort or a recent HDMI.") : c.Say($"Não entendi o valor para {Name(c, i)}.", $"I didn't get the value for {Name(c, i)}."));
         if (value == was) return new(true, c.Say($"Já estava assim: {Name(c, i)}, {Said(c, i, was)}.", $"It was already like that: {Name(c, i)}, {Said(c, i, was)}."));
         try { if (i.Id == "refresh") return new(true, Try(c, int.Parse(was, CultureInfo.InvariantCulture), int.Parse(value, CultureInfo.InvariantCulture))); Change(i.Id, was, value); }
@@ -134,7 +138,7 @@ public sealed class PcTuning(IPcSettings pc, Func<string?> load, Action<string?>
     private ToolResult Undo(ToolContext c)
     {
         lock (_gate) if (_trial is { } t) { t.Stop.Cancel(); _trial = null; try { pc.TryRate(t.From); } catch (PcSettingException) { /* o de baixo ainda tenta */ } }
-        var before = Before(); var only = c.Text("item"); var back = before.Where(b => only is null || b.Key == only).ToArray(); if (back.Length == 0) return new(true, c.Say("Não há ajuste meu para desfazer.", "There's no change of mine to undo."));
+        var before = Before(); var back = before.ToArray(); if (back.Length == 0) return new(true, c.Say("Não há ajuste meu para desfazer.", "There's no change of mine to undo."));
         var done = new List<(PcItem Item, string Was, string Now)>(); var failed = new List<string>();
         foreach (var (id, was) in back) { if (Items.FirstOrDefault(i => i.Id == id) is not { } i) { before.Remove(id); continue; } try { var now = pc.Read(id) ?? ""; pc.Write(id, was); before.Remove(id); done.Add((i, now, was)); } catch (PcSettingException) { failed.Add(Name(c, i)); } }
         save(before.Count == 0 ? null : JsonSerializer.Serialize(before));
