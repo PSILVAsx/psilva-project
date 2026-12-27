@@ -58,6 +58,13 @@ public sealed class LocalBrain : IMind, IDrafter, ILanguageModel, IDisposable
 
     private Task<int> Ready() => _server.UseAsync(s => { s.PrepareAsync(_mind.Opening, _stop.Token).GetAwaiter().GetResult(); return s.Layers; }, _stop.Token);
 
+    /// <summary>Fecha, abre de novo, mede a escrita e lê as instruções: o cérebro termina pronto para uso.</summary>
+    public async Task<(int Layers, double Speed)> MeasureAsync(CancellationToken cancellation)
+    {
+        _mind.Hush(); await _server.ReleaseAsync(cancellation); _lastUse = _clock.GetUtcNow();
+        var measured = await _server.UseAsync(s => (s.Layers, s.MeasureAsync(cancellation).GetAwaiter().GetResult()), cancellation); await Ready(); return measured;
+    }
+
     public async Task<Thought> ThinkAsync(Utterance heard, Action<string> notice, CancellationToken cancellation)
     {
         string Say(string pt, string en) => Lang.Pick(heard.Language, pt, en);
@@ -124,8 +131,7 @@ public sealed class LocalBrain : IMind, IDrafter, ILanguageModel, IDisposable
         {
             if (!_store.Installed) return new(false, c.Say("Meu cérebro ainda não está instalado. Diga: baixa o cérebro.", "My brain isn't installed yet. Say: download the brain."));
             var mode = c.Text("mode"); var fast = mode == "fast"; _layers = fast ? LlamaServer.AllLayers : mode == "light" ? LlamaServer.SharedLayers : Graphics.Automatic; _keepLayers?.Invoke(_layers);
-            _mind.Hush(); await _server.ReleaseAsync(ct);
-            var (layers, speed) = await _server.UseAsync(s => (s.Layers, s.MeasureAsync(ct).GetAwaiter().GetResult()), ct); await Ready();
+            var (layers, speed) = await MeasureAsync(ct);
             var (pt, en) = mode switch { "fast" => ("rápido", "Fast"), "light" => ("leve", "Light"), _ => ("automático", "Automatic") };
             _log($"Modo {pt}: {layers} camadas na placa, {speed:0.0} palavras por segundo");
             var pace = speed >= 10 ? $"{speed:0}" : $"{speed:0.0}"; var ptPace = pace.Replace('.', ',');

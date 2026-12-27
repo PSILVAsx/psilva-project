@@ -6,13 +6,15 @@ A tela começa vazia: só um rosto feito de luz, que pisca, olha em volta e fala
 
 ## Situação
 
-Prontas para teste: ouvir o nome em português e inglês, cuidar do computador, controlar o Windows conversar sobre qualquer assunto com um cérebro local e lembrar do que você mandar, com projetos, decisões e riscos. O que vem depois está no [roteiro](docs/08-roteiro.md).
+Prontas para teste: ouvir o nome em português e inglês, cuidar do computador, controlar o Windows, conversar sobre qualquer assunto com um cérebro local e lembrar do que você mandar, com projetos, decisões e riscos. O que vem depois está no [roteiro](docs/08-roteiro.md).
 
 ## Instalar
 
 1. Entre no GitHub, abra a [verificação mais recente](https://github.com/PSILVAsx/psilva-project/actions/workflows/windows.yml) com sinal verde e baixe **AURA**, no fim da página, em *Artifacts* (55 MB). Extraia em uma pasta sua, por exemplo `C:\Aura`.
-2. Abra `Aura.exe`. O Windows pode avisar que o programa não é reconhecido, porque ele não tem assinatura digital paga.
+2. Abra `Aura.exe`. O Windows pode avisar que o programa não é reconhecido, porque ele não tem assinatura digital paga: clique em **Mais informações** e **Executar assim mesmo**.
 3. Aceite baixar a escuta e a voz (343 MB, uma única vez).
+
+Primeira vez? Siga o [teste passo a passo](docs/21-teste-no-pc.md).
 
 Precisa de Windows 10 ou 11 de 64 bits, microfone e cerca de 600 MB livres. O [cérebro local](docs/12-cerebro-local.md), opcional, ocupa mais 5,8 GB: diga "baixa o cérebro".
 
@@ -101,5 +103,6 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Diagramas por voz](docs/15-diagramas.md) | [Lembretes com hora](docs/16-lembretes.md) |
 | [Notícias do dia](docs/17-noticias.md) | [Cuidar do computador](docs/18-cuidar-do-computador.md) |
 | [Trello e Jira](docs/19-trello-e-jira.md) | [Resumo do dia](docs/20-resumo-do-dia.md) |
+| [Teste no seu PC](docs/21-teste-no-pc.md) | |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).

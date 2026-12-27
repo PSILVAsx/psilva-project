@@ -109,6 +109,14 @@ internal static class SelfTest
             });
             Step("Cérebro fora da memória", () => { var left = Process.GetProcessesByName("llama-server").Length; return left == 0 ? "nenhum processo sobrou" : throw new InvalidOperationException($"{left} processo(s) sobraram"); });
         }
+        if (args.Contains("--modelos") || args.Contains("--cerebro"))
+            Step("Medição", () =>
+            {
+                using var aura = new Composition(new Settings(), new Maps(), new Silent()); var report = Task.Run(() => new Exam(aura, _ => { }).RunAsync(listen: false, default)).GetAwaiter().GetResult();
+                if (report.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("o relatório leva o nome da pessoa");
+                if (args.Contains("--cerebro") && !report.Contains("volume.set", StringComparison.Ordinal)) throw new InvalidDataException(report);
+                return report;
+            });
         Step("Microfone", () => { using var m = new WasapiMicrophone(); using var limit = new CancellationTokenSource(4000); return $"bloco de {m.ReadAsync(limit.Token).AsTask().GetAwaiter().GetResult().Length} amostras"; }, required: false);
         // Por último: abrir uma janela muda como as esperas funcionam nesta linha de execução e travaria os testes acima.
         Step("Lembrete", () =>
@@ -146,11 +154,13 @@ internal static class SelfTest
             try { if (WorkKeys.Trello() != t || WorkKeys.Jira() != j) throw new InvalidOperationException("a chave lida não é a guardada"); } finally { WorkKeys.Delete("trello"); WorkKeys.Delete("jira"); }
             return WorkKeys.Trello() is null && WorkKeys.Jira() is null ? "guarda, lê e apaga" : throw new InvalidOperationException("a chave não foi apagada");
         });
+        Step("Janela da medição", () => { using var form = new ExamForm((_, _) => Task.FromResult("")); form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-medir.png")); form.Hide(); return $"{form.Width}x{form.Height}"; });
         Window(folder);
         File.WriteAllText(Path.Combine(folder, "relatorio.txt"), Report.ToString());
         return _failures == 0 ? 0 : 1;
     }
 
+    private sealed class Silent : IShell { public void SetMode(string mode) { } }
     private sealed class Nowhere : IHome { public Place? Current { get; private set; } public void Save(Place p) => Current = p; public void Forget() => Current = null; }
     private sealed class Maps : IDisplay { public static List<MapMessage> Seen = []; public List<MapMessage> Sent { get; } = []; public void Send(UiMessage m) { if (m is MapMessage x) Sent.Add(x); } }
 

@@ -73,8 +73,18 @@ internal sealed class AuraContext : ApplicationContext, IShell
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
         var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam());
         menu.Items.AddRange([mute, startup, william, new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
+        menu.Items.Add("Medir neste PC...", null, (_, _) => Measure());
         menu.Items.Add($"Desativar (volta com {Shortcut.Keys})", null, (_, _) => Deactivate());
         return menu;
+    }
+
+    /// <summary>Durante a medição a conversa não ouve, para ela não responder às frases do teste.</summary>
+    private void Measure()
+    {
+        if (_connecting) return;
+        if (_aura is not { } aura) { MessageBox.Show("A AURA ainda está abrindo. Tente de novo em instantes.", "AURA", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+        _connecting = true; var muted = aura.Microphone.Muted; aura.Microphone.Muted = true;
+        try { using var form = new ExamForm((tell, ct) => new Exam(aura, tell).RunAsync(listen: true, ct)); form.ShowDialog(); } finally { aura.Microphone.Muted = muted; _connecting = false; }
     }
 
     private bool _connecting;

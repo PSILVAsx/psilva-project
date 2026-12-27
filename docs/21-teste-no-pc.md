@@ -1,0 +1,65 @@
+# Primeiro teste no seu PC
+
+Reserve uns 40 minutos; a maior parte é download. Você precisa de microfone, caixa de som e 7 GB livres.
+
+## 1. Instalar
+
+1. Baixe **AURA** pela página de [instalação](../README.md#instalar), estando conectado ao GitHub.
+2. Clique com o botão direito no arquivo baixado, **Extrair tudo**, e escolha `C:\Aura`. Não abra de dentro do ZIP.
+3. Abra `C:\Aura\Aura.exe`. Se o Windows disser "O Windows protegeu o computador", clique em **Mais informações** e **Executar assim mesmo**. Isso aparece porque o programa não tem assinatura digital paga.
+4. Clique em **Baixar agora**: são 343 MB, da escuta e da voz.
+5. Espere ela dizer "Estou pronto".
+
+## 2. Primeira conversa
+
+Fale normalmente, a uns 50 centímetros do microfone. Só a primeira frase precisa do nome.
+
+| Diga | Deve acontecer |
+|---|---|
+| "Aura, como está o computador?" | Ela fala o estado e um painel aparece |
+| "Volume em trinta" | O volume muda |
+| "Abre a calculadora" | A calculadora abre |
+| "Fecha a calculadora" | Ela **pergunta** antes; diga "sim" |
+| "Limpa a tela" | Sobra só o rosto |
+
+Se ela não responder ao nome, siga para o passo 4: a medição mostra se é o microfone.
+
+## 3. Cérebro
+
+Diga **"Aura, baixa o cérebro"** e confirme. São 5,8 GB, e o andamento aparece na tela. Quando terminar:
+
+| Diga | Deve acontecer |
+|---|---|
+| "Aura, por que meu computador está lento?" | "Vou verificar", os painéis e uma conclusão |
+| "E o que pesa mais depois do primeiro?" | Responde sem perder o assunto |
+| "Meu time estoura a sprint toda vez, o que eu faço?" | Um conselho |
+| "Me lembra de beber água daqui a dois minutos" | Avisa na hora |
+| "Resume o meu dia" | Lembretes e notícias |
+
+## 4. Medir
+
+1. Feche jogos e vídeos.
+2. Clique com o botão direito no ícone azul ao lado do relógio, **Medir neste PC...**, e em **Começar**.
+3. Siga as frases que aparecerem. Leva uns três minutos.
+4. No fim, leia o relatório e clique em **Copiar relatório**. Cole na conversa.
+
+O relatório tem as peças do computador, tempos, memória, o que ela entendeu das três frases do teste e as últimas linhas do registro. O nome de usuário do Windows é trocado antes. Ele não leva suas memórias, lembretes nem as respostas do cérebro, e não é enviado a lugar nenhum: só sai se você copiar.
+
+## 5. Jogo aberto
+
+Com o cérebro instalado, abra um jogo em tela cheia e jogue alguns minutos. Ela deve sair da placa de vídeo sozinha. Conte se notou queda de quadros.
+
+## O que contar
+
+- O relatório copiado.
+- Qual frase ela não entendeu, e o que fez no lugar.
+- O que pareceu lento ou esquisito, inclusive na voz.
+
+## Se algo der errado
+
+| Problema | O que fazer |
+|---|---|
+| Não ouve | Configurações do Windows, Privacidade, Microfone: permita para aplicativos da área de trabalho. Confira também o microfone padrão |
+| Não abre | Copie o texto do aviso. O registro fica em `%LOCALAPPDATA%\Aura\aura.log` |
+| Quer parar | Botão direito no ícone azul, **Desativar** |
+| Quer remover tudo | Desative, apague `C:\Aura` e `%LOCALAPPDATA%\Aura` (essa pasta também tem suas memórias e lembretes) |
