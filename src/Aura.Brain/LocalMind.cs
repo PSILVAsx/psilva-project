@@ -212,7 +212,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         if (t.Call is null && t.Look.Count == 0) return t;
         string context; lock (_gate) context = " " + IntentRouter.Normalize(string.Join(' ', _talk.Select(x => x.Said + " " + x.Answered).Append(heard.Text).Append(knowledge?.Invoke(heard.Text) ?? ""))) + " ";
         bool Told(object v) => v is not string s || IntentRouter.Normalize(s).Split(' ') is var words && (words.Where(w => w.Length > 2).ToArray() is { Length: > 0 } long_ ? long_ : words).All(w => context.Contains(" " + w + " ", StringComparison.Ordinal));
-        ToolCall Clean(ToolCall c) => c.Tool is "weather.now" or "project.summary" || c.Tool.StartsWith("work.", StringComparison.Ordinal) ? c with { Arguments = c.Arguments.Where(a => a.Key is not ("place" or "name") || Told(a.Value)).ToDictionary(a => a.Key, a => a.Value) } : c;
+        // Câmera nunca liga por palpite: só quando a pessoa falou dela.
+        ToolCall Clean(ToolCall c) => c.Tool == "obs.setup" && !Camera().IsMatch(heard.Text) ? c with { Arguments = c.Arguments.Where(a => a.Key != "camera").ToDictionary(a => a.Key, a => a.Value) } : c.Tool is "weather.now" or "project.summary" || c.Tool.StartsWith("work.", StringComparison.Ordinal) ? c with { Arguments = c.Arguments.Where(a => a.Key is not ("place" or "name") || Told(a.Value)).ToDictionary(a => a.Key, a => a.Value) } : c;
         return t with { Call = t.Call is { } call ? Clean(call) : null, Then = [.. t.Then.Select(Clean)], Look = [.. t.Look.Select(Clean).DistinctBy(c => c.Tool + string.Join("|", c.Arguments.Select(a => a.Key + a.Value)))] };
     }
 
@@ -336,6 +337,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         Em "points", traga o plano concreto: o que fazer, em que ordem, com que critério de pronto, e o que fica de fora. Não repita ali o que já foi falado.
         Se faltar uma informação que mudaria a recomendação, recomende assim mesmo, diga o que supôs e termine com uma única pergunta sobre ela. Se nada mudaria, não pergunte.]
         """;
+
+    [GeneratedRegex(@"\b(?:câmera|camera|webcam|facecam|meu rosto|minha cara|me ver|aparec\w+|my face|show me)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Camera();
 
     private static string Choices(IEnumerable<ToolDefinition> usable)
     {

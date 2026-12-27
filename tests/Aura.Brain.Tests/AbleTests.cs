@@ -1,4 +1,7 @@
 using Aura.Brain;
+using System.Text.Json.Nodes;
+using Aura.Core.Assistant;
+using Aura.Core.Tools;
 
 namespace Aura.Brain.Tests;
 
@@ -16,4 +19,14 @@ public sealed class AbleTests
     [Theory]
     [InlineData("se amanhã chover eu fico em casa, vê aí para mim", true)] [InlineData("confere isso pra mim", true)] [InlineData("eu prefiro reunião de manhã", false)] [InlineData("olha, eu não gosto de café", false)]
     public void ChecksInsteadOfWritingDown(string said, bool checks) => Assert.Equal(checks, Able.Checks(said));
+
+    private sealed class Fixed(string text) : ILanguageModel { public Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c) => Task.FromResult(text); }
+
+    [Theory] [InlineData("deixa meu OBS pronto pra live", false)] [InlineData("configura o OBS com a minha webcam no canto", true)]
+    public async Task CameraOnlyWhenThePersonSaysSo(string said, bool camera)
+    {
+        ToolDefinition[] tools = [new("obs.setup", "configurar", Risk.Reversible) { Parameters = [new("camera", "câmera", ParameterKind.Flag)] }];
+        var t = await new LocalMind(new Fixed("""{"tool":"obs.setup","camera":true}"""), () => tools, TimeProvider.System).ThinkAsync(new(said, "pt"), _ => { }, default);
+        Assert.Equal("obs.setup", t.Call!.Tool); Assert.Equal(camera, t.Call.Arguments.ContainsKey("camera"));
+    }
 }

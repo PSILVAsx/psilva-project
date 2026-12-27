@@ -16,6 +16,7 @@ internal static partial class Able
         (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Resumir, explicar ou dizer o que consta é ler. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
         (Item(), "work.move", "Item com código é do quadro de trabalho. Se ela conta que começou, terminou ou travou nele, use work.move; se pergunta, use work.show."),
         (Reply(), "mail.write", "Responder ou escrever um e-mail para alguém é mail.write: você escreve, deixa aberto na tela e a pessoa envia. Resposta a um e-mail recebido leva reply."),
+        (Moment(), "obs.record", "Guardar a jogada, o lance ou o que acabou de acontecer na tela é obs.record com action clip, e não memória."),
         (Mine(), "document.read", "Números da empresa dela não estão na internet nem na sua cabeça. Se não estão no que você guardou, diga que não tem esse dado e ofereça ler uma planilha ou documento."),
         (Board(), "work.advise", "Mostrar cartões é work.show. Riscos, prazo, prioridade ou o que dizer sobre o quadro é análise: work.advise."),
     ];
@@ -47,6 +48,7 @@ internal static partial class Able
     /// <summary>"Vê aí para mim": quer que ela olhe agora, e não que guarde a frase.</summary>
     internal static bool Checks(string said) => Check().IsMatch(said);
 
+    [GeneratedRegex(@"\b(?:guard|salv|registr|grav|captur|save|clip)\w*\b.*\b(?:lance|jogada|momento|clipe?|replay|gol|kill|play|moment)\b", Loose)] private static partial Regex Moment();
     [GeneratedRegex(@"\be\b|\band\b|\bdepois\b", Loose)] private static partial Regex Also();
     [GeneratedRegex(@"\b(?:máximo|mínimo|tudo|todo|talo|zero|em uma?|no uma?|quinto|quarto|max|min|full|half|percent|por cento)\b|%", Loose)] private static partial Regex Limit();
     [GeneratedRegex(@"\b(?:vê|veja|olha|confere|confira|checa|cheque|verifica|dá uma olhada|check|look)\b(?: (?:aí|lá|isso|já|it))*(?: (?:pra|para|for) (?:mim|me))?[.!?]*$", Loose)] private static partial Regex Check();

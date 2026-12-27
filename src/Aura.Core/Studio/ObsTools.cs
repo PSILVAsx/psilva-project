@@ -31,14 +31,14 @@ public sealed class ObsTools(Func<ObsKey?> key, Func<ObsKey, CancellationToken, 
                 new("height", "resolução pedida: 720, 1080, 1440 ou 2160", ParameterKind.Number) { Min = 480, Max = 2160 }, new("fps", "quadros por segundo pedidos", ParameterKind.Number) { Min = 24, Max = 120 }, new("camera", "a pessoa quer aparecer com a câmera", ParameterKind.Flag)], Timeout = TimeSpan.FromSeconds(90),
         }, (c, ct) => With(c, ct, SetupAsync));
         yield return new DelegateTool(new("obs.restore", "voltar o OBS para a configuração que a pessoa tinha antes da Aura", Risk.Reversible) { Timeout = TimeSpan.FromSeconds(40) }, (c, ct) => With(c, ct, RestoreAsync));
-        yield return new DelegateTool(new("obs.record", "gravar a tela ou o jogo com o OBS: começar, parar, pausar, continuar ou salvar os últimos 30 segundos", Risk.Reversible)
+        yield return new DelegateTool(new("obs.record", "gravar a tela ou o jogo com o OBS: começar, parar, pausar, continuar, ou guardar a jogada que acabou de acontecer (clip: os últimos 30 segundos)", Risk.Reversible)
         { Parameters = [new("action", "o que fazer") { Required = true, Allowed = ["start", "stop", "pause", "resume", "clip"] }], Timeout = TimeSpan.FromSeconds(60) }, (c, ct) => With(c, ct, RecordAsync));
         yield return new ConfirmedTool(new("obs.live", "começar ou encerrar a transmissão ao vivo no OBS", Risk.Sensitive) { Parameters = [new("action", "começar ou encerrar") { Required = true, Allowed = ["start", "stop"] }], Timeout = TimeSpan.FromSeconds(60), PrepareTimeout = TimeSpan.FromSeconds(60) }, (c, _) =>
         {
             var start = c.Text("action") == "start";
             return Task.FromResult(Prepared.Ask(new(start ? c.Say("Entro ao vivo agora? Quem acompanha o canal vai ver a sua tela.", "Go live now? People following the channel will see your screen.") : c.Say("Encerro a transmissão?", "End the stream?"), ct => With(c, ct, (o, x, t) => LiveAsync(o, x, start, t)))));
         });
-        yield return new DelegateTool(new("obs.scene", "trocar a cena do OBS, ou dizer quais existem", Risk.Reversible) { Parameters = [new("name", "nome da cena") { MaxLength = 80 }], Timeout = TimeSpan.FromSeconds(60) }, (c, ct) => With(c, ct, SceneAsync));
+        yield return new DelegateTool(new("obs.scene", "trocar a cena do OBS, ou dizer quais existem", Risk.Reversible) { Parameters = [new("name", "nome da cena que a pessoa disse; lista: só dizer quais existem") { Required = true, MaxLength = 80 }], Timeout = TimeSpan.FromSeconds(60) }, (c, ct) => With(c, ct, SceneAsync));
         yield return new DelegateTool(new("obs.sound", "microfone ou som do computador dentro do OBS: silenciar, devolver, aumentar, abaixar, ou limpar o ruído da voz", Risk.Reversible)
         { Parameters = [new("target", "mic é o microfone; desktop é o som do jogo e do computador") { Allowed = ["mic", "desktop"] }, new("action", "o que fazer") { Required = true, Allowed = ["mute", "unmute", "louder", "quieter", "clean"] }], Timeout = TimeSpan.FromSeconds(60) }, (c, ct) => With(c, ct, SoundAsync));
         yield return new DelegateTool(new("obs.check", "ver como está o OBS e por que a gravação ou a live está travando", Risk.ReadOnly) { Timeout = TimeSpan.FromSeconds(60) }, (c, ct) => With(c, ct, CheckAsync));
@@ -204,7 +204,7 @@ public sealed class ObsTools(Func<ObsKey?> key, Func<ObsKey, CancellationToken, 
     private static async Task<ToolResult> SceneAsync(IObs o, ToolContext c, CancellationToken ct)
     {
         var list = await o.AskAsync("GetSceneList", null, ct); var all = Names(list["scenes"], "sceneName").Reverse().ToArray(); var now = Text(list["currentProgramSceneName"]);
-        if (c.Text("name") is not { } name) return new(true, c.Say($"Você está na cena {now}. As cenas são: {string.Join(", ", all)}.", $"You're on the scene {now}. The scenes are: {string.Join(", ", all)}."));
+        if (c.Text("name") is not { } name || name.Trim().Equals("lista", StringComparison.OrdinalIgnoreCase)) return new(true, c.Say($"Você está na cena {now}. As cenas são: {string.Join(", ", all)}.", $"You're on the scene {now}. The scenes are: {string.Join(", ", all)}."));
         var near = NameMatcher.Rank(name, all, x => x); if (near.Count == 0) return new(false, c.Say($"Não achei a cena {name}. Tem: {string.Join(", ", all)}.", $"I couldn't find the scene {name}. There are: {string.Join(", ", all)}."));
         await o.AskAsync("SetCurrentProgramScene", new() { ["sceneName"] = near[0].Item }, ct); return new(true, c.Say($"Cena {near[0].Item}.", $"Scene {near[0].Item}."));
     }

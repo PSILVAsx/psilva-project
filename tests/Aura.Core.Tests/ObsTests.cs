@@ -97,7 +97,7 @@ public sealed class ObsTests : IDisposable
     {
         Assert.Contains("Gravando", (await Do("obs.record", false, ("action", "start"))).Speech); Assert.Contains("1 min e 15", (await Do("obs.record", false, ("action", "stop"))).Speech); Assert.False((await Do("obs.record", false, ("action", "pause"))).Ok);
         Assert.Contains("saudável", (await Do("obs.check")).Speech); _obs.Stats["renderSkippedFrames"] = 80; var r = await Do("obs.check"); Assert.Contains("placa de vídeo está sem folga", r.Speech); Assert.DoesNotContain("internet está", r.Speech); Assert.Contains("8%", r.Notes);
-        Assert.Contains("Minhas", _obs.Collections); Assert.Contains("Cena", (await Do("obs.scene")).Speech); _obs.General = true; Assert.Contains("1 decibéis", (await Do("obs.sound", false, ("action", "louder"))).Speech);
+        Assert.Contains("Minhas", _obs.Collections); Assert.Contains("Cena", (await Do("obs.scene", false, ("name", "lista"))).Speech); _obs.General = true; Assert.Contains("1 decibéis", (await Do("obs.sound", false, ("action", "louder"))).Speech);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class ObsTests : IDisposable
         if (!int.TryParse(Environment.GetEnvironmentVariable("AURA_OBS"), out var port)) return; _key = new("senha-de-teste", port); _open = (k, c) => ObsLink.OpenAsync(k.Password, k.Port, c); var card = Environment.GetEnvironmentVariable("AURA_OBS_CARD"); var log = new List<string>();
         Assert.Equal(ObsTrouble.Password, (await Assert.ThrowsAsync<ObsException>(() => ObsLink.OpenAsync("senha-errada", port, default))).Trouble);
         var run = new ToolExecutor([.. new ObsTools(() => _key, _open, () => _windows++, _ => Task.FromResult(false), _ => Task.FromResult(card)).Create()], new PermissionPolicy(), _db); async Task<ToolResult> Ask(string t, params (string, object)[] a) { var r = await run.RunAsync(new(t, a.ToDictionary(x => x.Item1, x => x.Item2)), "pt", (_, _) => Task.FromResult(false), default); log.Add($"{t}: {r.Ok} {r.Speech} {r.Recall}"); return r; }
-        await Ask("obs.setup"); await Ask("obs.scene"); await Ask("obs.record", ("action", "start")); await Task.Delay(4000); await Ask("obs.check"); await Ask("obs.record", ("action", "stop")); await Ask("obs.sound", ("action", "louder")); await Ask("obs.sound", ("action", "clean")); await Ask("obs.scene", ("name", "jogo")); await Ask("obs.restore"); await Ask("obs.setup", ("quality", "best")); await Ask("obs.record", ("action", "clip")); await Task.Delay(1500); await Ask("obs.record", ("action", "clip")); await Ask("obs.setup", ("quality", "best"));
+        await Ask("obs.setup"); await Ask("obs.scene", ("name", "lista")); await Ask("obs.record", ("action", "start")); await Task.Delay(4000); await Ask("obs.check"); await Ask("obs.record", ("action", "stop")); await Ask("obs.sound", ("action", "louder")); await Ask("obs.sound", ("action", "clean")); await Ask("obs.scene", ("name", "jogo")); await Ask("obs.restore"); await Ask("obs.setup", ("quality", "best")); await Ask("obs.record", ("action", "clip")); await Task.Delay(1500); await Ask("obs.record", ("action", "clip")); await Ask("obs.setup", ("quality", "best"));
         File.WriteAllLines(Path.Combine(Path.GetTempPath(), "aura-obs.txt"), log); Assert.All(log, l => Assert.Contains(": True ", l));
     }
 }
