@@ -40,7 +40,7 @@ public sealed class WorkTools(IReadOnlyList<IWorkService> services, Board? board
         });
 
         yield return new DelegateTool(new("work.show", "mostrar os cartões e tarefas do Trello ou do Jira: como está o quadro ou a sprint, o que está atrasado, parado, sem responsável ou é da pessoa", Risk.Network)
-        { Parameters = [new("what", "all: visão geral; mine: da pessoa; late: atrasados; stuck: parados; free: sem responsável; doing: em andamento; todo: por fazer; sprint: a sprint aberta") { Allowed = ["all", "mine", "late", "stuck", "free", "doing", "todo", "sprint"] }, Place()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, ShowAsync));
+        { Parameters = [new("what", "all: visão geral; mine: só os da própria pessoa; late: atrasados; stuck: parados; free: sem responsável, sem dono; doing: em andamento; todo: por fazer; sprint: a sprint aberta") { Allowed = ["all", "mine", "late", "stuck", "free", "doing", "todo", "sprint"] }, Place()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, ShowAsync));
 
         yield return new DelegateTool(new("work.advise", "analisar o quadro do Trello ou do Jira e aconselhar: riscos, se a sprint fecha no prazo, o que priorizar, o que dizer na daily", Risk.Network) { Parameters = [Place()], Hosts = Hosts, Timeout = TimeSpan.FromSeconds(45) }, (c, ct) => Safe(c, ct, AdviseAsync));
 

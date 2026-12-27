@@ -124,7 +124,7 @@ if (part == "conversa")
         ("por que meu computador está lento", [new("system.overview", "Processador em 18 por cento e memória em 94 por cento.\n- Memória: 94%, 30 de 32 GB"), new("system.processes", "Quem mais usa memória é Chrome, com 9,2 gigabytes.\n- Chrome (41): 9,2 GB\n- Teams (6): 2,1 GB\n- Discord (5): 0,9 GB")],
             [("e depois do Chrome, qual pesa mais", "answer|system.processes"), ("quanto eu ganho se fechar os três", "answer|think|math.calc"), ("então fecha ele", "windows.close")]),
         ("o que eu deveria fazer primeiro hoje", [new("reminder.list", "Você tem 2 lembretes.\n- Enviar a ata ao cliente: hoje, 11:00\n- Dentista: amanhã, 15:00"), new("work.advise", "- Erro no pagamento [Em andamento] sem responsável, ATRASADO há 3 dias\n- Tela de login [Em andamento] Ana, parado há 6 dias")],
-            [("quem está com a tela de login", "answer|work.show"), ("e o que ficou sem dono", "answer|work.show"), ("me avisa da ata às dez e meia", "reminder.add")]),
+            [("quem está com a tela de login", "answer|work.show"), ("e o que ficou sem dono", "answer"), ("me avisa da ata às dez e meia", "reminder.add")]),
     ];
     var good = 0; var total = 0;
     foreach (var (ask, found, next) in talks)

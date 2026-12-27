@@ -155,6 +155,15 @@ public class MindTests
     }
 
     [Fact]
+    public async Task AFollowUpDoesNotFetchTheSameThingAgain()
+    {
+        ToolDefinition[] tools = [new("work.show", "ver", Risk.Network), new("work.advise", "aconselhar", Risk.Network), new("system.disks", "discos", Risk.ReadOnly)]; var m = new Model("""{"tool":"answer","speech":"Comece pelo pagamento.","title":"","points":[]}""", """{"tool":"ignore"}""", """{"tool":"ignore"}"""); var mind = new LocalMind(m, () => tools, Time);
+        await mind.ConcludeAsync(new("o que faço hoje", "pt"), [new("work.advise", "Pagamento, sem responsável")], default); mind.Remember("o que faço hoje", "Comece pelo pagamento.");
+        await Ask(mind, "e o que ficou sem dono"); var schema = m.Seen[1].Schema.ToJsonString(); Assert.DoesNotContain("work.show", schema); Assert.Contains("system.disks", schema); Assert.Contains("Pagamento, sem responsável", m.Seen[1].Messages[^1].Content);
+        await Ask(mind, "quais cartões estão atrasados no Trello"); Assert.Contains("work.show", m.Seen[2].Schema.ToJsonString());
+    }
+
+    [Fact]
     public async Task TextFromOutsideCanOnlyBecomeSpeech()
     {
         var m = new Model("""{"tool":"windows.close"}""", """{"tool":"answer","speech":"Ela foi uma física.","title":"","points":[]}"""); var mind = Mind(m);
