@@ -105,6 +105,8 @@ public class SessionTests
         var ran = false;
         await Session(new FakeEars("que horas são", answer, null), new FakeVoice(), Clock(Risk.Sensitive, _ => { ran = true; return Task.CompletedTask; })).ConverseAsync(true, default);
         Assert.Equal(runs, ran); Assert.Contains(AssistantState.Confirming, _screen.States);
+        var asked = _screen.Sent.OfType<AskMessage>().ToArray(); Assert.Equal(2, asked.Length); Assert.NotNull(asked[0].Question);
+        Assert.Equal((null, answer switch { "sim" => true, "não" => false, _ => null }), (asked[1].Question, asked[1].Answer));
     }
 
     [Fact]
@@ -118,7 +120,7 @@ public class SessionTests
             return Prepared.Ask(new("Instalo?", _ => { ran = true; return Task.FromResult(new ToolResult(true, "Pronto.")); }) { Started = "Instalando.", Panel = new("install", "Confirmar", []) });
         });
         await Session(ears, voice, tool).ConverseAsync(true, default).WaitAsync(TimeSpan.FromSeconds(6));
-        Assert.True(ran); Assert.Equal(["Instalo?", "Instalando.", "Pronto."], voice.Finished); Assert.Equal("install", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id);
+        Assert.True(ran); Assert.Equal(["Instalo?", "Instalando.", "Pronto."], voice.Finished); Assert.Equal("install", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id); Assert.Contains(_screen.Sent, m => m is RemovePanelMessage { Id: "install" });
         Assert.Equal(0, ears.Waiting);
     }
 

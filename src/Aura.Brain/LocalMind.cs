@@ -27,7 +27,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private readonly List<(DateTimeOffset At, string Said, string Answered)> _talk = []; private readonly Lock _gate = new();
 
     private static string Cut(string s) => s.Length <= KeepLetters ? s : s[..KeepLetters];
-    private static string Written(Panel panel) { var s = string.Join("\n", panel.Blocks.OfType<RowsBlock>().SelectMany(b => b.Items).Select(r => $"- {r.Label}: {r.Detail}")); return s.Length <= 1500 ? s : s[..1500]; }
+    private static string Written(Panel panel) { var s = string.Join("\n", panel.Rows().Select(r => $"- {r.Label}: {r.Detail}")); return s.Length <= 1500 ? s : s[..1500]; }
 
     public void Remember(string said, string answered)
     {

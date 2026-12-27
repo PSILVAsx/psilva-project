@@ -4,7 +4,7 @@ using Aura.Core.Tools;
 namespace Aura.Core.Reminders;
 
 /// <summary>Modo foco: um tempo marcado para uma coisa só, com aviso no fim. Vale enquanto ela estiver aberta.</summary>
-public sealed class FocusTools(Action<string, string> tell, TimeProvider clock)
+public sealed class FocusTools(Action<string, string> tell, TimeProvider clock, IDisplay? screen = null)
 {
     private readonly Lock _gate = new(); private ITimer? _timer; private DateTimeOffset _until; private string _on = ""; private int _minutes;
 
@@ -23,7 +23,7 @@ public sealed class FocusTools(Action<string, string> tell, TimeProvider clock)
         yield return new DelegateTool(new("focus.left", "dizer quantos minutos ainda faltam do tempo de foco que já está correndo", Risk.ReadOnly), Remaining);
         yield return new DelegateTool(new("focus.stop", "desligar o modo foco antes da hora", Risk.Reversible), c =>
         {
-            var left = Left; Clear(); return new(true, left is null ? c.Say("O modo foco já estava desligado.", "Focus mode was already off.") : c.Say("Modo foco desligado.", "Focus mode off."));
+            var left = Left; Clear(); screen?.Send(new RemovePanelMessage("focus")); return new(true, left is null ? c.Say("O modo foco já estava desligado.", "Focus mode was already off.") : c.Say("Modo foco desligado.", "Focus mode off."));
         });
     }
 
@@ -37,5 +37,5 @@ public sealed class FocusTools(Action<string, string> tell, TimeProvider clock)
         int minutes; string on; lock (_gate) { if (_timer is null) return; (minutes, on) = (_minutes, _on); } Clear();
         tell(Lang.Pick(language, $"Fim dos {minutes} minutos de foco{(on.Length > 0 ? " em " + on : "")}. Levante e descanse cinco minutos.", $"Your {minutes} minutes of focus{(on.Length > 0 ? " on " + on : "")} are over. Stand up and take five."), language);
     }
-    private Panel Panel(ToolContext c) => new("focus", c.Say("Foco", "Focus"), [new NumberBlock(_until.ToOffset(clock.GetLocalNow().Offset).ToString("HH:mm", Lang.Culture(c.Language)), (_on.Length > 0 ? _on + ", " : "") + c.Say("até esta hora", "until then"))]);
+    private Panel Panel(ToolContext c) => new("focus", c.Say("Foco", "Focus"), [new CountdownBlock(_until.ToUnixTimeMilliseconds(), _minutes, (_on.Length > 0 ? _on + ", " : "") + c.Say("até ", "until ") + _until.ToOffset(clock.GetLocalNow().Offset).ToString("t", Lang.Culture(c.Language)))]);
 }

@@ -45,6 +45,7 @@ public sealed class DayTools(ReminderBook book, Func<ToolCall, string, Cancellat
             1 => c.Say($"Um lembrete para {when}: {Hour(due[0])}, {What(due[0])}.", $"One reminder for {when}: {Hour(due[0])}, {What(due[0])}."),
             var n => c.Say($"São {n} lembretes para {when}. O primeiro é {Hour(due[0])}, {What(due[0])}.", $"{n} reminders for {when}. The first is {Hour(due[0])}, {What(due[0])}."),
         });
+        if (due.Length > 0) blocks.Add(new AgendaBlock(tomorrow ? null : now.TimeOfDay.TotalHours, [.. due.Select(r => r.At.TimeOfDay.TotalHours)]));
         if (due.Length > 0) blocks.Add(new RowsBlock([.. due.Take(Most).Select(r => new Row(What(r), r.At.ToString("t", Lang.Culture(c.Language)))), .. due.Length > Most ? [new Row(c.Say($"e mais {due.Length - Most}", $"and {due.Length - Most} more"))] : Array.Empty<Row>()]));
         if (await weather is { } sky) { said.Add(sky.Speech); blocks.Add(new TextBlock(sky.Speech)); }
         if (await work is { } cards) { said.Add(cards.Speech); blocks.Add(new TextBlock(cards.Speech)); if (cards.Panel?.Blocks is { Count: > 1 } b && b[^1] is RowsBlock care) blocks.Add(new RowsBlock([.. care.Items.Take(Most)])); }

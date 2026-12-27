@@ -1,5 +1,8 @@
-#toque { position: fixed; left: 50%; top: 44%; width: min(46vmin, 420px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: none; cursor: pointer; z-index: 2; -webkit-tap-highlight-color: transparent; }
-#toque:focus-visible { outline: 2px solid var(--frio); outline-offset: 12px; }
-#dica { position: fixed; left: 50%; bottom: clamp(24px, 6vh, 64px); transform: translateX(-50%); width: min(520px, calc(100vw - 48px)); margin: 0; text-align: center; text-wrap: balance; font-size: 16px; color: var(--tenue); transition: opacity .8s; pointer-events: none; }
+/* Só da prévia: a tela inteira avança a demonstração, e as legendas ficam ligadas porque não há som. */
+#barra, #pedidos { display: none; }
+#toque { position: fixed; inset: 0; z-index: 4; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#toque:focus-visible { outline: 2px solid var(--frio); outline-offset: -6px; }
+#dica { position: fixed; left: 50%; bottom: clamp(18px, 4vh, 44px); transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); margin: 0; text-align: center; font-size: 16px; color: var(--tenue); transition: opacity .6s; pointer-events: none; }
 #dica.some { opacity: 0; }
-@media (max-width: 1080px) { body.com-paineis #toque { top: 24%; } }
+#legenda { bottom: clamp(14px, 3vh, 34px); } #disse { font-size: 18px; }
+@media (max-width: 1080px) { #palco { z-index: 5; } #legenda { text-shadow: 0 0 10px #01040a, 0 0 4px #01040a; } #disse { font-size: 16px; } }

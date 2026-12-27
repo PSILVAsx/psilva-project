@@ -86,7 +86,7 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
                 : c.Say($"Em {place} faz {w.Now:0} graus agora, com {Sky.Say(w.Code, "pt")}. Hoje vai de {d.Min:0} a {d.Max:0}.", $"It's {w.Now:0} degrees in {place} right now, {Sky.Say(w.Code, "en")}. Today ranges from {d.Min:0} to {d.Max:0}.")) + rain)
             {
                 Panel = new("weather", c.Say($"Tempo em {place}", $"Weather in {place}"), [new NumberBlock($"{w.Now:0}°", c.Say($"{Sky.Say(w.Code, "pt")}, sensação de {w.Feels:0}°", $"{Sky.Say(w.Code, "en")}, feels like {w.Feels:0}°")),
-                    new RowsBlock([.. w.Days.Select(x => new Row(x.Date.ToString("dddd", culture), $"{x.Min:0}° a {x.Max:0}°".Replace(" a ", c.Say(" a ", " to "), StringComparison.Ordinal), c.Say($"{Sky.Say(x.Code, "pt")}, chuva {x.Rain}%", $"{Sky.Say(x.Code, "en")}, rain {x.Rain}%"), x.Rain >= 70 ? Level.Warn : null))])]) { Source = "Open-Meteo", Updated = Now(c) },
+                    new WeekBlock([.. w.Days.Select(x => new WeekDay(x.Date.ToString("dddd", culture), x.Min, x.Max, x.Rain, Sky.Kind(x.Code), c.Say($"{Sky.Say(x.Code, "pt")}, chuva {x.Rain}%", $"{Sky.Say(x.Code, "en")}, rain {x.Rain}%")))])]) { Source = "Open-Meteo", Updated = Now(c) },
             };
         });
 

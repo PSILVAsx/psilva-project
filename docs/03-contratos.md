@@ -75,4 +75,14 @@ O módulo de controle está descrito em [09](09-controle-do-windows.md).
 
 ## Painéis
 
-Um painel tem `id`, `title`, blocos, `source` e `updated`. Os blocos são `number`, `gauges`, `rows`, `series` e `text`. Pedir de novo o mesmo assunto atualiza o painel no lugar, sem criar outro.
+Um painel tem `id`, `title`, blocos, `source` e `updated`. Os blocos são `number`, `gauges`, `rows`, `series`, `text`, `week` (previsão), `agenda` (o dia em uma linha) e `countdown` (tempo de foco, que a tela conta sozinha). Pedir de novo o mesmo assunto atualiza o painel no lugar, sem criar outro.
+
+Nada fica em caixa. Cada painel encosta em um arco com o mesmo centro dos anéis da figura, ligado a ela por um fio e por partículas (`tece` em `ui/paineis.js`). Decidido em 27/12/2026: as caixas de cor sólida não combinavam com a figura.
+
+Itens numerados mostram o número grande, porque é ele que a pessoa diz: "abre a segunda".
+
+## Pergunta de sim ou não
+
+`ask` põe a pergunta no centro, em âmbar, com "sim" e "não". Não há botão: só a voz autoriza, e silêncio é não. Respondida, a pergunta e o painel dela saem da tela.
+
+Enquanto ela escuta, um fio de som aos pés da figura se mexe com a voz da pessoa. Se ele fica parado enquanto você fala, o som do microfone não está chegando.

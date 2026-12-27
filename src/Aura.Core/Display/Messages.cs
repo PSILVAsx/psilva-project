@@ -19,6 +19,9 @@ public sealed record Panel(string Id, string Title, IReadOnlyList<Block> Blocks)
 [JsonDerivedType(typeof(RowsBlock), "rows")]
 [JsonDerivedType(typeof(SeriesBlock), "series")]
 [JsonDerivedType(typeof(TextBlock), "text")]
+[JsonDerivedType(typeof(WeekBlock), "week")]
+[JsonDerivedType(typeof(AgendaBlock), "agenda")]
+[JsonDerivedType(typeof(CountdownBlock), "countdown")]
 public abstract record Block;
 public sealed record NumberBlock(string Value, string? Caption = null, string? Level = null) : Block;
 public sealed record GaugesBlock(IReadOnlyList<Gauge> Items) : Block;
@@ -28,6 +31,27 @@ public sealed record Row(string Label, string? Value = null, string? Detail = nu
 public sealed record SeriesBlock(IReadOnlyList<Series> Series, string? Unit = null, IReadOnlyList<string>? Labels = null) : Block;
 public sealed record Series(string Name, IReadOnlyList<double> Points);
 public sealed record TextBlock(string Text) : Block;
+/// <summary>Previsão: as faixas de temperatura dos dias na mesma escala.</summary>
+public sealed record WeekBlock(IReadOnlyList<WeekDay> Items) : Block;
+/// <param name="Sky">clear, cloud, rain, storm, fog ou snow: só escolhe o desenho.</param>
+/// <param name="Detail">O mesmo em palavras, para quem lê e para o cérebro.</param>
+public sealed record WeekDay(string Name, double Min, double Max, int Rain, string Sky, string Detail);
+/// <summary>Um dia de zero a 24 horas, com um ponto em cada compromisso. Os nomes vêm nas linhas do painel.</summary>
+/// <param name="Now">Hora de agora; nulo quando o dia não é hoje.</param>
+public sealed record AgendaBlock(double? Now, IReadOnlyList<double> At) : Block;
+/// <summary>Tempo correndo. A tela conta sozinha até <paramref name="Ends"/>, em milissegundos desde 1970.</summary>
+public sealed record CountdownBlock(long Ends, double Minutes, string Caption) : Block;
+
+public static class Blocks
+{
+    /// <summary>O que o painel diz em linhas, seja qual for o desenho.</summary>
+    public static IEnumerable<Row> Rows(this Panel panel) => panel.Blocks.SelectMany(b => b switch
+    {
+        RowsBlock r => r.Items,
+        WeekBlock w => w.Items.Select(d => new Row(d.Name, $"{d.Min:0}° / {d.Max:0}°", d.Detail)),
+        _ => [],
+    });
+}
 
 /// <summary>Tudo o que o aplicativo pode mandar para a tela.</summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
@@ -43,6 +67,7 @@ public sealed record TextBlock(string Text) : Block;
 [JsonDerivedType(typeof(EarMessage), "ear")]
 [JsonDerivedType(typeof(MapMessage), "map")]
 [JsonDerivedType(typeof(DiagramMessage), "diagram")]
+[JsonDerivedType(typeof(AskMessage), "ask")]
 public abstract record UiMessage
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
@@ -54,6 +79,10 @@ public sealed record LevelMessage(double Value) : UiMessage;
 /// <param name="Who">user, aura, ou notice: aviso que aparece mesmo com as legendas desligadas.</param>
 public sealed record CaptionMessage(string Who, string Text, int? DurationMs = null) : UiMessage;
 public sealed record PanelMessage(Panel Panel) : UiMessage;
+/// <summary>Uma pergunta de sim ou não no centro da tela. A resposta continua sendo só por voz.</summary>
+/// <param name="Question">Nulo: a pergunta acabou.</param>
+/// <param name="Answer">O que ela entendeu; nulo quando ninguém respondeu.</param>
+public sealed record AskMessage(string? Question, string? Yes = null, string? No = null, bool? Answer = null) : UiMessage;
 public sealed record RemovePanelMessage(string Id) : UiMessage;
 public sealed record ClearMessage : UiMessage;
 public sealed record ModeMessage(string Mode) : UiMessage;

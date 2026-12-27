@@ -18,7 +18,7 @@ internal static class Program
         using var single = new Mutex(true, @"Local\Aura.Unica", out var first);
         using var open = new EventWaitHandle(false, EventResetMode.AutoReset, OpenSignal);
         if (!first) { open.Set(); return 0; }          // já está rodando: só traz a janela
-        ApplicationConfiguration.Initialize();
+        ApplicationConfiguration.Initialize(); Application.SetColorMode(SystemColorMode.Dark);      // menu e janelas pequenas no escuro, como ela
         Application.ThreadException += (_, e) => Log.Write("Falha na janela: " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write("Falha geral: " + e.ExceptionObject);
         if (!DataFolder.Settle()) return 1;

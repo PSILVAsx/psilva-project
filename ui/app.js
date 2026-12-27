@@ -5,12 +5,14 @@ import { Paineis } from './paineis.js';
 import { Mapa } from './mapa.js';
 import { Diagrama } from './diagrama.js';
 import { Barra } from './barra.js';
+import { Escuta } from './escuta.js';
 
 const rosto = new Rosto(document.getElementById('rosto'));
 const paineis = new Paineis(rosto);
 const mapa = new Mapa(() => paineis.arruma());
 const diagrama = new Diagrama(() => paineis.arruma());
 const host = globalThis.chrome?.webview, barra = new Barra(nome => host?.postMessage({ press: nome }));
+const escuta = new Escuta(rosto);
 const ouvi = document.getElementById('ouvi'), disse = document.getElementById('disse');
 let apaga, palavras, ate = 0;
 
@@ -28,11 +30,12 @@ function legenda({ who, text, durationMs }) {
 function some(ms = 2600) { clearTimeout(apaga); ms = Math.max(ms, ate - performance.now()); apaga = setTimeout(() => { ouvi.classList.remove('on'); disse.classList.remove('on'); }, ms); }
 
 const ACOES = {
-  state: m => { rosto.estado(m.state); document.body.dataset.estado = m.state; if (m.state === 'standby') some(); if (m.state === 'listening') some(1200); },
-  level: m => rosto.som(m.value),
+  state: m => { rosto.estado(m.state); document.body.dataset.estado = m.state; escuta.estado(m.state); if (m.state === 'standby') some(); if (m.state === 'listening') some(1200); },
+  level: m => { rosto.som(m.value); escuta.som(m.value); },
   caption: legenda,
   panel: m => paineis.mostra(m.panel),
   removePanel: m => paineis.remove(m.id),
+  ask: m => paineis.pergunte(m),
   clear: () => { paineis.limpa(); mapa.fecha(); diagrama.fecha(); },
   // Um de cada vez: os dois ocupam a tela inteira.
   map: m => { if (m.action === 'show') diagrama.fecha(); mapa.recebe(m); },

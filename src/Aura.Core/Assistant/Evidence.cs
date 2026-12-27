@@ -25,7 +25,7 @@ public sealed record Finding(string Tool, string Text)
         if (result.Notes is null) foreach (var block in result.Panel?.Blocks ?? [])
             switch (block)
             {
-                case RowsBlock rows: foreach (var r in rows.Items) s.Append("\n- ").Append(r.Label).Append(r.Value is null ? "" : ": " + r.Value).Append(r.Detail is null ? "" : $" ({r.Detail})"); break;
+                case RowsBlock or WeekBlock: foreach (var r in new Panel("", "", [block]).Rows()) s.Append("\n- ").Append(r.Label).Append(r.Value is null ? "" : ": " + r.Value).Append(r.Detail is null ? "" : $" ({r.Detail})"); break;
                 case GaugesBlock gauges: foreach (var g in gauges.Items) s.Append("\n- ").Append(g.Label).Append(": ").Append(g.Text); break;
                 case NumberBlock n: s.Append("\n- ").Append(n.Caption).Append(": ").Append(n.Value); break;
                 case TextBlock t: s.Append("\n- ").Append(t.Text); break;
