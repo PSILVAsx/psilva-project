@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Aura.Core.Calendars;
 using Aura.Core.Mail;
+using Aura.Core.Studio;
 using Aura.Core.Work;
 
 namespace Aura.App;
@@ -14,7 +15,11 @@ internal static class WorkKeys
     public static JiraAccount? Jira() { try { return Vault.Load(JiraTarget) is { } k && JsonSerializer.Deserialize<string?[]>(k.User) is [{ } site, { } email, var cloud, var me] ? new(site, email, k.Secret, cloud, me) : null; } catch (JsonException) { return null; } }
     public static void Save(TrelloAccount a) => Vault.Save(TrelloTarget, a.Key, a.Token);
     public static void Save(JiraAccount a) => Vault.Save(JiraTarget, JsonSerializer.Serialize(new[] { a.Site, a.Email, a.Cloud, a.Me }), a.Token);
-    public static void Delete(string service) => Vault.Delete(service switch { "gmail" => GmailTarget, "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+    public static void Delete(string service) => Vault.Delete(service switch { "obs" => ObsTarget, "gmail" => GmailTarget, "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+
+    private const string ObsTarget = "Aura/OBS";
+    public static ObsKey? Obs() => Vault.Load(ObsTarget) is { } k && int.TryParse(k.User, out var port) ? new(k.Secret, port) : null;
+    public static void Save(ObsKey a) => Vault.Save(ObsTarget, a.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), a.Password);
 
     private const string GmailTarget = "Aura/Gmail";
     public static GmailKey? Gmail() => Vault.Load(GmailTarget) is { } k ? new(k.User, k.Secret) : null;
@@ -57,7 +62,7 @@ internal abstract class ConnectForm : Form
         var remove = new Button { Text = "Remover chave", AutoSize = true, Enabled = connected }; var cancel = new Button { Text = "Fechar", AutoSize = true, DialogResult = DialogResult.Cancel };
         remove.Click += (_, _) => { try { if (service == "microsoft") WorkKeys.DeleteMicrosoft(); else WorkKeys.Delete(service); remove.Enabled = false; _status.Text = "Chave removida deste computador."; } catch (System.ComponentModel.Win32Exception e) { _status.Text = "O Windows não deixou remover. " + e.Message; } };
         _save.Click += async (_, _) => await TryAsync();
-        remove.Visible = service is "trello" or "jira";                                             // a agenda se desconecta por voz, dizendo qual
+        remove.Visible = service is "trello" or "jira" or "obs";                                             // a agenda se desconecta por voz, dizendo qual
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill }; buttons.Controls.AddRange([cancel, _save, remove]);
         var table = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(14), ColumnCount = 1 }; foreach (var r in rows) table.Controls.Add(r); table.Controls.Add(_status); table.Controls.Add(buttons);
         Controls.Add(table); AcceptButton = _save; CancelButton = cancel;
@@ -167,6 +172,27 @@ internal sealed class MicrosoftForm : ConnectForm
         using var door = new MicrosoftSignIn(new HttpClientHandler { AllowAutoRedirect = false });
         var (access, key) = await door.EnterAsync(_client.Text.Trim(), _tenant.Text.Trim(), _chats.Checked, page => { TopMost = false; Tell("Entre com a conta da empresa na página que abriu no navegador. Espero até cinco minutos."); Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }, cancellation);
         using var handler = new HttpClientHandler { AllowAutoRedirect = false }; var name = await MicrosoftAccount.CheckAsync(handler, access, cancellation); cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(key with { Name = name }); return name;
+    }
+}
+
+/// <summary>O OBS cria a senha sozinho; aqui ela só é colada. Nada sai deste computador.</summary>
+internal sealed class ObsForm : ConnectForm
+{
+    private readonly TextBox _password = Box(secret: true, hint: "senha do servidor"), _port = Box(hint: "4455");
+    public ObsForm()
+    {
+        var known = WorkKeys.Obs(); _port.Text = (known?.Port ?? ObsLink.Port).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Build("Conectar o OBS", "obs", known is not null,
+            Note((known is null ? "" : "Já conectado. ") + "A AURA usa o controle remoto que já vem no OBS 28 ou mais novo. A conversa fica só neste computador, e a senha vai para o cofre do Windows."),
+            Note("1. Abra o OBS. No menu Ferramentas, escolha \"Configurações do servidor WebSocket\"."),
+            Note("2. Marque \"Ativar servidor WebSocket\" e clique em Aplicar."),
+            Note("3. Clique em \"Mostrar informações de conexão\", copie a senha e cole aqui."), _password, Note("Porta (só mude se for diferente no OBS)"), _port);
+    }
+    protected override async Task<string> ConnectAsync(WorkWeb web, CancellationToken cancellation)
+    {
+        var key = ObsKey.Of(_password.Text, _port.Text);
+        try { await using var obs = await ObsLink.OpenAsync(key.Password, key.Port, cancellation); cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(key); _password.Clear(); return $"OBS {obs.Version}"; }
+        catch (ObsException e) { throw new FormatException(e.Trouble == ObsTrouble.Password ? "O OBS não aceitou essa senha. Copie de novo em \"Mostrar informações de conexão\"." : "Não achei o OBS. Confira se ele está aberto e com o servidor WebSocket ativado."); }
     }
 }
 

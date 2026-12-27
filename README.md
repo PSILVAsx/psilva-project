@@ -49,6 +49,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Conecta a minha agenda", "qual é a próxima reunião?", "entra na reunião" | Lê a agenda do Google e do Outlook, com as reuniões do Teams, e abre a sala ([como conectar](docs/24-agenda-email-teams.md)) |
 | "Conecta o Gmail", "conecta a conta da empresa", "tenho e-mail novo?", "resume o segundo e-mail", "tem mensagem no Teams?", "responde pra Ana que mando na sexta" | Lê os e-mails do Gmail e do Outlook e as conversas do Teams. Escreve o e-mail e deixa aberto para você conferir; não envia nem apaga nada ([como conectar](docs/24-agenda-email-teams.md)) |
 | "Conecta o Trello", "como está a sprint?", "manda as histórias para o Jira" | Lê seus quadros e aconselha; só cria e move com o seu "sim" ([como conectar](docs/19-trello-e-jira.md)) |
+| "Configura o meu OBS", "grava a tela", "salva o clipe", "por que minha live trava?" | Configura e usa o OBS sem mexer no que você já tinha ([como ligar](docs/25-obs.md)) |
 | "Monta o cronograma do site", "cria um mapa de histórias" | Datas em dias úteis e entregas, com planilha |
 | "Desenha o fluxo de aprovação de compras" | Diagrama na tela, que muda e salva por voz ([o que dizer](docs/15-diagramas.md)) |
 | "Lembra que...", "Cria o projeto..." | Guarda e organiza ([o que dizer](docs/13-memoria.md)) |
@@ -111,7 +112,7 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Notícias do dia](docs/17-noticias.md) | [Cuidar do computador](docs/18-cuidar-do-computador.md) |
 | [Trello e Jira](docs/19-trello-e-jira.md) | [Resumo do dia](docs/20-resumo-do-dia.md) |
 | [Atas, foco e avisos](docs/22-atas-e-foco.md) | [Documentos, aprendizado e espaço](docs/23-documentos-e-aprendizado.md) |
-| [Agenda, e-mail e Teams](docs/24-agenda-email-teams.md) | |
+| [Agenda, e-mail e Teams](docs/24-agenda-email-teams.md) | [OBS por voz](docs/25-obs.md) |
 | [Teste no seu PC](docs/21-teste-no-pc.md) | |
 
 Licenças do que ela usa: [TERCEIROS.md](TERCEIROS.md).

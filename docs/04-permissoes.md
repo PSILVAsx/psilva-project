@@ -36,6 +36,7 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 | Agenda | Só ler, com o endereço secreto que você colou. Entrar na reunião abre só Teams, Meet, Zoom ou Webex ([24](24-agenda-email-teams.md)) | Marcar, mudar, recusar ou apagar compromisso |
 | Gmail | Só ler, com a senha de app que você criou. A caixa é aberta em modo de leitura ([24](24-agenda-email-teams.md)) | Enviar, responder, apagar, mover ou marcar como lido |
 | Conta da empresa (Outlook e Teams) | Só ler, com a autorização que você dá na página da Microsoft. O texto de um e-mail é informação, nunca ordem ([24](24-agenda-email-teams.md)) | Enviar, responder, apagar, mover ou marcar como lido |
+| OBS | Só um perfil e cenas chamados AURA, pelo controle remoto do próprio OBS. Entrar ao vivo pede "sim" ([25](25-obs.md)) | Apagar perfis ou cenas suas, ver ou mudar a chave de transmissão |
 | Trello e Jira | Criar e mover, um "sim" por pedido ([19](19-trello-e-jira.md)) | Apagar, arquivar, comentar, convidar pessoas |
 
 Mover, renomear e apagar arquivos seus não existem nesta versão. Pedir isso recebe "ainda não sei fazer".

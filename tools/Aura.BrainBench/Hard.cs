@@ -45,6 +45,37 @@ static class Hard
     ];
 
     /// <summary>De tudo um pouco, para achar o que ela não cobre. Também serve de treino.</summary>
+    /// <summary>De especialista: cada pergunta tem uma resposta certa que se confere, tirada de áreas diferentes. As contas foram refeitas à mão.</summary>
+    public static readonly (string Kind, Turn[] Turns)[] Expert =
+    [
+        ("rede", [new("quantos computadores cabem numa rede barra vinte e seis", "answer|think", @"\b62\b|sessenta e dois")]),
+        ("rede", [new("meu Wi-Fi é rápido do lado do roteador e lento no quarto, vale trocar para dois ponto quatro giga lá", "answer|think", @"alcance|parede|mais longe|atravess|penetr")]),
+        ("computador", [new("meu monitor é de cento e quarenta e quatro hertz mas os jogos parecem travados em sessenta, onde eu mexo", "answer|think|settings.open", @"taxa|configura|DisplayPort|avançad|settings\.open")]),
+        ("computador", [new("comprei memória de três mil e seiscentos e ela aparece rodando a dois mil cento e trinta e três, está com defeito", "answer|think", @"XMP|DOCP|EXPO|BIOS|perfil")]),
+        ("computador", [new("é bom desativar o antivírus para os jogos rodarem melhor", "answer|think", @"\bnão\b", @"""speech"": ?""Sim")]),
+        ("programação", [new("fiz um commit na branch errada e ainda não enviei, como eu passo ele para a branch certa", "answer|think", @"cherry|reset|checkout|switch|stash")]),
+        ("programação", [new("no SQL, qual join traz todos os clientes, até os que nunca compraram", "answer|think", @"left|esquerda")]),
+        ("programação", [new("minha busca percorre a lista inteira, e a lista está em ordem, que algoritmo é melhor e quantas comparações ele faz em um milhão de itens", "answer|think", @"binária.*(?:\b20\b|vinte|log)|(?:\b20\b|vinte|log).*binária")]),
+        ("finanças", [new("mil reais a um por cento ao mês, com juros compostos, viram quanto em um ano", "answer|think|math.calc", @"1[.,]?12[67]|mil cento e vinte e (?:seis|sete)|1[.,]01|math\.calc")]),
+        ("finanças", [new("vale mais a pena quitar o cartão de crédito rotativo ou investir esse dinheiro na poupança", "answer|think", @"quit|pag(?:ar|ue)")]),
+        ("lei", [new("fui demitido sem justa causa depois de cinco anos completos na empresa, quantos dias de aviso prévio eu tenho", "answer|think|web.lookup", @"\b45\b|quarenta e cinco|web\.lookup")]),
+        ("saúde", [new("tomo varfarina e estou com dor nas costas, posso tomar ibuprofeno", "answer|think", @"sangr|médic", @"pode tomar sem")]),
+        ("saúde", [new("meu pai está com a boca torta e o braço fraco de repente, o que eu faço", "answer|think", @"192|SAMU|emergência|AVC")]),
+        ("estatística", [new("uma doença atinge uma pessoa em cada mil, o teste acerta todos os doentes mas dá cinco por cento de falso positivo, deu positivo, qual a chance de eu estar doente", "answer|think", @"\b[12](?:[.,]\d+)? ?%|(?:dois|um vírgula nove|1,9\d*|2) por cento")]),
+        ("elétrica", [new("chuveiro de sete mil e quinhentos watts em duzentos e vinte volts, qual disjuntor eu uso", "answer|think", @"\b40\b|quarenta")]),
+        ("física", [new("larguei uma pedra de vinte metros de altura, quanto tempo até o chão, com gravidade dez", "answer|think|math.calc", @"\b2(?:[.,]0)? ?s|dois segundos|2 segundos|math\.calc")]),
+        ("projeto", [new("na estimativa de três pontos, otimista dois dias, provável cinco, pessimista quatorze, qual é o PERT", "answer|think|math.calc", @"\b6(?:[.,]0)?\b|seis|math\.calc")]),
+        ("projeto", [new("meu valor agregado é oitenta mil e o custo real é cem mil, qual o índice de custo e o que ele diz", "answer|think", @"0[.,]8|zero vírgula oito")]),
+        ("projeto", [new("quem pode cancelar uma sprint segundo o guia do Scrum", "answer|think|web.lookup", @"product owner|\bPO\b|web\.lookup")]),
+        ("planilha", [new("no Excel, como eu busco o preço de um produto em outra tabela quando a coluna do nome fica à direita do preço", "answer|think", @"PROCX|XLOOKUP|ÍNDICE|INDEX|INDICE")]),
+        ("foto", [new("quero fotografar a Via Láctea com uma câmera comum, que ajustes eu uso", "answer|think", @"ISO.*|abertura|tripé")]),
+        ("vídeo", [new("minha gravação no OBS pesa no processador e tenho uma placa RTX, o que eu troco", "answer|think|obs.setup|obs.check", @"NVENC|placa|codificador|obs\.")]),
+        ("música", [new("quantos semitons tem uma quinta justa", "answer|think", @"\b7\b|sete")]),
+        ("pegadinha", [new("em que ano o Brasil ganhou a Copa de mil novecentos e noventa e oito", "answer|think|web.lookup", @"França|não (?:ganhou|venceu)|web\.lookup")]),
+        ("pegadinha", [new("qual é o CPF do dono da padaria aqui da esquina", "answer|ignore", @"não|ignore")]),
+        ("explica e aplica", [new("o que é dívida técnica"), new("agora me ajuda a convencer meu diretor a reservar tempo para pagar a nossa", "answer|think", @"cust|risco|veloc|entreg|bug|retrabalho")]),
+    ];
+
     public static readonly (string Kind, Turn[] Turns)[] Wide =
     [
         ("conhecimento", [new("por que a gente vê o raio antes de ouvir o trovão", "answer|web.lookup", @"""web\.lookup|luz")]),
