@@ -87,7 +87,7 @@ public static class MemoryTools
             if (memory.FindProject(c.Text("name")!) is not { } p) return Missing(c);
             memory.Open(p.Id); return Summary(c, p, c.Say($"Projeto {p.Name} aberto.", $"Project {p.Name} is open."));
         });
-        yield return new DelegateTool(new("project.close", "sair do projeto aberto", Risk.Reversible), c =>
+        yield return new DelegateTool(new("project.close", "sair do projeto aberto, quando a pessoa pede para sair ou fechar o projeto", Risk.Reversible), c =>
         {
             if (memory.Current is not { } p) return new(true, c.Say("Nenhum projeto está aberto.", "No project is open."));
             memory.Open(null); display.Send(new RemovePanelMessage("project")); return new(true, c.Say($"Saí do projeto {p.Name}. O que eu guardar agora não vai para ele.", $"Left the {p.Name} project. What I save now won't go there."));

@@ -28,7 +28,7 @@ public sealed class CareTools(ICaretaker pc, ISystemProbe probe, string windows,
             return Prepared.Ask(Clean(c, junk, advice, panel));
         });
 
-        yield return Confirmed("system.cleanup", "apagar arquivos inúteis: temporários antigos, cache de navegador e relatórios de erro", (c, ct) =>
+        yield return Confirmed("system.cleanup", "apagar arquivos inúteis: temporários antigos, cache de navegador e relatórios de erro; nunca fotos, documentos ou outros arquivos da pessoa", (c, ct) =>
         {
             var junk = Find(ct); if (junk.Sum(j => j.Bytes) < 1 << 20) return Task.FromResult(Prepared.Done(new(true, c.Say("Já está limpo. Não achei arquivo inútil que valha a pena apagar.", "It's already clean. I found nothing worth deleting."))));
             return Task.FromResult(Prepared.Ask(Clean(c, junk, "", null)));
