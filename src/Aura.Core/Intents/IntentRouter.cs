@@ -73,7 +73,8 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         R("system.processes", @"\b(processos?|process(es)?)\b|\b(consumindo|gastando|usando|pesando|comendo|using|eating|hogging)\b.*\b(memoria|ram|memory)\b|\bo que (esta|ta) pesando\b", _ => new() { ["sort"] = "memory" }),
         R("system.disks", @"\b(ssds?|hds?|discos?|disks?|drives?|armazenamento|storage)\b|\bespaco\b.*\b(livre|sobr\w*|tenho|disponivel)\b|\bfree space\b"),
         R("system.overview", @"\b(como (esta|ta|vai|anda)|status|estado|saude|resumo|desempenho|how is|how s|health|performance)\b.*\b(computador|pc|maquina|sistema|computer|machine|system)\b|\b(uso|usage)\b.*\b(cpu|memoria|ram|gpu|memory)\b|\b(cpu|gpu|memoria|ram)\b|^(como |e |is )?(esse|este|meu|o|my|the) (computador|pc|computer)$"),
-        R("clock.now", @"\bque horas?\b|\bhoras sao\b|\bque dia\b|\bdata de hoje\b|\bwhat time\b|\bwhat day\b|\btoday s date\b|\bwhat s the (time|date)\b"),
+        // Só a hora de agora: "que horas começa o jogo" e "que dia é a entrega" perguntam outra coisa.
+        R("clock.now", @"\bque horas?(?= (?:sao|sera|tem|temos|estao|deu|agora|ja|por favor)\b| eh?(?: agora)?$|$)|\bhoras sao\b|\bque dia(?= (?:do mes |da semana )?(?:(?:e|eh|estamos|foi|sera)(?: (?:hoje|agora|amanha))?|hoje(?: eh?)?)$| (?:do mes|da semana)$|$)|\bdata de hoje\b|\bwhat time(?= is it\b| it is\b| now\b|$)|\bwhat day(?= is (?:it|today)\b| it is\b|$)|\btoday s date\b|\bwhat s the (time|date)\b"),
         R("aura.help", @"\bo que (voce|vc|tu) (sabe|consegue|pode|faz)\b|\bquais (?:sao )?(?:os |seus )*comandos\b|^(?:ajuda|me ajuda|help|help me)$|\bwhat can you do\b"),
     ];
 
