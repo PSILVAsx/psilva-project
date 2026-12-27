@@ -8,6 +8,7 @@
 | Tempo | Open-Meteo | Se você contou onde mora: "eu moro em…" |
 | Agenda: compromissos e choques de horário | Google ou Outlook | Se uma agenda estiver conectada ([24](24-agenda-email-teams.md)) |
 | Quadro: aberto, atrasado e parado | Trello ou Jira | Se um deles estiver conectado |
+| E-mails não lidos: só quantos são na voz, os três mais novos na tela | Gmail ou Outlook | Hoje, se uma conta estiver conectada |
 | Notícias: a principal na voz, três na tela | Os mesmos jornais de [Notícias do dia](17-noticias.md) | Hoje, não amanhã |
 
 ## Decisões
@@ -21,6 +22,6 @@
 
 ## Limites
 
-- Só vê a agenda que você conectar. E-mails não entram no resumo; peça "tenho e-mail novo?".
+- Só vê a agenda e os e-mails que você conectar.
 - Se você tem mais de um quadro, usa o último consultado. Enquanto não consultar nenhum, diz que não conseguiu ver o quadro.
 - Não fala sozinha de manhã: espera você chamar.

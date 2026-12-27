@@ -13,7 +13,8 @@ namespace Aura.Core.Day;
 /// <param name="home">Se a pessoa contou onde mora; sem isso, não há tempo a dizer.</param>
 /// <param name="board">Se há Trello ou Jira conectado.</param>
 /// <param name="calendar">Se há uma agenda conectada.</param>
-public sealed class DayTools(ReminderBook book, Func<ToolCall, string, CancellationToken, Task<ToolResult>> run, Func<bool> home, Func<bool> board, TimeSpan? patience = null, Func<bool>? calendar = null)
+/// <param name="mail">Se há uma caixa de e-mail conectada.</param>
+public sealed class DayTools(ReminderBook book, Func<ToolCall, string, CancellationToken, Task<ToolResult>> run, Func<bool> home, Func<bool> board, TimeSpan? patience = null, Func<bool>? calendar = null, Func<bool>? mail = null)
 {
     private const int Most = 5, Stories = 3;
     private readonly TimeSpan _patience = patience ?? TimeSpan.FromSeconds(8);
@@ -35,7 +36,7 @@ public sealed class DayTools(ReminderBook book, Func<ToolCall, string, Cancellat
         List<string> missing = []; var weather = home() ? PartAsync(new("weather.now", new Dictionary<string, object> { ["day"] = tomorrow ? "tomorrow" : "today" }), c.Say("o tempo", "the weather")) : None;
         var meetings = calendar?.Invoke() == true ? PartAsync(new("calendar.show", new Dictionary<string, object> { ["day"] = tomorrow ? "tomorrow" : "today" }), c.Say("a agenda", "your calendar")) : None;
         // As notícias vêm depois do quadro: a última lista lida é a que "abre a segunda" usa, e só as notícias aparecem numeradas.
-        var work = board() ? PartAsync(new("work.advise"), c.Say("o quadro", "the board")) : None; await work;
+        var work = board() ? PartAsync(new("work.advise"), c.Say("o quadro", "the board")) : None; var letters = !tomorrow && mail?.Invoke() == true ? PartAsync(new("mail.list", new Dictionary<string, object> { ["what"] = "unread" }), c.Say("os e-mails", "your e-mail")) : None; await Task.WhenAll(work, letters);
         var news = tomorrow ? None : PartAsync(new("news.today"), c.Say("as notícias", "the news")); await Task.WhenAll(weather, news, meetings);
 
         var due = book.All.Where(r => DateOnly.FromDateTime(r.At) == day).ToArray(); List<string> said = []; List<Block> blocks = [];
@@ -50,6 +51,12 @@ public sealed class DayTools(ReminderBook book, Func<ToolCall, string, Cancellat
         });
         if (due.Length > 0) blocks.Add(new AgendaBlock(tomorrow ? null : now.TimeOfDay.TotalHours, [.. due.Select(r => r.At.TimeOfDay.TotalHours)]));
         if (due.Length > 0) blocks.Add(new RowsBlock([.. due.Take(Most).Select(r => new Row(What(r), r.At.ToString("t", Lang.Culture(c.Language)))), .. due.Length > Most ? [new Row(c.Say($"e mais {due.Length - Most}", $"and {due.Length - Most} more"))] : Array.Empty<Row>()]));
+        // Em voz alta vai só a contagem: quem escreveu e o assunto ficam na tela, porque pode haver gente por perto.
+        if (await letters is { } mails)
+        {
+            said.Add(mails.Speech[..(mails.Speech.IndexOf(". ", StringComparison.Ordinal) is > 0 and var end ? end + 1 : mails.Speech.Length)]);
+            if (mails.Panel?.Blocks is [RowsBlock inbox, ..]) blocks.Add(new RowsBlock([.. inbox.Items.Take(Stories).Select(r => r with { Label = r.Label[(r.Label.IndexOf(' ', StringComparison.Ordinal) + 1)..] })]));
+        }
         if (await weather is { } sky) { said.Add(sky.Speech); blocks.Add(new TextBlock(sky.Speech)); }
         if (await work is { } cards) { said.Add(cards.Speech); blocks.Add(new TextBlock(cards.Speech)); if (cards.Panel?.Blocks is { Count: > 1 } b && b[^1] is RowsBlock care) blocks.Add(new RowsBlock([.. care.Items.Take(Most)])); }
         if (await news is { Panel.Blocks: [RowsBlock { Items: { Count: > 0 } rows }, ..] })
