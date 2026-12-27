@@ -58,7 +58,7 @@ public class DesktopIntentTests
     [InlineData("minimiza essa janela", "windows.minimize")]
     [InlineData("coloca o Spotify em tela cheia", "windows.maximize name=spotify")]
     [InlineData("fecha o bloco de notas", "windows.close name=bloco de notas")]
-    [InlineData("fecha essa janela", "windows.close")]
+    [InlineData("fecha essa janela", "windows.close")] [InlineData("some com o navegador", "windows.close name=navegador")] [InlineData("some com essa janela", "windows.close")]
     [InlineData("volta para o Word", "windows.focus name=word")]
     [InlineData("mostra a área de trabalho", "windows.desktop")]
     [InlineData("minimiza tudo", "windows.desktop")]

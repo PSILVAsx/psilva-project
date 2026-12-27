@@ -175,8 +175,8 @@ public class SessionTests
     {
         var ran = false; var close = new DelegateTool(new("windows.close", "fechar a janela", Risk.Sensitive), _ => { ran = true; return new(true, "Fechei."); });
         var mind = new FakeMind((_, _) => Task.FromResult(Thought.Use(new("windows.close"))));
-        await Thinking(new FakeEars("some com essa janela feia", "não"), new FakeVoice(), mind, close).ConverseAsync(true, default); Assert.False(ran);
-        await Thinking(new FakeEars("some com essa janela feia", "sim"), new FakeVoice(), mind, close).ConverseAsync(true, default); Assert.True(ran);
+        await Thinking(new FakeEars("essa janela feia está me atrapalhando", "não"), new FakeVoice(), mind, close).ConverseAsync(true, default); Assert.False(ran);
+        await Thinking(new FakeEars("essa janela feia está me atrapalhando", "sim"), new FakeVoice(), mind, close).ConverseAsync(true, default); Assert.True(ran);
         Assert.Contains(_audit.Entries, e => e.Origin == CallOrigin.LanguageModel && e.Outcome == "not-confirmed");
     }
 

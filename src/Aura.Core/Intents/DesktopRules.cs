@@ -6,6 +6,7 @@ namespace Aura.Core.Intents;
 public sealed partial class IntentRouter
 {
     // O reconhecedor escreve "abre o" de muitos jeitos: "abra", "abri", "abriu o", "abril".
+    private const string Gone = $"(?:{Close}|(?:some|suma|sumir) com)";
     private const string Open = @"(?:abr(?:e|a|ir|i|iu|il|eu|o)|inicia\w*|inicie|execut[ae]\w*|rod[ae]|open|launch|start|run)", Close = @"(?:fech\w+|encerr\w+|close|quit|exit)",
         The = @"(?:(?:o|a|os|as|um|uma|the|my|meu|minha|meus|minhas)\s)?", App = @"(?:(?:programa|aplicativo|app|jogo|program|game) )?", Window = @"(?:janela|window)", Current = @"(?:(?:ess[ae]|est[ae]|a|the|this|current) janela(?: atual| aqui)?|(?:the |this |current )*window)",
         Song = @"(?:musica|som|faixa|video|filme|podcast|reproducao|playback|music|song|track)", Sound = @"(?:volume|som|audio|sound)";
@@ -36,7 +37,7 @@ public sealed partial class IntentRouter
         R("windows.minimize", $@"^minimi[sz]\w+ {The}(?:{Window} (?:d[oa] |of )?)?(?<x>.+)$|^minimi[sz]\w+ (?<w>{Current})$", Target),
         R("windows.maximize", $@"^maximi[sz]\w+ {The}(?:{Window} (?:d[oa] |of )?)?(?<x>.+)$|^(?:coloc|bot|poe|ponh|deix|put|make)\w* {The}(?<x>.+?) (?:em |na |in |no )?(?:tela cheia|tela inteira|full ?screen|maximizad[oa])$", Target),
         R("ui.mode", $@"^{Close} (?:a )?(?:aura|sua (?:janela|tela))$", _ => Mode("hidden")),
-        R("windows.close", $@"^{Close} (?<w>{Current})$|^{Close} {The}{App}(?:{Window} (?:d[oa] |of )?)?(?<x>.+)$", m => PanelIn(m.Groups["x"].Value) is null && !Regex.IsMatch(m.Groups["x"].Value, @"\b(conversa|sessao|tudo|paine(l|is)|panels?|everything)\b") ? Target(m) : null),
+        R("windows.close", $@"^{Gone} (?<w>{Current})$|^{Gone} {The}{App}(?:{Window} (?:d[oa] |of )?)?(?<x>.+)$", m => PanelIn(m.Groups["x"].Value) is null && !Regex.IsMatch(m.Groups["x"].Value, @"\b(conversa|sessao|tudo|paine(l|is)|panels?|everything)\b") ? Target(m) : null),
         R("windows.focus", $@"^(?:(?:vai|va|volt\w+|troc\w+|mud\w+|altern\w+|pass\w+) (?:pr[ao]|para|ao?)|tr[ao][zg]\w*|foc\w+(?: n[oa])?|switch to|go to|focus(?: on)?|bring up) {The}(?:{Window} (?:d[oa] |of )?)?(?<x>.+?)(?: (?:pr[ao] frente|para frente|to the front))?$|^mostr\w+ a janela d[oa] (?<x>.+)$", m => PanelIn(m.Groups["x"].Value) is null ? Target(m) : null),
 
         // ---- Listas já mostradas

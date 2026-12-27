@@ -171,6 +171,15 @@ public class MindTests
     }
 
     [Fact]
+    public async Task NewsAboutACardGoesToTheBoardNotToMemory()
+    {
+        ToolDefinition[] tools = [new("work.move", "mover", Risk.Sensitive), new("work.advise", "aconselhar", Risk.Network), new("memory.suggest", "guardar", Risk.Reversible)]; var m = new Model("""{"tool":"ignore"}""", """{"tool":"ignore"}""", """{"tool":"ignore"}"""); var mind = new LocalMind(m, () => tools, Time);
+        await Ask(mind, "o LOJA-7 já está pronto"); Assert.DoesNotContain("memory.suggest", m.Seen[0].Schema.ToJsonString()); Assert.Contains("work.move", m.Seen[0].Schema.ToJsonString());
+        await Ask(mind, "o contrato já está pronto"); Assert.Contains("memory.suggest", m.Seen[1].Schema.ToJsonString());
+        Assert.False(LocalMind.MustLook("Trello ou Jira, qual é melhor para um time pequeno", tools)); Assert.True(LocalMind.MustLook("por que o quadro está travado", tools));
+    }
+
+    [Fact]
     public async Task TextFromOutsideCanOnlyBecomeSpeech()
     {
         var m = new Model("""{"tool":"windows.close"}""", """{"tool":"answer","speech":"Ela foi uma física.","title":"","points":[]}"""); var mind = Mind(m);
