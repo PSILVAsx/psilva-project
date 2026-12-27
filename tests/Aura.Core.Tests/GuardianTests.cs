@@ -47,6 +47,15 @@ public class GuardianTests
         Assert.Contains("chrome ocupa 4,1 GB", found[0].Evidence); Assert.All(found, f => Assert.NotEmpty(f.Advice));
     }
 
+    [Fact]
+    public async Task WorryingNumbersPointToTheCulprit()
+    {
+        Assert.Empty((await Ask("system.overview")).Leads); Assert.Empty((await Ask("system.disks")).Leads);
+        _probe.Snapshot = _probe.Snapshot with { RamUsedGb = 31, Volumes = [new("C:", 10, 465)] }; var leads = (await Ask("system.overview")).Leads;
+        Assert.Equal(["system.processes", "programs.review"], leads.Select(l => l.Tool)); Assert.Equal("memory", leads[0].Arguments["sort"]); Assert.All(leads, l => Assert.Contains(l.Tool, Aura.Core.Assistant.Finding.Sources));
+        _probe.Snapshot = _probe.Snapshot with { RamUsedGb = 10, CpuTemperature = 91 }; Assert.Equal("cpu", (await Ask("system.temperature")).Leads.Single().Arguments["sort"]);
+    }
+
     [Theory]
     [InlineData(81.9, null)] [InlineData(82.0, "warn")] [InlineData(90.0, "critical")] [InlineData(null, null)]
     public void GradesAtTheLimits(double? value, string? level) => Assert.Equal(level, Diagnosis.Grade(value, Diagnosis.CpuWarn, Diagnosis.CpuCritical));

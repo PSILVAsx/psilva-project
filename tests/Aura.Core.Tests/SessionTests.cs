@@ -271,6 +271,16 @@ public class SessionTests
         Assert.False(acted); Assert.Equal(["Memória em 94 por cento.\n- Memória: 30 de 32 GB (quase cheia)", "Falhou.", ""], mind.Found.Select(f => f.Text)); Assert.Equal(expected, voice.Finished[^1]);
     }
 
+    [Fact]
+    public async Task FollowsTheLeadTheNumbersGive()
+    {
+        var mind = new Investigator(new ToolCall("system.overview")); var ran = new List<string>();
+        ITool[] tools = [new DelegateTool(new("system.overview", "ver", Risk.ReadOnly), _ => new(true, "Memória cheia.") { Leads = [new("system.processes"), new("volume.set"), new("system.overview")] }),
+            new DelegateTool(new("system.processes", "quem", Risk.ReadOnly), _ => new(true, "Chrome, 9 GB.") { Leads = [new("system.disks")] }), new DelegateTool(new("system.disks", "discos", Risk.ReadOnly), _ => { ran.Add("disks"); return new(true, ""); }), new DelegateTool(new("volume.set", "som", Risk.Reversible), _ => { ran.Add("volume"); return new(true, ""); })];
+        await new AuraSession(new FakeEars("por que essa máquina anda tão devagar"), new FakeVoice(), _screen, new IntentRouter(), new ToolExecutor(tools, new PermissionPolicy(), _audit), Fast, mind).ConverseAsync(true, default);
+        Assert.Equal(["Memória cheia.", "Chrome, 9 GB.", ""], mind.Found.Select(f => f.Text)); Assert.Empty(ran);          // uma pista só puxa mais uma rodada, e nunca uma ação
+    }
+
     private sealed class Alerts(params string[] speeches) : IAlerts
     {
         private readonly Queue<string> _left = new(speeches); public TaskCompletionSource Due = new(TaskCreationOptions.RunContinuationsAsynchronously); public bool Ready;

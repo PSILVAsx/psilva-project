@@ -17,6 +17,8 @@ public sealed partial class IntentRouter
     // Quem pergunta o que é ou por que é quer explicação, não uma medição.
     private const string Explaining = @"^(?:me )?(?:expli\w+|ensin\w+|para que serve|pra que serve|explain|what is an?|how do i|o que (?:e|eh|sao|significa) (?:um|uma)|(?:o que e|qual (?:e )?a diferenca|devo|vale a pena|faz sentido|qual (?:e )?o melhor|qual (?:e )?a melhor|como (?:eu|se|que eu|posso|faco|fazer|melhor\w*)))\b";
 
+    // "Fecha ele": quem é "ele" está na conversa, e só o cérebro a acompanha.
+    private const string Pronoun = @"^(?:el[ea]s?|aquel[ea]s?|ess[ea] (?:ai|programa|aplicativo|app|jogo|coisa)|o mesmo|a mesma|him|them|that (?:one|app|program|game)|the same one)\b";
     // Quem quer um motivo ou uma opinião quer que o cérebro olhe os números e conclua. Sem ele instalado, a regra ainda mostra os números.
     private const string Judging = @"\b(?:por ?que|porque|sera que|vale|devo|preciso|consigo|aguenta|da (?:pra|para)|melhor|why|should i|can i|worth|enough)\b";
 
@@ -24,7 +26,7 @@ public sealed partial class IntentRouter
     private static bool Obvious(ToolCall call, string clean)
     {
         string? Said(string name) => call.Arguments.TryGetValue(name, out var v) && v is string s ? Normalize(s) : null;
-        bool Name(string? s, int most) => s is null || s.Split(' ').Length <= most && !Regex.IsMatch(s, $@"\b(?:{Talk})\b");
+        bool Name(string? s, int most) => s is null || s.Split(' ').Length <= most && !Regex.IsMatch(s, Pronoun) && !Regex.IsMatch(s, $@"\b(?:{Talk})\b");
         return call.Tool switch
         {
             "system.optimize" or "system.cleanup" or "system.emptyBin" or "system.scan" or "system.security" => true,

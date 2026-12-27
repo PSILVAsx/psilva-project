@@ -50,7 +50,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 // Conversa de verdade: frases soltas que antes caíam em uma regra por causa de uma palavra.
 (string Said, string Want)[] free =
 [
-    ("o projeto está lento, o que eu faço", "answer|think"), ("tive um problema com o cliente hoje", "answer|think|memory.suggest"), ("qual a temperatura ideal para assar um bolo", "answer|web.lookup"), ("como está o desempenho do meu time no sistema novo", "answer|think|project.summary|memory.recall"),
+    ("o projeto está lento, o que eu faço", "answer|think|look"), ("tive um problema com o cliente hoje", "answer|think|memory.suggest"), ("qual a temperatura ideal para assar um bolo", "answer|web.lookup"), ("como está o desempenho do meu time no sistema novo", "answer|think|project.summary|memory.recall"),
     ("explica o que é um processo seletivo", "answer|web.lookup"), ("minha memória está ruim, o que eu posso comer", "answer|think"), ("abre uma exceção para esse cliente", "answer|think|ignore"), ("fecha o contrato ou espero mais um pouco", "answer|think"),
     ("procura um jeito de dizer não ao cliente", "answer|think"), ("onde fica a responsabilidade do scrum master", "answer|web.lookup|think"), ("como chegar a um acordo com o time", "answer|think"), ("estou cansado hoje", "answer"), ("me conta uma piada", "answer"),
     ("me atualiza do que rolou no Brasil hoje", "news.today"), ("saiu alguma coisa nova sobre inteligência artificial", "news.today"), ("abaixa um tiquinho isso aí que o bebê dormiu", "volume.change|volume.set|volume.mute"), ("cadê aquela planilha de custos que eu mexi ontem", "files.find"), ("esse negócio está comendo minha memória toda, quem é", "system.processes"), ("some com o navegador", "windows.close"), ("me leva daqui até a Avenida Paulista", "map.route"),
@@ -115,6 +115,25 @@ if (part == "concluir")
     foreach (var (said, found) in cases.Where(c => args.ElementAtOrDefault(3) is not { } f || f.Split('|').Any(c.Said.Contains)))
     { watch.Restart(); var r = await mind.ConcludeAsync(new(said, "pt"), found, default); var start = watch.Elapsed.TotalSeconds; if (r?.Flow is { } f) await f.Panel; Console.WriteLine($"{start,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[^1]}"); }
     Console.WriteLine("ACERTOS conferir lendo"); return;
+}
+// Conversa depois de investigar: "qual deles", "fecha ele", "e se".
+if (part == "conversa")
+{
+    (string Ask, Aura.Core.Assistant.Finding[] Found, (string Said, string Want)[] Next)[] talks =
+    [
+        ("por que meu computador está lento", [new("system.overview", "Processador em 18 por cento e memória em 94 por cento.\n- Memória: 94%, 30 de 32 GB"), new("system.processes", "Quem mais usa memória é Chrome, com 9,2 gigabytes.\n- Chrome (41): 9,2 GB\n- Teams (6): 2,1 GB\n- Discord (5): 0,9 GB")],
+            [("e depois do Chrome, qual pesa mais", "answer|system.processes"), ("quanto eu ganho se fechar os três", "answer|think|math.calc"), ("então fecha ele", "windows.close")]),
+        ("o que eu deveria fazer primeiro hoje", [new("reminder.list", "Você tem 2 lembretes.\n- Enviar a ata ao cliente: hoje, 11:00\n- Dentista: amanhã, 15:00"), new("work.advise", "- Erro no pagamento [Em andamento] sem responsável, ATRASADO há 3 dias\n- Tela de login [Em andamento] Ana, parado há 6 dias")],
+            [("quem está com a tela de login", "answer|work.show"), ("e o que ficou sem dono", "answer|work.show"), ("me avisa da ata às dez e meia", "reminder.add")]),
+    ];
+    var good = 0; var total = 0;
+    foreach (var (ask, found, next) in talks)
+    {
+        mind.ForgetTalk(); void Keep(string said) { if (System.Text.Json.JsonDocument.Parse(probe.All[^1]).RootElement.TryGetProperty("speech", out var s)) mind.Remember(said, s.GetString()!); }
+        var r = await mind.ConcludeAsync(new(ask, "pt"), found, default); if (r?.Flow is { } f) await f.Panel; Console.WriteLine($"[{ask}] {probe.All[^1]}"); Keep(ask);
+        foreach (var (said, want) in next) { await Ask(said); var ok = want.Split('|').Contains(System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()); if (ok) good++; total++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s {said} -> {probe.All[^1]}"); Keep(said); }
+    }
+    Console.WriteLine($"ACERTOS {good}/{total}"); return;
 }
 // Desenha de verdade e grava o que iria para a tela; o quinto argumento é a pasta.
 if (part == "diagramas")

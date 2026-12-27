@@ -69,6 +69,8 @@ public sealed record ToolResult(bool Ok, string Speech)
     public Assistant.ISpeechFlow? Flow { get; init; }
     /// <summary>Texto que a ferramenta leu, para o cérebro responder a pergunta com ele. Vazio: procurou e não achou. Sem cérebro, vale <see cref="Speech"/>.</summary>
     public string? Notes { get; init; }
+    /// <summary>O que vale olhar em seguida, quando os números apontam um culpado: memória cheia pede a lista de quem a usa. Só serve para o cérebro investigar.</summary>
+    public IReadOnlyList<ToolCall> Leads { get; init; } = [];
     /// <summary>De onde veio <see cref="Notes"/>. Nulo: Wikipédia.</summary>
     public string? NotesFrom { get; init; }
     /// <summary>Em vez de falar, toca o som de concluído. Falar por cima da música só atrapalha.</summary>

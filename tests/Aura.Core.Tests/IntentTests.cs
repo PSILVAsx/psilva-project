@@ -112,6 +112,8 @@ public class IntentTests
     [InlineData("como está o desempenho do meu time no sistema novo")] [InlineData("quanto espaço tenho livre na agenda")] [InlineData("explica o que é um processo seletivo")] [InlineData("minha memória está ruim, o que eu posso comer")] [InlineData("abre uma exceção para esse cliente")]
     [InlineData("fecha o contrato ou espero mais um pouco")] [InlineData("o que é um disco rígido")] [InlineData("procura um jeito de dizer não ao cliente")] [InlineData("onde fica a responsabilidade do scrum master")] [InlineData("como chegar a um acordo com o time")]
     [InlineData("volta a falar daquele assunto")] [InlineData("abre o jogo comigo")] [InlineData("otimiza o processo de vendas")] [InlineData("minimiza os riscos do projeto")] [InlineData("vai esquentar a discussão amanhã")] [InlineData("instala uma cultura ágil na empresa como")]
+    // Quem é "ele" está na conversa.
+    [InlineData("então fecha ele")] [InlineData("fecha ele")] [InlineData("desinstala esse programa")] [InlineData("abre aquele")]
     // Quer o motivo ou uma opinião: o cérebro olha os números e conclui.
     [InlineData("AURA, por que meu PC está travando?")] [InlineData("Why is my PC so slow?")] [InlineData("será que meu disco está bom")]
     public void FreePhrasesAreLeftToTheBrain(string said) => Assert.DoesNotContain(new IntentRouter().InterpretAll(said, "pt"), c => c.Sure);

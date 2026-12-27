@@ -147,11 +147,14 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         async Task After(Task before, string text) { await before; await voice.SpeakAsync(text, heard.Language, _ => { }, cancellation); }
     }
 
-    /// <summary>Consulta tudo ao mesmo tempo, mostra de onde veio e deixa o cérebro concluir. Uma consulta que falha não impede as outras.</summary>
+    /// <summary>Consulta tudo ao mesmo tempo, segue as pistas que os números derem, mostra de onde veio e deixa o cérebro concluir. Uma consulta que falha não impede as outras.</summary>
     private async Task<ToolResult?> LookAsync(IMind mind, IReadOnlyList<ToolCall> looks, Utterance heard, Task notice, CancellationToken cancellation)
     {
         // Quem só consulta nunca pergunta nada; se perguntar, a resposta é não.
-        var results = await Task.WhenAll(looks.Select(l => Finding.Sources.Contains(l.Tool) ? executor.RunAsync(l with { Said = heard.Text }, heard.Language, (_, _) => Task.FromResult(false), cancellation) : Task.FromResult(new ToolResult(false, ""))));
+        Task<ToolResult[]> Read(IEnumerable<ToolCall> calls) => Task.WhenAll(calls.Select(l => Finding.Sources.Contains(l.Tool) ? executor.RunAsync(l with { Said = heard.Text }, heard.Language, (_, _) => Task.FromResult(false), cancellation) : Task.FromResult(new ToolResult(false, ""))));
+        var results = await Read(looks);
+        ToolCall[] leads = [.. results.SelectMany(r => r.Leads).DistinctBy(l => l.Tool).Where(l => looks.All(x => x.Tool != l.Tool)).Take(2).Select(l => l with { Origin = CallOrigin.LanguageModel })];
+        if (leads.Length > 0) { results = [.. results, .. await Read(leads)]; looks = [.. looks, .. leads]; }
         await notice; foreach (var r in results) if (r is { Ok: true, Panel: { } panel }) display.Send(new PanelMessage(panel));
         Enter(AssistantState.Thinking);
         return await mind.ConcludeAsync(heard, [.. looks.Zip(results, (l, r) => Finding.Of(l.Tool, r, 3000 / looks.Count))], cancellation)

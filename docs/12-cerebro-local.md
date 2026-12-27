@@ -65,6 +65,8 @@ Versões menores do modelo foram testadas e recusadas:
 ### O que ele faz além de conversar
 
 - **Investiga antes de responder:** em "por que meu PC está lento?" ou "o que eu faço primeiro hoje?", ele escolhe até três consultas, lê os números e só então conclui. A tela mostra de onde veio.
+- **Segue a pista:** se a memória está quase cheia, olha também quem a usa; se o disco está cheio, o que ocupa espaço. Quem aponta a pista é o programa, pelos limites do diagnóstico, não o modelo.
+- **Continua a conversa:** depois de investigar, ela ainda sabe os números. "E qual pesa mais depois dele?" não precisa de nova consulta, e em "então fecha ele" quem descobre quem é "ele" é o cérebro. Fechar continua perguntando antes.
 - **Várias ações em uma frase:** "coloca o Spotify pra tocar e deixa o som em trinta por cento". Se cada parte for um comando conhecido, nem precisa do cérebro. Ela para na primeira ação que falhar.
 - **Fatos com fonte:** em vez de arriscar datas e nomes de cabeça, consulta a Wikipédia e responde com o que leu. Se o texto não trouxer a resposta, ele ainda pode completar de memória: a fonte na tela diz "com apoio da Wikipédia".
 - **Contas exatas:** quem calcula é o programa, não o modelo.
@@ -159,6 +161,6 @@ Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de
 
 - Não chega ao nível de Claude ou GPT. Em projeto complexo, trate como um bom colega que pode errar.
 - Não sabe de fatos recentes, fora o que lê na Wikipédia e nas manchetes do dia.
-- Investiga uma vez por pergunta: não faz uma segunda rodada a partir do que descobriu.
+- A investigação tem no máximo duas rodadas, e a segunda só segue pistas previstas no código: memória, processador, temperatura e disco.
 - Uma investigação lê o cérebro duas vezes, então demora mais que uma resposta direta.
 - **Falta provar no seu PC:** velocidade no Ryzen 7 5700X3D, memória e placa de vídeo em uso e a conversa de verdade pelo microfone. Os tempos medidos até aqui são de máquinas de 4 núcleos, sem placa de vídeo.

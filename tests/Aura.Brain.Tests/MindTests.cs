@@ -146,6 +146,15 @@ public class MindTests
     }
 
     [Fact]
+    public async Task RemembersWhatItReadForTheNextQuestion()
+    {
+        var m = new Model("""{"tool":"answer","speech":"É a memória.","title":"","points":[]}""", """{"tool":"ignore"}""", """{"tool":"ignore"}""", """{"tool":"ignore"}"""); var mind = Mind(m);
+        await mind.ConcludeAsync(new("por que está lento", "pt"), [new("system.processes", "Chrome 9 GB, Teams 2 GB")], default); mind.Remember("por que está lento", "É a memória.");
+        await Ask(mind, "qual deles eu fecho"); Assert.Contains("Teams 2 GB", m.Seen[1].Messages[^1].Content); await Ask(mind, "abre o Word"); Assert.DoesNotContain("Teams 2 GB", m.Seen[2].Messages[^1].Content);
+        mind.ForgetTalk(); await Ask(mind, "qual deles eu fecho"); Assert.DoesNotContain("Teams 2 GB", m.Seen[3].Messages[^1].Content);
+    }
+
+    [Fact]
     public async Task TextFromOutsideCanOnlyBecomeSpeech()
     {
         var m = new Model("""{"tool":"windows.close"}""", """{"tool":"answer","speech":"Ela foi uma física.","title":"","points":[]}"""); var mind = Mind(m);

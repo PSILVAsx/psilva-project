@@ -31,7 +31,8 @@ public static class GuardianTools
             var worst = Diagnosis.Analyze(c.Language, s, [], [], []).FirstOrDefault();
             var speech = parts.Count == 0 ? c.Say("Não consegui ler os sensores agora.", "I couldn't read the sensors right now.")
                 : Capital(string.Join(c.Say(" e ", " and "), parts)) + ". " + (worst is null ? c.Say("Tudo dentro do normal.", "All within normal.") : c.Say($"Atenção: {worst.Title.ToLower(f.Culture)}.", $"Heads up: {worst.Title.ToLower(f.Culture)}."));
-            return new(parts.Count > 0, speech) { Panel = f.Panel("system", c.Say("Computador", "Computer"), s.At, new GaugesBlock(gauges), new RowsBlock(rows)) };
+            return new(parts.Count > 0, speech) { Panel = f.Panel("system", c.Say("Computador", "Computer"), s.At, new GaugesBlock(gauges), new RowsBlock(rows)),
+                Leads = [.. Diagnosis.Grade(s.RamPercent, Diagnosis.RamWarn, Diagnosis.RamCritical) is not null ? new[] { Heavy("memory") } : Diagnosis.Grade(s.CpuPercent, 90, 98) is not null || Hot(s) ? [Heavy("cpu")] : [], .. Full(s) ? new[] { new ToolCall("programs.review") } : []] };
         });
 
         yield return Read("system.temperature", "mostrar temperaturas e ventoinhas", 15, async (c, ct) =>
@@ -52,7 +53,7 @@ public static class GuardianTools
                 : Capital(string.Join(c.Say(" e ", " and "), spoken)) + ". " + (hot is null ? c.Say("Está normal.", "That's normal.") : hot.Advice);
             // Falta de sensor é dita com o motivo; ver docs/06-monitoramento.md.
             if (s.CpuTemperature is null && spoken.Count > 0) speech += c.Say(" O sensor do processador precisa do driver PawnIO.", " The processor sensor needs the PawnIO driver.");
-            return new(spoken.Count > 0, speech) { Panel = f.Panel("temperature", c.Say("Temperatura", "Temperature"), s.At, new RowsBlock(rows)) };
+            return new(spoken.Count > 0, speech) { Panel = f.Panel("temperature", c.Say("Temperatura", "Temperature"), s.At, new RowsBlock(rows)), Leads = Hot(s) ? [Heavy("cpu")] : [] };
         });
 
         yield return new DelegateTool(new("system.processes", "listar os processos que mais consomem", Risk.ReadOnly)
@@ -80,7 +81,7 @@ public static class GuardianTools
             var speech = (system is null ? "" : c.Say($"Você tem {f.SpokenGb(system.FreeGb)} livres em {system.Name.TrimEnd(':', '\\')}. ", $"You have {f.SpokenGb(system.FreeGb)} free on {system.Name.TrimEnd(':', '\\')}. "))
                 + (bad.Count > 0 ? c.Say($"O disco {bad[0].Name} mostra sinal de falha. Faça backup hoje.", $"Disk {bad[0].Name} shows signs of failure. Back up today.")
                 : disks.Any(d => d.Healthy == true) ? c.Say("Os discos que consegui ler estão saudáveis.", "The disks I could read are healthy.") : c.Say("A saúde dos discos eu não consegui ler.", "I couldn't read disk health."));
-            return new(true, speech) { Panel = f.Panel("disks", c.Say("Discos", "Disks"), s.At, new RowsBlock(rows), new RowsBlock(health)) };
+            return new(true, speech) { Panel = f.Panel("disks", c.Say("Discos", "Disks"), s.At, new RowsBlock(rows), new RowsBlock(health)), Leads = Full(s) ? [new("programs.review")] : [] };
         });
 
         yield return Read("system.incidents", "listar erros recentes do Windows", 30, async (c, ct) =>
@@ -116,6 +117,10 @@ public static class GuardianTools
             return new(true, speech) { Panel = f.Panel("diagnosis", c.Say("Diagnóstico", "Diagnosis"), s.At, [.. blocks]) };
         });
     }
+
+    private static ToolCall Heavy(string sort) => new("system.processes", new Dictionary<string, object> { ["sort"] = sort });
+    private static bool Hot(SystemSnapshot s) => Diagnosis.Grade(s.CpuTemperature, Diagnosis.CpuWarn, Diagnosis.CpuCritical) is not null;
+    private static bool Full(SystemSnapshot s) => s.Volumes.Any(v => Diagnosis.Grade(v.UsedPercent, Diagnosis.VolumeWarn, Diagnosis.VolumeCritical) is not null);
 
     private static DelegateTool Read(string name, string description, int seconds, Func<ToolContext, CancellationToken, Task<ToolResult>> run) =>
         new(new(name, description, Risk.ReadOnly) { Timeout = TimeSpan.FromSeconds(seconds) }, run);
