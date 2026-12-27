@@ -15,12 +15,13 @@ internal static class DataFolder
     /// <summary>Roda uma vez, antes de tudo. Falso: não dá para continuar.</summary>
     public static bool Settle()
     {
-        var saved = Saved; var beside = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory); var wanted = DataPlace.Choose(saved, beside, Usual, OwnDisk(beside));
-        if (saved is not null && !Directory.Exists(saved) && !Directory.Exists(Path.GetPathRoot(saved)))
+        var before = Saved; var beside = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory); var saved = DataPlace.Still(before, beside);
+        if (saved is null && before is { Length: > 0 } && !Directory.Exists(Path.GetPathRoot(before)))
         {
             // Abrir vazia faria parecer que as memórias sumiram.
-            MessageBox.Show($"Os dados da AURA ficam em {saved}, e esse disco não está disponível agora. Ligue o disco e abra de novo.", "AURA", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false;
+            MessageBox.Show($"Os dados da AURA ficam em {before}, e esse disco não está disponível agora. Ligue o disco e abra de novo.", "AURA", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false;
         }
+        var wanted = DataPlace.Choose(saved, beside, Usual, OwnDisk(beside));
         try
         {
             var used = Directory.Exists(wanted) && Directory.EnumerateFileSystemEntries(wanted).Any();

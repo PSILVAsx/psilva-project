@@ -12,7 +12,7 @@ public sealed partial class IntentRouter
         R("day.brief", @"^(?:bom dia|good morning)(?: (?:aura|jarvis|pra voce|para voce|to you))*$", _ => new() { ["hello"] = true }),
         R("day.brief", $@"^(?:(?:me|faz|faca|da|de|quero|conta|diz|fala|mostra|le|give|tell|show|qual|e) )*(?:(?:o|um|the|a|my|meu) )*(?:resumo|briefing|panorama|summary|brief) (?:(?:do|de|da|of|for|the|my|o|meu) )*(?:{Day_})$", Which_),
         R("day.brief", $@"^(?:resum\w*|summarize|como (?:esta|ta|vai ser|sera|fica)(?= (?:o )?meu)|how (?:is|s)(?= my))(?: (?:pra|para|mim|o|meu|my|for|me))* (?:{Day_})(?: (?:pra|para|for) (?:mim|me))?$", Which_),
-        R("day.brief", $@"^(?:o que (?:eu |que eu )?(?:tenho|tem)|what (?:do i have|s))(?: (?:pra|para|de|on|for|my))* (?:{Day_})$", Which_),
+        R("day.brief", $@"^(?:o que (?:eu |que eu )?(?:tenho|tem)(?: (?:marcado|na agenda|agendado))?|what (?:do i have|s))(?: (?:pra|para|de|on|for|my))* (?:{Day_})$", Which_),
     ];
 
     private static Dictionary<string, object> Which_(Match m) => new() { ["day"] = m.Groups["d"].Value is "amanha" or "tomorrow" ? "tomorrow" : "today" };

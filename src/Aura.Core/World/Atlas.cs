@@ -76,11 +76,19 @@ public sealed class Atlas(IWeb web)
         }).OrderByDescending(q => q.Magnitude)];
     }
 
+    /// <summary>Diferença para o horário universal naquele lugar, hoje, com horário de verão se houver.</summary>
+    public async Task<TimeSpan> OffsetAsync(Place at, CancellationToken cancellation)
+    {
+        static string Rough(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
+        using var json = await web.GetAsync(Sites.Weather, $"/v1/forecast?latitude={Rough(at.Lat)}&longitude={Rough(at.Lon)}&current=is_day&timezone=auto&forecast_days=1", cancellation);
+        return TimeSpan.FromSeconds(json.RootElement.GetProperty("utc_offset_seconds").GetInt32());
+    }
+
     // Duas casas decimais bastam para o tempo e não entregam o endereço exato.
     public async Task<Weather> WeatherAsync(Place at, CancellationToken cancellation)
     {
         static string Rough(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
-        using var json = await web.GetAsync(Sites.Weather, $"/v1/forecast?latitude={Rough(at.Lat)}&longitude={Rough(at.Lon)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5", cancellation);
+        using var json = await web.GetAsync(Sites.Weather, $"/v1/forecast?latitude={Rough(at.Lat)}&longitude={Rough(at.Lon)}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7", cancellation);
         var now = json.RootElement.GetProperty("current"); var d = json.RootElement.GetProperty("daily");
         double D(string name, int i) => d.GetProperty(name)[i] is { ValueKind: JsonValueKind.Number } v ? v.GetDouble() : 0;
         return new(now.GetProperty("temperature_2m").GetDouble(), now.GetProperty("apparent_temperature").GetDouble(), (int)now.GetProperty("weather_code").GetDouble(), now.GetProperty("wind_speed_10m").GetDouble(), (int)now.GetProperty("relative_humidity_2m").GetDouble(),

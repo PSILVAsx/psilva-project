@@ -1,0 +1,31 @@
+using System.Text.RegularExpressions;
+
+namespace Aura.Core.Intents;
+
+/// <summary>Ata, modo foco, avisos do computador, hora no mundo e pedidos sobre a própria conversa.</summary>
+public sealed partial class IntentRouter
+{
+    private static readonly Rule[] Companion =
+    [
+        R("session.repeat", @"^(?:(?:pode )?(?:repet[ei]\w*|fal[ae] de novo|diz de novo|diga de novo|repeat|say (?:that|it) again)(?: (?:isso|ai|de novo|o que (?:voce|vc) (?:disse|falou)|a ultima|that))*|(?:o )?que (?:foi que )?(?:e que )?(?:voce|vc) (?:disse|falou)|what did you say)$"),
+        // "Para de falar" encerra a fala e a conversa; o som do computador é outra coisa.
+        R("session.end", @"^(?:(?:pode )?(?:par[ae]|parar) de falar|(?:pode )?parar|cala (?:a |essa )?boca|(?:fica|fique) quiet[oa]|chega(?: disso)?|ja (?:chega|deu)|valeu (?:demais|mesmo|aura)|muito obrigad[oa](?: mesmo)?|obrigad[oa] (?:mesmo|por enquanto)|(?:be quiet|shut up|stop talking))$"),
+        R("mic.off", @"^(?:desl?ig\w*|desativ\w*|mut\w*|silenci\w*|fech\w*|turn off|disable|mute) (?:o |seu |the |your )*(?:microfone|mic|microphone)$|^(?:par[ae] de|nao) me (?:ouvir|escutar)$"),
+
+        R("minutes.start", @"^(?:(?:pode )?(?:comec|inici|abr|faz|faca|fazer|cri|ger|start|take|begin)\w*(?: a fazer)?|quero(?: fazer)?|vamos(?: fazer| comecar)?) (?:(?:a|uma|the|nova) )*(?:ata|minutes|meeting minutes)(?: (?:(?:da|de|do|dessa|desta|sobre|of|for|about) )?(?:(?:a|o|the) )?(?<t>.+))?$|^(?:anot[ae]|transcrev[ae]|registr[ae]) (?:a|essa|esta|toda a|tudo n?(?:a|essa|esta)) (?:reuniao|conversa)$|^modo (?:ata|reuniao)$",
+            m => m.Groups["t"].Success && !Regex.IsMatch(m.Groups["t"].Value, "^(?:reuniao|conversa|meeting|agora|now)$") ? new() { ["title"] = Regex.Replace(m.Groups["t"].Value, "^reuniao (?:de |do |da |sobre |com )?(?=.)", "") } : []),
+        R("minutes.stop", @"^(?:encerr|termin|finaliz|conclu|par|end|finish)\w* (?:a |essa |the )?(?:ata|minutes)$"),
+        R("minutes.open", @"^(?:abr|mostr|ver|le|open|show)\w* (?:a |minha |the |last |ultima )*(?:ata|minutes)(?: (?:da (?:ultima )?reuniao|de hoje|anterior))?$"),
+
+        R("focus.stop", @"^(?:(?:desl?ig|desativ|encerr|par|sai|cancel|termin|turn off|stop|end)\w* (?:d?o |the )?(?:modo )?(?:foco|pomodoro|focus)(?: mode)?)$"),
+        R("focus.left", @"^(?:quanto (?:tempo )?falta|how (?:much time|long)(?: is)? left)(?: (?:do|no|para|pro|pra|de|in|of|o|acabar|terminar|fim|the))* (?:modo )?(?:foco|pomodoro|focus)(?: mode)?(?: acabar| terminar)?$"),
+        R("focus.start", @"^(?:(?:lig|ativ|entr|inici|comec|quero|coloc|start|turn on)\w* )?(?:(?:o|em|no|um|the|a) )*(?:modo (?:de )?foco|pomodoro|focus mode)(?: (?:de|por|durante|for) (?<n>.+?) ?(?:minutos?|min|minutes?))?(?: (?:em|no|na|para|pra|on|to) (?<o>.+))?$|^(?:quero |vou |preciso )(?:me )?(?:focar|concentrar)(?: (?:por|durante) (?<n>.+?) (?:minutos?|min))?(?: (?:em|no|na) (?<o>.+))?$",
+            m => { var a = new Dictionary<string, object>(); if (m.Groups["n"].Success) { if (SpokenNumber.In(m.Groups["n"].Value) is not { } n || n < 5) return null; a["minutes"] = (double)n; } if (m.Groups["o"].Success) a["on"] = m.Groups["o"].Value; return a; }),
+
+        R("pc.alertOff", @"^(?:desl?ig|desativ|cancel|par|tir|turn off|stop)\w* (?:de )?(?:os? |the |me )*(?:avis(?:o|os|ar)|alertas?|warnings?|alerts?) (?:d[eao]s? |sobre )?(?:temperatura|memoria|computador|pc|processador|placa(?: de video)?|temperature|memory)$"),
+        R("pc.alert", @"^(?:me )?(?:avis|alert|warn|tell|let)\w*(?: me)?(?: know)? (?:se|quando|caso|if|when) (?:a |o |the )?(?:temperatura d[ao] |uso d[ao] )?(?<w>processador|cpu|processor|placa(?: de video)?|gpu|graphics card|memoria|ram|memory)(?: temperature)? (?:(?:estiver|ficar|for|chegar|pass|subir|ultrapass|bater|goes?|gets?|is|hits?)\w* )(?:(?:de|dos|a|em|acima|mais|above|over|past|to) )*(?<n>.+?)(?: (?:graus|por cento|percent|degrees|celsius))?$",
+            m => SpokenNumber.In(m.Groups["n"].Value) is { } n and >= 30 ? new() { ["what"] = m.Groups["w"].Value[..2] switch { "me" or "ra" => "memory", "pr" or "cp" => "cpu", _ => "gpu" }, ["limit"] = (double)n } : null),
+
+        R("world.time", @"^(?:(?:e |agora )?que horas? (?:sao|e|sera que sao|sera|deu)(?: agora)?|what time is it(?: now)?|what s the time) (?:la )?(?:em|no|na|nos|nas|in) (?<p>.+?)(?: agora| now)?$", Where),
+    ];
+}

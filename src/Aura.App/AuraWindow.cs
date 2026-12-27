@@ -12,7 +12,10 @@ namespace Aura.App;
 public sealed partial class AuraWindow : Form, IDisplay, IShell
 {
     private const string Host = "aura.local";
-    private readonly WebView2 _web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(3, 5, 13) };
+    private WebView2 _web = Screen_(); private string _ui = ""; private int _falls;
+    private static WebView2 Screen_() => new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(3, 5, 13) };
+    // O último de cada um: se a tela cair, volta como estava.
+    private readonly Dictionary<Type, string> _latest = [];
     private readonly Queue<string> _early = new();
     private readonly System.Windows.Forms.Timer _autoHide = new() { Interval = 6000 };
     private bool _ready, _closing, _peek;
@@ -45,6 +48,7 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
 
     public async Task LoadAsync(string uiFolder)
     {
+        _ui = uiFolder;
         var options = new CoreWebView2EnvironmentOptions("--disable-features=msSmartScreenProtection,Translate --disable-background-networking --disable-extensions --disk-cache-size=33554432");
         var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Settings.Folder, "tela"), options);
         await _web.EnsureCoreWebView2Async(environment);
@@ -57,13 +61,26 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.WebMessageReceived += (_, e) =>
         {
-            if (e.WebMessageAsJson.Contains("\"ready\"", StringComparison.Ordinal)) { _ready = true; Flush(); return; }
+            if (e.WebMessageAsJson.Contains("\"ready\"", StringComparison.Ordinal)) { _ready = true; Flush(); foreach (var m in _latest.Values) core.PostWebMessageAsJson(m); return; }
             string? what; try { using var j = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson); what = j.RootElement.GetProperty("press").GetString(); } catch (Exception x) when (x is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { return; }
-            Press(what ?? "");
+            BeginInvoke(() => Press(what ?? ""));          // fora do aviso do navegador: um menu ou janela aberto aqui dentro travaria a tela
         };
-        core.ProcessFailed += (_, e) => { Log.Write("A tela caiu e foi recarregada: " + e.ProcessFailedKind); _ready = false; if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(core.Reload); };
+        core.ProcessFailed += (_, e) =>
+        {
+            Log.Write("A tela caiu: " + e.ProcessFailedKind); if (_closing) return;
+            // Placa de vídeo e auxiliares o próprio navegador reabre; recarregar por eles só apagaria a tela.
+            if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) { _ready = false; BeginInvoke(() => _ = ReviveAsync()); }
+            else if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) { _ready = false; BeginInvoke(core.Reload); }
+        };
         core.Navigate($"https://{Host}/index.html");
         Apply(_mode);
+    }
+    /// <summary>O navegador inteiro fechou: esse controle não volta mais, então entra um novo no lugar.</summary>
+    private async Task ReviveAsync()
+    {
+        if (++_falls > 5) { Log.Write("A tela caiu vezes demais; fico só com a voz."); return; }
+        try { Controls.Remove(_web); _web.Dispose(); _web = Screen_(); Controls.Add(_web); await Task.Delay(500); await LoadAsync(_ui); }
+        catch (Exception e) { Log.Write("A tela não voltou: " + e.Message); }
     }
     public Task<string> AskAsync(string script) => _web.CoreWebView2.ExecuteScriptAsync(script);
     public async Task CaptureAsync(string file) { await using var f = File.Create(file); await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, f); }
@@ -76,6 +93,7 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
         var json = message.ToJson();
         BeginInvoke(() =>
         {
+            if (message is ModeMessage or ControlsMessage or CaptionsMessage or StateMessage) _latest[message.GetType()] = json;
             // Com a tela suspensa, guarda e entrega quando ela voltar.
             if (_ready && !_web.CoreWebView2.IsSuspended) _web.CoreWebView2.PostWebMessageAsJson(json);
             else { if (_early.Count >= 60) _early.Dequeue(); _early.Enqueue(json); }

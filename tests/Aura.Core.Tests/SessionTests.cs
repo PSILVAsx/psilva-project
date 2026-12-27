@@ -313,6 +313,37 @@ public class SessionTests
         for (var i = 0; i < 100 && voice.Finished.Count == 0; i++) await Task.Delay(20); Assert.Contains("Lembrete: daily.", voice.Finished); await stop.CancelAsync(); await run;
     }
 
+    [Fact]
+    public async Task TheSameFaultIsAnnouncedOnce()
+    {
+        var voice = new FakeVoice(); using var stop = new CancellationTokenSource(); var run = new AuraSession(new DeafEars(), voice, _screen, new IntentRouter(), new ToolExecutor([], new PermissionPolicy(), _audit), Fast with { RetryAfterFailure = TimeSpan.FromMilliseconds(5) }).RunAsync(stop.Token);
+        await Task.Delay(300); await stop.CancelAsync(); await run; Assert.Equal([Cue.Error], voice.Played); Assert.Single(_screen.Sent.OfType<CaptionMessage>()); Assert.Equal([AssistantState.Standby, AssistantState.Error], _screen.States);
+    }
+
+    /// <summary>Botão com o microfone defeituoso: o pedido chega pronto, e a resposta sai inteira.</summary>
+    private sealed class ButtonOnly(string phrase) : IEars { private int _n; public Task<bool> WaitForWakeWordAsync(CancellationToken c) => throw new InvalidOperationException("sem microfone"); public Task<Utterance?> ListenAsync(TimeSpan l, CancellationToken c) => Task.FromResult(_n++ == 0 ? new Utterance(phrase, "pt") : null); }
+    [Fact]
+    public async Task AButtonStillGetsItsAnswerWithoutAMicrophone()
+    {
+        var voice = new FakeVoice(TimeSpan.FromMilliseconds(50)); await new AuraSession(new ButtonOnly("que horas são"), voice, _screen, new IntentRouter(), new ToolExecutor([Clock(work: c => Task.Delay(900, c))], new PermissionPolicy(), _audit), Fast).ConverseAsync(true, default);
+        Assert.Equal(["São dez horas."], voice.Finished);
+    }
+
+    private sealed class MuteVoice : IVoice { public Task SpeakAsync(string t, string l, Action<TimeSpan> s, CancellationToken c) => throw new InvalidOperationException("sem caixa de som"); public void Play(Cue cue) { } }
+    [Fact]
+    public async Task WithoutSoundTheAnswerIsWritten()
+    {
+        await new AuraSession(new FakeEars("que horas são", null), new MuteVoice(), _screen, new IntentRouter(), new ToolExecutor([Clock()], new PermissionPolicy(), _audit), Fast).ConverseAsync(true, default);
+        Assert.Contains(_screen.Sent.OfType<CaptionMessage>(), m => m.Who == "notice" && m.Text.Contains("São dez horas.") && m.Text.Contains("sem caixa"));
+    }
+
+    [Fact]
+    public async Task AMaybeDoesNotCutHerSpeech()
+    {
+        var ears = new FakeEars("que horas são", null); var voice = new FakeVoice(TimeSpan.FromMilliseconds(80)); voice.Speaking = () => ears.Wake.Writer.TryWrite(false);
+        await Session(ears, voice, Clock()).ConverseAsync(true, default); Assert.Equal(["São dez horas."], voice.Finished);
+    }
+
     private sealed class Absent : IMind { public bool Ready => false; public Task<Thought> ThinkAsync(Utterance h, Action<string> n, CancellationToken c) => throw new InvalidOperationException("não era para pensar"); public void Remember(string a, string b) { } public void ForgetTalk() { } }
 
     [Theory] [InlineData(true, "Converse com ele hoje.")] [InlineData(false, "Nenhum erro.")]

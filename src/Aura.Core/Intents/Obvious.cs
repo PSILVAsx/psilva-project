@@ -35,6 +35,8 @@ public sealed partial class IntentRouter
             "ui.clear" or "ui.mode" or "ui.captions" or "windows.list" => DeviceOnly().IsMatch(clean),
             "volume.set" or "volume.read" or "volume.change" => clean.Split(' ').All(w => DeviceOnly().IsMatch(w) || SpokenNumber.In(w) is not null),
             "programs.open" or "programs.install" or "programs.uninstall" or "windows.close" or "windows.focus" or "windows.minimize" or "windows.maximize" or "folders.open" => Name(Said("name"), 4),
+            // "Continua" no meio da conversa costuma ser com ela, não com a música.
+            "media.play" => !Regex.IsMatch(clean, "^(?:continu|retom)\\w*$"),
             "files.find" => Name(Said("name"), 5),
             "map.show" or "map.near" => Name(Said("place"), 8) && Name(Said("what"), 4),
             "map.route" => Name(Said("to"), 8) && Name(Said("from"), 8),

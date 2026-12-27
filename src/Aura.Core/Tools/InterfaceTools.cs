@@ -22,6 +22,10 @@ public static class InterfaceTools
 
         yield return new DelegateTool(new("session.end", "encerrar a conversa", Risk.ReadOnly), _ => Quiet() with { EndsConversation = true });
 
+        yield return new DelegateTool(new("session.repeat", "repetir a última resposta", Risk.ReadOnly), _ => Quiet() with { Repeats = true });
+        yield return new DelegateTool(new("mic.off", "desligar o microfone", Risk.Reversible), c =>
+        { shell.MuteMicrophone(); return new(true, c.Say("Microfone desligado. Para eu voltar a ouvir, clique no botão do microfone.", "Microphone off. To let me hear again, click the microphone button.")) { EndsConversation = true }; });
+
         // Pergunta antes: depois disso ela não ouve mais o nome, e um engano da escuta não pode deixar a pessoa sem ela.
         yield return new ConfirmedTool(new("aura.off", "fechar a Aura por completo", Risk.Sensitive), (c, _) => Task.FromResult(Prepared.Ask(new(
             (leaving?.Invoke(c.Language) is { } warning ? warning + " " : "") + c.Say("Fecho por completo? Não vou mais ouvir meu nome. Para me chamar de volta, aperte Control, Alt e A.", "Shut down completely? I won't hear my name anymore. To bring me back, press Control, Alt and A."),

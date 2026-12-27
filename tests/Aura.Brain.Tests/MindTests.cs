@@ -52,6 +52,20 @@ public class MindTests
         Assert.Equal([false, true], m.Seen.Select(s => s.Reason)); Assert.DoesNotContain("volume.set", m.Seen[1].Schema.ToJsonString());
     }
 
+    /// <summary>No meio de um conselho, comentar não é pedir para anotar; contar um fato novo continua podendo ser guardado.</summary>
+    [Theory, InlineData("já falei na daily umas três vezes e não adianta", false), InlineData("isso não funciona com eles", false), InlineData("ficou decidido que a entrega é dia vinte", true), InlineData("o cliente aprovou o layout", true)]
+    public async Task ChattingIsNotDictatingNotes(string said, bool keeps)
+    {
+        var m = new Model([.. Enumerable.Repeat("""{"tool":"ignore"}""", 2)]); var mind = new LocalMind(m, () => [.. Tools, new("memory.suggest", "guardar", Risk.Sensitive)], Time);
+        await Ask(mind, said); Assert.Contains("memory.suggest", m.Seen[0].Schema.ToJsonString());
+        mind.Remember("meu time não atualiza as tarefas", "Combine com eles uma regra simples: tarefa parada volta uma coluna."); await Ask(mind, said); Assert.Equal(keeps, m.Seen[1].Schema.ToJsonString().Contains("memory.suggest"));
+    }
+
+    [Theory, InlineData("beleza, escreve uma mensagem curta pra eu mandar pra eles"), InlineData("tá, e se eu fizer isso só com dois")]
+    public void FillersDoNotHideARequest(string said) => Assert.True(LocalMind.Asks(said));
+    [Theory, InlineData("deixa mais leve, tá muito formal"), InlineData("um pouco mais curto")]
+    public void AskingForAnotherToneIsAboutTheLastAnswer(string said) => Assert.True(LocalMind.RefersBack(said));
+
     [Fact]
     public async Task RemembersTheConversationForAWhile()
     {

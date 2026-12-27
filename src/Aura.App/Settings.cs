@@ -43,14 +43,21 @@ public sealed record Settings
     private static string File_ => Path.Combine(Folder, "config.json");
 
     /// <summary>Muda uma preferência no arquivo, preservando as outras.</summary>
-    public static void Change(Func<Settings, Settings> change) { var next = change(Load()); File.WriteAllText(File_, JsonSerializer.Serialize(next, Json)); }
+    public static void Change(Func<Settings, Settings> change) { lock (Gate) Save(change(Load())); }
+    private static readonly Lock Gate = new();
+    // Escreve ao lado e troca: se a luz cair no meio, o arquivo de antes continua inteiro.
+    private static void Save(Settings s) { File.WriteAllText(File_ + ".novo", JsonSerializer.Serialize(s, Json)); File.Move(File_ + ".novo", File_, true); }
 
     public static Settings Load()
     {
+        lock (Gate) return Read();
+    }
+    private static Settings Read()
+    {
         Directory.CreateDirectory(Folder);
         try { if (File.Exists(File_)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_), Json) ?? new(); }
-        catch (JsonException e) { Log.Write("config.json inválido, usando o padrão: " + e.Message); return new(); }
-        var fresh = new Settings(); File.WriteAllText(File_, JsonSerializer.Serialize(fresh, Json)); return fresh;
+        catch (JsonException e) { Log.Write("config.json inválido, usando o padrão: " + e.Message); File.Copy(File_, File_ + ".estragado", true); return new(); }
+        var fresh = new Settings(); Save(fresh); return fresh;
     }
 }
 
@@ -68,7 +75,7 @@ public static class Log
                 if (new FileInfo(Path) is { Exists: true, Length: > 1_000_000 }) File.Move(Path, Path + ".antigo", true);
                 File.AppendAllText(Path, $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss.fff}  {text}{Environment.NewLine}");
             }
-            catch (IOException) { /* registro nunca derruba o aplicativo */ }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* registro nunca derruba o aplicativo */ }
     }
 }
 

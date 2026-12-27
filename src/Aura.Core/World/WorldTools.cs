@@ -76,17 +76,27 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
             };
         });
 
-        yield return Net("weather.now", "dizer o tempo e a previsão: chuva, frio, calor", [Sites.Places, Sites.Weather], [new("place", "cidade; sem ele, a da pessoa") { MaxLength = 120 }, new("day", "qual dia") { Allowed = ["today", "tomorrow"] }], async (c, ct) =>
+        yield return Net("weather.now", "dizer o tempo e a previsão: chuva, frio, calor", [Sites.Places, Sites.Weather], [new("place", "cidade; sem ele, a da pessoa") { MaxLength = 120 }, new("day", "qual dia") { Allowed = ["today", "tomorrow", "after", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] }], async (c, ct) =>
         {
             var said = c.Text("place") ?? "casa"; if (await Resolve(said, c, ct) is not { } p) return Unknown(c, said);
-            var w = await atlas.WeatherAsync(p, ct); var tomorrow = c.Text("day") == "tomorrow"; var d = w.Days[Math.Min(tomorrow ? 1 : 0, w.Days.Count - 1)]; var culture = Lang.Culture(c.Language); var place = Short(p, c);
+            var w = await atlas.WeatherAsync(p, ct); var at = c.Text("day") switch { null or "today" => 0, "tomorrow" => 1, "after" => 2, var name => w.Days.ToList().FindIndex(x => x.Date.DayOfWeek.ToString().Equals(name, StringComparison.OrdinalIgnoreCase)) };
+            if (at < 0 || at >= w.Days.Count) return new(false, c.Say("Só vejo a previsão dos próximos sete dias.", "I can only see the next seven days.")); var tomorrow = at > 0; var d = w.Days[at]; var culture = Lang.Culture(c.Language); var place = Short(p, c);
             var rain = d.Rain >= 50 ? c.Say($" Leve guarda-chuva: a chance de chuva é de {d.Rain}%.", $" Take an umbrella: there's a {d.Rain}% chance of rain.") : d.Rain >= 20 ? c.Say($" Chance de chuva de {d.Rain}%.", $" {d.Rain}% chance of rain.") : c.Say(" Quase sem chance de chuva.", " Almost no chance of rain.");
-            return new(true, (tomorrow ? c.Say($"Amanhã em {place}, {Sky.Say(d.Code, "pt")}, entre {d.Min:0} e {d.Max:0} graus.", $"Tomorrow in {place}, {Sky.Say(d.Code, "en")}, between {d.Min:0} and {d.Max:0} degrees.")
+            return new(true, (tomorrow ? c.Say($"{(at == 1 ? "Amanhã" : Title(d.Date.ToString("dddd", culture)))} em {place}, {Sky.Say(d.Code, "pt")}, entre {d.Min:0} e {d.Max:0} graus.", $"{(at == 1 ? "Tomorrow" : d.Date.ToString("dddd", culture))} in {place}, {Sky.Say(d.Code, "en")}, between {d.Min:0} and {d.Max:0} degrees.")
                 : c.Say($"Em {place} faz {w.Now:0} graus agora, com {Sky.Say(w.Code, "pt")}. Hoje vai de {d.Min:0} a {d.Max:0}.", $"It's {w.Now:0} degrees in {place} right now, {Sky.Say(w.Code, "en")}. Today ranges from {d.Min:0} to {d.Max:0}.")) + rain)
             {
                 Panel = new("weather", c.Say($"Tempo em {place}", $"Weather in {place}"), [new NumberBlock($"{w.Now:0}°", c.Say($"{Sky.Say(w.Code, "pt")}, sensação de {w.Feels:0}°", $"{Sky.Say(w.Code, "en")}, feels like {w.Feels:0}°")),
                     new RowsBlock([.. w.Days.Select(x => new Row(x.Date.ToString("dddd", culture), $"{x.Min:0}° a {x.Max:0}°".Replace(" a ", c.Say(" a ", " to "), StringComparison.Ordinal), c.Say($"{Sky.Say(x.Code, "pt")}, chuva {x.Rain}%", $"{Sky.Say(x.Code, "en")}, rain {x.Rain}%"), x.Rain >= 70 ? Level.Warn : null))])]) { Source = "Open-Meteo", Updated = Now(c) },
             };
+        });
+
+        yield return Net("world.time", "dizer que horas são agora em outra cidade ou país", [Sites.Places, Sites.Weather], [new("place", "cidade ou país") { Required = true, MaxLength = 120 }], async (c, ct) =>
+        {
+            var said = c.Text("place")!; if (await Resolve(said, c, ct) is not { } p) return Unknown(c, said);
+            var here = clock.GetLocalNow(); var there = clock.GetUtcNow().ToOffset(await atlas.OffsetAsync(p, ct)); var culture = Lang.Culture(c.Language); var gap = there.Offset - here.Offset; var hours = Math.Abs(gap.TotalHours).ToString("0.#", culture);
+            var date = there.Date == here.Date ? "" : there.Date > here.Date ? c.Say(" de amanhã", " tomorrow") : c.Say(" de ontem", " yesterday"); var one = Math.Abs(gap.TotalHours) == 1;
+            return new(true, c.Say($"Em {p.Name} {(there.Hour == 1 ? "é" : "são")} {there:HH:mm}{date}" + (gap == TimeSpan.Zero ? ", a mesma hora daqui." : $", {hours} hora{(one ? "" : "s")} {(gap > TimeSpan.Zero ? "à frente" : "atrás")}."), $"In {p.Name} it's {there.ToString("h:mm tt", culture)}{date}" + (gap == TimeSpan.Zero ? ", same as here." : $", {hours} hour{(one ? "" : "s")} {(gap > TimeSpan.Zero ? "ahead" : "behind")}.")))
+            { Panel = new("clock", p.Name, [new NumberBlock(there.ToString(c.Say("HH:mm", "h:mm tt"), culture), there.ToString(c.Say("dddd, d 'de' MMMM", "dddd, MMMM d"), culture))]) { Source = "Open-Meteo", Updated = Now(c) } };
         });
 
         yield return new DelegateTool(new("map.view", "trocar entre satélite e ruas", Risk.Reversible) { Parameters = [new("view", "vista") { Required = true, Allowed = ["satellite", "streets"] }] }, c => { display.Send(new MapMessage("view") { View = c.Text("view") }); return new(true, "") { Chime = true }; });

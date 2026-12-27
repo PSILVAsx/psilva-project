@@ -16,6 +16,16 @@ public static class DataPlace
     /// <param name="ownDisk">Se o programa está em um disco fixo que não é o do Windows.</param>
     public static string Choose(string? saved, string beside, string usual, bool ownDisk) => saved is { Length: > 0 } ? saved : ownDisk ? Path.Combine(beside, Name) : usual;
 
+    /// <summary>
+    /// A pasta escolhida ainda vale? Se ela sumiu porque a pessoa mudou o programa de lugar, os dados foram junto e estão ao lado dele.
+    /// Nulo: a escolha não vale mais, e decide-se como na primeira vez.
+    /// </summary>
+    public static string? Still(string? saved, string beside)
+    {
+        if (saved is not { Length: > 0 } || Directory.Exists(saved)) return saved;
+        var moved = Path.Combine(beside, Name); return Directory.Exists(moved) && Size(moved) > 0 ? moved : null;
+    }
+
     /// <summary>Bytes que mudariam de lugar.</summary>
     public static long Size(string from) => Files(from).Sum(f => f.Length);
 

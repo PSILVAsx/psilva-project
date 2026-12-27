@@ -35,7 +35,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Reminding, .. Briefing, .. Working, .. Reading, .. Caring, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
+    private static Rule[] All => _all ??= [.. Companion, .. Reminding, .. Briefing, .. Working, .. Reading, .. Caring, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
 
     private static readonly Rule[] Own =
     [
@@ -56,7 +56,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         R("ui.clear", @"\b(limp(a|e|ar)|esvazi(a|e)|clear|clean)\b.*\b(tela|tudo|paine(l|is)|screen|everything|all|panels)\b|\b(fech|tir|remov)\w*\b.* (tudo|todos)\b|\b(close|remove|hide) (everything|all)\b|\b(so|apenas|somente|deixa so) o (nucleo|rosto)\b|\b(just|only) the (core|face)\b"),
         R("ui.mode", @"^(?:(?:sai|saia|sair|tira|tire|exit|leave)\w* (?:d[ao] |de |the )?(?:modo )?(?:tela cheia|tela inteira|full ?screen)|(?:(?:fic|vir|entr|abr|us|em|no|na|go) ?\w* )*(?:modo )?(?:janela|window(?: mode)?)|(?:diminu|reduz|encolh|shrink)\w* (?:a |sua |o |the )?(?:(?:sua )?tela|janela|window)(?: d[ao] aura)?|(?:deix|coloc|bot)\w* (?:a |sua )?(?:tela|janela)(?: d[ao] aura)? (?:menor|mais pequena))$", _ => Mode("window")),
         R("ui.mode", @"\b(modo (?:compacto|pop ?up)|fica(r)? pequen[ao]|compact mode)\b|^(?:(?:vir|fic|abr|entr|deix|coloc|us)\w* )?(?:(?:em|como|no|um|o|a|aura|de) )*pop ?up$|^minimi[sz]\w*( (a janela|a aura|the window))?$", _ => Mode("compact")),
-        R("ui.mode", @"^((fica|entra|modo|em|na|go) )*(completo|tela cheia|tela inteira|full ?screen|full mode)( mode)?$|^maximi[sz]\w*( (a janela|a aura|the window))?$", _ => Mode("full")),
+        R("ui.mode", @"^((fica|entra|volta|voltar|vai|modo|em|na|pra|para|go|back|to) )*(completo|tela cheia|tela inteira|full ?screen|full mode)( mode)?$|^maximi[sz]\w*( (a janela|a aura|the window))?$", _ => Mode("full")),
         R("ui.mode", @"^(se )?(esconda|esconde|some da tela|hide)( (se|a janela|a tela|yourself|the window))?$", _ => Mode("hidden")),
         R("ui.mode", @"^(aparece|apareca|mostra(r)? a (tela|janela)|show (yourself|the window))$", _ => Mode("show")),
         R("ui.captions", @"\b(sem|desliga\w*|tira\w*|remov\w*|esconde\w*) (as |a )?legendas?\b|\b(no|hide|turn off|disable) (the )?(captions?|subtitles?)\b|\bcaptions? off\b", _ => new() { ["on"] = false }),
@@ -67,7 +67,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
 
     private static readonly Rule[] Computer =
     [
-        R("system.diagnose", @"\bdiagnos\w*|\b(checagem|verificacao|check ?up) (completa|geral)\b|\b(travando|lento|lenta|devagar|engasgando|lagado|lagando|freezing|slow|lagging|stuttering)\b|\bfull check\b"),
+        R("system.diagnose", @"^(?!(?:fal|diz|dig|vai|va|mais|speak|talk)\w*\b).*?(?:\bdiagnos\w*|\b(checagem|verificacao|check ?up) (completa|geral)\b|\b(travando|lento|lenta|devagar|engasgando|lagado|lagando|freezing|slow|lagging|stuttering)\b|\bfull check\b)"),
         R("system.temperature", @"\b(temperatura|temperature|esquent\w*|quente|superaquec\w*|overheat\w*|hot)\b"),
         R("system.incidents", @"\b(erros?|falhas?|problemas?|alertas?|ocorrencias?|tela azul|desligou sozinho|errors?|failures?|problems?|crash\w*|blue screen)\b"),
         R("system.processes", @"\b(processos?|programas?|aplicativos?|process(es)?|apps?|programs?)\b.*\b(process\w*|cpu|processador)\b", _ => new() { ["sort"] = "cpu" }),
@@ -115,7 +115,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         return calls;
     }
     // O que guarda ou apaga leva a frase inteira; o que encerra não combina com mais nada.
-    private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" or "diagram.draw" or "diagram.change" or "diagram.edit" || new[] { "reminder.", "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));
+    private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" or "diagram.draw" or "diagram.change" or "diagram.edit" || new[] { "minutes.", "focus.", "pc.", "reminder.", "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));
     [GeneratedRegex(@"\s*[,;]\s*(?:e\s+|and\s+)?(?:depois\s+|também\s+|then\s+)?|\s+(?:e|and)\s+(?:depois\s+|também\s+|aí\s+|then\s+|also\s+)?|\s+depois\s+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Joints();
     [GeneratedRegex(@"^\s*(?:o|a|the)\s+\S+(?:\s+\S+)?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bare();
 

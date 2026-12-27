@@ -11,8 +11,12 @@ public interface IEars
     /// <summary>Espera o nome da AURA. É o único trabalho feito em espera.</summary>
     /// <returns>true: ouviu com certeza. false: talvez; a conversa só começa de fato se vier um pedido que ela entenda.</returns>
     Task<bool> WaitForWakeWordAsync(CancellationToken cancellation);
+    /// <summary>O mesmo enquanto ela fala. Aqui "talvez" não vale: pode ser o eco da própria voz.</summary>
+    Task<bool> WaitForInterruptionAsync(CancellationToken cancellation) => WaitForWakeWordAsync(cancellation);
     /// <summary>Ouve até a pessoa parar de falar. Null se ninguém falou dentro do prazo. Pode ser só o nome, repetido.</summary>
     Task<Utterance?> ListenAsync(TimeSpan silenceLimit, CancellationToken cancellation);
+    /// <summary>Como ouvir, mas sem jogar fora o que foi dito entre uma frase e outra. Para anotar uma conversa inteira.</summary>
+    Task<Utterance?> TakeDownAsync(TimeSpan silenceLimit, CancellationToken cancellation) => ListenAsync(silenceLimit, cancellation);
 }
 
 /// <summary>As vozes que ela sabe usar. A posição é o número dito em "usa a voz dois".</summary>

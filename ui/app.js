@@ -12,12 +12,12 @@ const mapa = new Mapa(() => paineis.arruma());
 const diagrama = new Diagrama(() => paineis.arruma());
 const host = globalThis.chrome?.webview, barra = new Barra(nome => host?.postMessage({ press: nome }));
 const ouvi = document.getElementById('ouvi'), disse = document.getElementById('disse');
-let apaga, palavras;
+let apaga, palavras, ate = 0;
 
 function legenda({ who, text, durationMs }) {
   clearTimeout(apaga); clearInterval(palavras);
   if (who === 'user') { ouvi.textContent = text; ouvi.classList.toggle('on', !!text); disse.classList.remove('on'); return; }
-  disse.classList.toggle('aviso', who === 'notice');
+  disse.classList.toggle('aviso', who === 'notice'); ate = who === 'notice' ? performance.now() + Math.max(4000, 75*(text ?? '').length) : 0;   // um aviso fica o tempo de ser lido
   const v = (text ?? '').split(/\s+/).filter(Boolean).map(t => { const s = document.createElement('span'); s.textContent = t; return s; });
   disse.replaceChildren(...v.flatMap((s, i) => i ? [' ', s] : [s])); disse.classList.toggle('on', v.length > 0);
   // As palavras acendem no ritmo da fala.
@@ -25,7 +25,7 @@ function legenda({ who, text, durationMs }) {
   if (v.length) v[i++].classList.add('dita');
   palavras = setInterval(() => i < v.length ? v[i++].classList.add('dita') : clearInterval(palavras), passo);
 }
-function some(ms = 2600) { clearTimeout(apaga); apaga = setTimeout(() => { ouvi.classList.remove('on'); disse.classList.remove('on'); }, ms); }
+function some(ms = 2600) { clearTimeout(apaga); ms = Math.max(ms, ate - performance.now()); apaga = setTimeout(() => { ouvi.classList.remove('on'); disse.classList.remove('on'); }, ms); }
 
 const ACOES = {
   state: m => { rosto.estado(m.state); document.body.dataset.estado = m.state; if (m.state === 'standby') some(); if (m.state === 'listening') some(1200); },

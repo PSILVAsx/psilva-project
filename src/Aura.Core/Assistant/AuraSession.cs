@@ -1,5 +1,6 @@
 using Aura.Core.Display;
 using Aura.Core.Intents;
+using Aura.Core.Meetings;
 using Aura.Core.Tools;
 
 namespace Aura.Core.Assistant;
@@ -10,6 +11,10 @@ public sealed record SessionOptions
     /// <summary>Depois de responder, continua ouvindo este tempo sem exigir o nome de novo.</summary>
     public TimeSpan FollowUpSilence { get; init; } = TimeSpan.FromSeconds(5);
     public TimeSpan RetryAfterFailure { get; init; } = TimeSpan.FromSeconds(3);
+    /// <summary>Fazendo uma ata, de quanto em quanto tempo o silêncio é contado.</summary>
+    public TimeSpan MinutesSilence { get; init; } = TimeSpan.FromMinutes(1);
+    /// <summary>Depois de um defeito, quanto a escuta precisa durar para valer como consertada.</summary>
+    public TimeSpan Steady { get; init; } = TimeSpan.FromSeconds(1);
 }
 
 /// <summary>
@@ -19,26 +24,35 @@ public sealed record SessionOptions
 public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IIntentInterpreter interpreter, ToolExecutor executor, SessionOptions? options = null, IMind? mind = null, IAlerts? alerts = null)
 {
     private readonly SessionOptions _options = options ?? new();
+    private string? _last;                                        // para "repete"
     public AssistantState State { get; private set; } = AssistantState.Standby;
 
     public async Task RunAsync(CancellationToken cancellation)
     {
+        string? failing = null;
         while (!cancellation.IsCancellationRequested)
         {
             try
             {
-                Enter(AssistantState.Standby);
+                if (failing is null) Enter(AssistantState.Standby);
                 // Antes do microfone: um aviso toca mesmo que a escuta esteja com defeito.
                 if (alerts?.Take() is { } alert) { await ConverseAsync(await AnnounceAsync(alert, cancellation), cancellation, announced: true); continue; }
-                if (await WaitAsync(cancellation) is { } certain) await ConverseAsync(certain, cancellation);
+                var waiting = WaitAsync(cancellation);
+                // Com defeito, só volta ao normal na tela quando a escuta se firmar.
+                if (failing is not null && await Task.WhenAny(waiting, Task.Delay(_options.Steady, cancellation)) != waiting) { failing = null; display.Send(new CaptionMessage("notice", "")); Enter(AssistantState.Standby); }
+                if (await waiting is { } certain) await ConverseAsync(certain, cancellation);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return; }
             catch (Exception e)
             {
                 // Microfone desconectado, modelo ausente: mostra o motivo, espera e tenta de novo.
-                Enter(AssistantState.Error);
-                display.Send(new CaptionMessage("notice", e.Message));
-                try { voice.Play(Cue.Error); } catch (Exception) { /* sem saída de som não há o que tocar */ }
+                // O mesmo defeito é avisado uma vez só: um apito a cada três segundos não ajuda ninguém.
+                if (failing != e.Message)
+                {
+                    failing = e.Message; display.Send(new CaptionMessage("notice", e.Message));
+                    try { voice.Play(Cue.Error); } catch (Exception) { /* sem saída de som não há o que tocar */ }
+                }
+                if (State != AssistantState.Error) Enter(AssistantState.Error);
                 try { await Task.Delay(_options.RetryAfterFailure, cancellation); } catch (OperationCanceledException) { return; }
             }
         }
@@ -76,9 +90,15 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             if (result.Flow is { } flow)
             {
                 var (told, stopped) = await TellAsync(flow, heard.Language, cancellation);
-                mind?.Remember(heard.Text, told); patience = stopped ? _options.FirstSilence : _options.FollowUpSilence; continue;
+                mind?.Remember(heard.Text, told); if (told.Length > 0) _last = told; patience = stopped ? _options.FirstSilence : _options.FollowUpSilence; continue;
             }
-            if (result.ForgetsTalk) mind?.ForgetTalk(); else mind?.Remember(heard.Text, result.Speech.Length > 0 ? result.Speech : "Feito.");
+            if (result.Repeats) result = new(true, _last ?? Lang.Pick(heard.Language, "Ainda não disse nada.", "I haven't said anything yet."));
+            else if (result.ForgetsTalk) { mind?.ForgetTalk(); _last = null; }
+            else { mind?.Remember(heard.Text, result.Recall ?? (result.Speech.Length > 0 ? result.Speech : "Feito.")); if (result.Speech.Length > 0) _last = result.Speech; }
+            if (result.Dictation is { } dictation)
+            {
+                await SpeakAsync(result.Speech, heard.Language, cancellation); result = await DictateAsync(dictation, heard.Language, cancellation); _last = result.Speech; mind?.Remember(heard.Text, result.Recall ?? result.Speech);
+            }
 
             if (result.Panel is not null) display.Send(new PanelMessage(result.Panel));
             if (result.Chime) voice.Play(Cue.Done);
@@ -86,6 +106,23 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             if (result.EndsConversation && !interrupted) return;
             patience = interrupted ? _options.FirstSilence : _options.FollowUpSilence;
         }
+    }
+
+    /// <summary>Anota a conversa até mandarem encerrar. Nada do que é dito aqui vira pedido. Vinte minutos de silêncio encerram sozinhos.</summary>
+    private async Task<ToolResult> DictateAsync(IDictation dictation, string language, CancellationToken cancellation)
+    {
+        display.Send(new PanelMessage(dictation.Panel(language))); Enter(AssistantState.Listening);
+        for (var quiet = 0; quiet < 20; )
+        {
+            var heard = await ears.TakeDownAsync(_options.MinutesSilence, cancellation);
+            // Um lembrete no meio da reunião aparece na tela e no aviso do Windows, sem falar por cima de ninguém.
+            if (alerts?.Take() is { Panel: { } reminder }) display.Send(new PanelMessage(reminder));
+            if (heard is null) { quiet++; continue; }
+            quiet = 0; var over = MinutesTools.Ends(heard.Text, out var before); dictation.Add(over ? before : heard.Text, heard.Language);
+            if (over) break; display.Send(new PanelMessage(dictation.Panel(language)));
+        }
+        try { await SpeakAsync(Lang.Pick(language, "Encerrando a ata. Um instante.", "Ending the minutes. One moment."), language, cancellation); } catch (Exception e) when (e is not OperationCanceledException) { /* a ata vale mais que o aviso */ }
+        return await RunAsync(async (_, ct) => await dictation.FinishAsync(language, ct), language, AssistantState.Thinking, cancellation) ?? new(false, "");
     }
 
     /// <summary>Espera o nome ou a hora de um aviso. Nulo: chegou a hora.</summary>
@@ -103,12 +140,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     {
         Enter(AssistantState.Activating); if (alert.Panel is not null) display.Send(new PanelMessage(alert.Panel));
         try { voice.Play(Cue.Warning); } catch (Exception) { /* sem som, ainda há a tela e o aviso do Windows */ }
-        try { return await SpeakAsync(alert.Speech, alert.Language, cancellation); }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            // Sem microfone não dá para ouvir o nome durante a fala, mas dá para falar.
-            await voice.SpeakAsync(alert.Speech, alert.Language, _ => { }, cancellation); return false;
-        }
+        return await SpeakAsync(alert.Speech, alert.Language, cancellation);
     }
 
     /// <summary>Uma ação, ou várias em ordem. Para na primeira que falhar e conta o que já fez.</summary>
@@ -144,7 +176,11 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         Enter(AssistantState.Executing);
         return await ActAsync([call, .. thought.Then], heard, confirm, cancellation);
 
-        async Task After(Task before, string text) { await before; await voice.SpeakAsync(text, heard.Language, _ => { }, cancellation); }
+        async Task After(Task before, string text)
+        {
+            await before;
+            try { await voice.SpeakAsync(text, heard.Language, _ => { }, cancellation); } catch (Exception e) when (e is not OperationCanceledException) { display.Send(new CaptionMessage("notice", text)); }
+        }
     }
 
     /// <summary>Consulta tudo ao mesmo tempo, segue as pistas que os números derem, mostra de onde veio e deixa o cérebro concluir. Uma consulta que falha não impede as outras.</summary>
@@ -188,7 +224,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
                 bool asking; lock (gate) { asking = confirming; waiting = listening; }
                 if (!asking)
                 {
-                    var wake = ears.WaitForWakeWordAsync(listening.Token);
+                    var wake = CalledAsync(false, listening.Token);
                     if (await Task.WhenAny(work, wake) == work) { await StopAsync(listening, wake); break; }
                     try { await wake; }
                     catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { continue; }      // chegou uma pergunta
@@ -230,13 +266,21 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         Enter(state);
         using var speaking = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        var speech = voice.SpeakAsync(text, language, length => display.Send(new CaptionMessage("aura", text, (int)length.TotalMilliseconds)), speaking.Token);
-        var wake = ears.WaitForWakeWordAsync(listening.Token);
+        var speech = TalkAsync(speaking.Token);
+        var wake = CalledAsync(true, listening.Token);
         var first = await Task.WhenAny(speech, wake);
-        if (first == speech) { await StopAsync(listening, wake); await speech; return false; }
+        if (first == speech)
+        {
+            await StopAsync(listening, wake);
+            // Sem saída de som, a resposta ainda pode ser lida.
+            try { await speech; } catch (Exception e) when (e is not OperationCanceledException) { display.Send(new CaptionMessage("notice", $"{text} ({e.Message})")); }
+            return false;
+        }
         await StopAsync(speaking, speech);
         await wake;
         return true;
+
+        async Task TalkAsync(CancellationToken ct) => await voice.SpeakAsync(text, language, length => display.Send(new CaptionMessage("aura", text, (int)length.TotalMilliseconds)), ct);
     }
 
     /// <summary>Fala conforme a resposta chega. O painel aparece quando ficar pronto, sem prender a conversa.</summary>
@@ -251,7 +295,7 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
                 if (!next.IsCompleted)
                 {
                     using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-                    var wake = ears.WaitForWakeWordAsync(listening.Token);
+                    var wake = CalledAsync(false, listening.Token);
                     if (await Task.WhenAny(next, wake) == next) await StopAsync(listening, wake);
                     else { await wake; flow.Cancel(); return (told, true); }
                 }
@@ -267,6 +311,16 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             try { if (await flow.Panel is { } panel) display.Send(new PanelMessage(panel)); }
             catch (Exception) { /* interrompida: não há painel para mostrar */ }
         }
+    }
+
+    /// <summary>
+    /// Espera o nome dela enquanto ela trabalha ou fala. Um "talvez" não interrompe, e um microfone com defeito também não:
+    /// ela termina o que está fazendo, e o defeito é avisado na volta à espera.
+    /// </summary>
+    private async Task CalledAsync(bool speaking, CancellationToken cancellation)
+    {
+        try { while (!await (speaking ? ears.WaitForInterruptionAsync(cancellation) : ears.WaitForWakeWordAsync(cancellation))) { } }
+        catch (Exception e) when (e is not OperationCanceledException) { await Task.Delay(Timeout.Infinite, cancellation); }
     }
 
     private static async Task StopAsync(CancellationTokenSource source, Task task)

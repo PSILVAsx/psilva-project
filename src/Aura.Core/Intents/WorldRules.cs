@@ -22,7 +22,7 @@ public sealed partial class IntentRouter
         R("map.route", $@"^(?:quanto tempo|quantos minutos)(?: (?:eu )?(?:leva|levo|demora|demoro|da|e))?(?: de carro)?(?: (?:de|do|da) (?<f>.+?)| daqui)? {To} {Article}(?<t>.+)$|^(?:how long|how far)(?: (?:is it|does it take))?(?: from (?<f>.+?))? to (?:the )?(?<t>.+)$", m => m.Groups["t"].Value.Contains("entreg", StringComparison.Ordinal) ? null : Trip(m)),
         R("map.route", $@"^(?:qual (?:e )?(?:a )?)?(?:distancia|distance) (?:de|do|da|entre|from|between) (?<f>.+?) (?:{To}|e|and) {Article}(?<t>.+)$", Trip),
 
-        R("map.near", @"^(?:(?:ach|encontr|procur|busc|mostr|list|quais|qual|onde|existe|tem|ha|find|show|is there|are there|where)\w*(?: (?:tem|e|sao|is|are|me|a|o|as|os|um|uma|uns|umas|algum|alguma|alguns|algumas|the|any|some))* )?(?<w>.+?)(?: (?:mais|que (?:fica|esteja|esta)))? (?:perto|proxim[ao]s?|near ?by|near|close to)(?: (?:(?:de|do|da|a|ao) )?(?<p>.+))?$",
+        R("map.near", @"^(?:(?:ach|encontr|procur|busc|mostr|list|quais|qual|onde|existe|tem|ha|find|show|is there|are there|where)\w*(?: (?:que|fica|ficam|tem|e|sao|is|are|me|a|o|as|os|um|uma|uns|umas|algum|alguma|alguns|algumas|the|any|some))* )?(?<w>.+?)(?: (?:mais|que (?:fica|esteja|esta)))? (?:perto|proxim[ao]s?|near ?by|near|close to)(?: (?:(?:de|do|da|a|ao) )?(?<p>.+))?$",
             m => m.Groups["w"].Value is "musica" or "a" or "o" or "mais" || Regex.IsMatch(m.Groups["w"].Value, @"^(?:que|quando|se|esta|estou)\b") ? null : m.Groups["p"].Success ? new() { ["what"] = m.Groups["w"].Value, ["place"] = m.Groups["p"].Value } : new() { ["what"] = m.Groups["w"].Value }),
         R("map.show", $@"^(?:(?:mostr|ach|localiz|procur|coloc|abr|ver|encontr|show|find|open)\w*(?: me| ver)? )?{Article}(?<p>.+?) (?:no|on the) (?:mapa|globo|map|globe)$|^(?:onde (?:e que )?(?:fica|ficam|se localiza)|localiz\w+|voa\w* (?:ate|para|pra|pro)|where is|fly to) {Article}(?<p>.+)$", m => m.Groups["p"].Value is var p && Regex.IsMatch(p, @"\b(?:arquivo|pasta|documento|botao|file|folder)\b") ? null : Where(m)),
 
@@ -42,12 +42,17 @@ public sealed partial class IntentRouter
         return a;
     }
 
+    private static readonly string[] Days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], WeekPt = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
+    private const string Week = @"\b(?:(?:n[oa]|para|pra|pro|on|for|this|ess[ae]|est[ae]|de|do|da|a|o) )*(?<d>domingo|segunda|terca|quarta|quinta|sexta|sabado|sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?: feira)?(?: que vem)?\b";
+
     // O que sobra depois de "tempo": dia e lugar. Qualquer outra coisa ("tempo de entrega") não é previsão.
     private static Dictionary<string, object>? Forecast(string rest)
     {
         var a = new Dictionary<string, object>(); var s = rest.Trim();
         if (Regex.IsMatch(s, @"\b(?:computador|pc|processador|cpu|gpu|placa|maquina|computer)\b")) return null;
-        if (Regex.IsMatch(s, @"\b(?:amanha|tomorrow)\b")) a["day"] = "tomorrow";
+        if (Regex.IsMatch(s, @"\bdepois de amanha\b|\bday after tomorrow\b")) a["day"] = "after"; else if (Regex.IsMatch(s, @"\b(?:amanha|tomorrow)\b")) a["day"] = "tomorrow";
+        else if (Regex.Match(s, Week) is { Success: true } w) a["day"] = Days[Array.FindIndex(Days, d => d == w.Groups["d"].Value || WeekPt[Array.IndexOf(Days, d)] == w.Groups["d"].Value[..3])];
+        s = Regex.Replace(Regex.Replace(s, @"\b(?:para |pra |for )?(?:depois de amanha|(?:the )?day after tomorrow)\b", " "), Week, " ");
         s = Regex.Replace(s, @"\b(?:(?:para |pra |de |for )?(?:hoje|amanha|today|tomorrow)|agora|la fora|na rua|now|outside|right now|like)\b", " ").Trim(); s = Spaces().Replace(s, " ");
         if (s.Length == 0) return a;
         if (Regex.Match(s, @"^(?:em|no|na|in|at) (?:o |a |the )?(?<p>.+)$") is not { Success: true } m || Regex.IsMatch(m.Groups["p"].Value, @"\b(?:projeto|sprint|equipe|time|reuniao)\b")) return null;

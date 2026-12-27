@@ -1,85 +1,60 @@
-// O rosto da AURA: uma máscara facetada de luz, sem traço humano (WebGL 2).
+// O rosto da AURA: energia que se junta e sugere uma máscara, quase invisível e sem traço humano (WebGL 2).
 //
-// Um visor com uma linha de luz, uma onda para a voz e um núcleo na testa.
+// Um arco de luz no lugar do olhar, um fio que ondula com a voz e um ponto na testa.
 // A onda é o nível de áudio de verdade (microfone ou fala).
-// Não há modelo 3D em arquivo: a forma é um punhado de planos, resolvidos na placa de vídeo.
+// Não há modelo 3D em arquivo: a forma é um relevo suave, resolvido na placa de vídeo.
 //
 // Custo: em espera desenha poucos quadros por segundo; com a janela oculta, nenhum.
 const V3 = '#version 300 es\nprecision highp float;\n';
-const EIXO = 'const vec3 EIXO = vec3(0., -.25, -.1);\n';
-
-// A máscara. Cada plano tem direção e distância; os de lado valem para os dois lados.
-const CASCO_F = V3 + EIXO + `
+// A máscara. Não há contorno desenhado: correntes de luz seguem um relevo invisível, e é o caminho delas que sugere a forma.
+const CASCO_F = V3 + `
 in vec2 v; uniform mat3 uGira; uniform vec4 uGesto; uniform vec2 uMira; uniform float uT, uFase, uNivel, uPulso, uFino, uBrilho, uOlho, uAmbar, uNiveis[16];
 uniform vec3 uFrio, uLuz, uQuente; out vec4 cor;
-const int N = 14;
-const vec4 PLANO[N] = vec4[N](
-  vec4(0., .06, 1., .640), vec4(.60, .05, .80, .735), vec4(1., .10, .02, .700), vec4(0., .66, .75, .905), vec4(.50, .60, .62, .930), vec4(.78, .62, -.05, .900), vec4(0., 1., -.12, .985),
-  vec4(0., -.24, .97, .690), vec4(.60, -.40, .69, .800), vec4(.90, -.42, .05, .765), vec4(0., -.78, .62, .915), vec4(.60, -.76, .25, .960), vec4(0., -1., .05, .93), vec4(0., 0., -1., .80));
-float acaso(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
-float linha(float d, float w){ return smoothstep(w + uFino*1.3, w, abs(d)); }
-float caixa(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float acaso(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x*p.y); }
+float bruma(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6. - 15.) + 10.);
+  return mix(mix(acaso(i), acaso(i + vec2(1., 0.)), f.x), mix(acaso(i + vec2(0., 1.)), acaso(i + 1.), f.x), f.y); }
+float nuvem(vec2 p){ return bruma(p)*.62 + bruma(p*2.07 + 7.3)*.38; }
+// Meia largura da máscara em cada altura: testa redonda, maçãs largas, queixo que afina sem quina.
+float largura(float y){ float t = clamp((y + 1.06)/2.10, 0., 1.); return 1.27*pow(t, .60)*pow(1. - t, .37); }
+float forma(vec2 p){ return p.y > 1.03 || p.y < -1.05 ? 2. : abs(p.x)/max(largura(p.y), .001); }
+float relevo(vec2 p){ float e = min(forma(p), 1.); return .62*sqrt(1. - e*e*.96) - .10*p.y*p.y; }
+float seda(float d, float w){ return exp(-d*d/(w*w)); }
 void main(){
-  vec2 t0 = (v - vec2(0., .055))/.77; vec3 olho = vec3(0., 0., 7.5), raio = normalize(vec3(t0, 0.) - olho);
-  vec3 o = transpose(uGira)*(olho - EIXO) + EIXO, d = transpose(uGira)*raio;
-  float entra = -1e9, sai = 1e9; vec3 n = vec3(0.); float qual = 0.;
-  for(int i = 0; i < N; i++) for(float s = -1.; s < 2.; s += 2.){
-    if(s > 0. && PLANO[i].x == 0.) continue;
-    vec3 m = PLANO[i].xyz*vec3(s, 1., 1.); float k = length(m); m /= k; float a = dot(m, d), b = PLANO[i].w - dot(m, o), t = b/a;
-    if(a < 0.){ if(t > entra){ entra = t; n = m; qual = float(i); } } else sai = min(sai, t);
-  }
-  vec3 c = vec3(0.);
-  if(entra > sai){
-    // Fora da máscara: três divisas de luz flutuam onde seria o pescoço.
-    vec2 q = t0 - vec2(0.); float x = abs(q.x);
-    for(int i = 0; i < 3; i++){ float k = float(i), larg = .30 - .075*k, y = q.y + 1.09 + .085*k - x*.30; c += uFrio*linha(y, .0035)*step(x, larg)*(.75 - .2*k)*(.7 + .3*sin(uT*1.6 - k*1.1) + uNivel); }
-    cor = vec4(c*uBrilho, 0.); return;
-  }
-  vec3 p = o + d*entra; float x = abs(p.x), y = p.y;
-  // Distância até a dobra mais próxima da placa.
-  float dobra = 9.;
-  for(int i = 0; i < N; i++) for(float s = -1.; s < 2.; s += 2.){
-    if(s > 0. && PLANO[i].x == 0.) continue;
-    vec3 m = PLANO[i].xyz*vec3(s, 1., 1.); float k = length(m); m /= k; float co = dot(m, n); if(co > .999) continue;
-    dobra = min(dobra, (PLANO[i].w - dot(m, p))/sqrt(1. - co*co));
-  }
-  float frente = -dot(n, d), luz = max(0., dot(uGira*n, normalize(vec3(-.45, .65, .6)))), borda = pow(1. - frente, 2.4);
-  vec3 metal = uFrio*(.018 + .10*luz*luz + .30*borda)*(.85 + .30*acaso(vec2(qual, 3.)));
-  float faixa = exp(-pow((y - 1.4 + mod(uT*.36, 4.2))*6., 2.));                       // luz que varre as placas
-  metal += uFrio*faixa*.10; c = metal;
-  c += mix(uFrio, uLuz, .45)*linha(dobra, .0018)*(.50 + .55*luz + .7*faixa + .6*uPulso);  // dobras
-  c += uFrio*exp(-dobra*26.)*.10;
-  c += uFrio*linha(dobra - .038, .0008)*.20;                                         // encaixe por dentro da dobra
-  bool face = p.z > 0.;
-  // Visor: uma faixa de vidro que contorna a frente.
-  float alto = .335 - .085*x, baixo = .035 + .10*x + .0, dv = face ? max(max(y - alto, baixo - y), x - .63) : 9.;
-  // Trilhas de circuito, com pulsos que correm. Não entram no visor nem na voz.
-  vec2 u = vec2(abs(n.x) > .7 ? p.z : x, y)*vec2(1., 1.); float col = floor(u.x*17.), gap = acaso(vec2(col, floor(u.y*3.2 + acaso(vec2(col, 1.))*3.)));
-  float trilha = linha((fract(u.x*17.) - .5)/17., .0008)*step(.60, gap)*smoothstep(.03, .07, dobra)*smoothstep(.03, .07, dv);
-  if(face) trilha *= smoothstep(.28, .34, max(x, abs(y + .50)*1.5));
-  c += uFrio*trilha*(.26 + 1.7*pow(.5 + .5*sin(u.y*7. - uFase*.9 + col*2.1), 14.));
-  if(dv < 0.){
-    float vidro = smoothstep(0., .05, -dv); c = uFrio*.012 + uFrio*.05*pow(max(0., dot(reflect(d, n), normalize(vec3(-.3, .5, .8)))), 6.);
-    c += uFrio*.030*step(.5, fract(y*62.))*vidro;                                   // linhas do painel
-    float corre = exp(-pow((p.x - .55*sin(uFase*.42))*7., 2.))*clamp(uAmbar - .5, 0., 1.); c += uLuz*corre*.22*vidro;   // pensando, uma luz vai e volta
-    // Uma linha só, de ponta a ponta, com um foco que se move: é para onde ela olha. Piscar a apaga por um instante.
-    float foco = uMira.x*9., e = y - .185 + .035*x, perto = exp(-pow((p.x - foco)*5.2, 2.)), abre = (.0045 + .017*clamp(uOlho, 0., 1.6)*perto)*(1. - .85*uGesto.x);
-    float b = max(abs(e) - abre, x - .50), aceso = uOlho*(.45 + 1.9*perto)*(1. - .6*uGesto.x);
-    c += mix(uFrio, uLuz, .35 + .5*perto)*smoothstep(uFino*1.6, -uFino, b)*aceso + uFrio*(exp(-max(b, 0.)*30.)*.30 + exp(-max(b, 0.)*8.)*.12)*aceso*vidro;
-    c += uFrio*linha(fract(p.x*16. + .5) - .5, .02)*step(abs(e + .055), .008)*step(x, .46)*.5;      // régua sob a linha
-  }
-  c += mix(uFrio, uLuz, .55)*linha(dv, .0022)*(.75 + .5*uPulso) + uFrio*exp(-max(dv, 0.)*34.)*.16*step(0., dv);
-  if(face){
-    // Voz: um losango de barras finas, que em silêncio vira um traço.
-    float k = clamp(floor(p.x/.030 + .5), -8., 8.), i = abs(k), cai = 1. - i/9., nivel = uNiveis[int(i)]*cai, h = .0035 + .150*nivel*cai, b = caixa(vec2(p.x - k*.030, y + .50), vec2(.0055, h), .0035);
-    c += mix(uFrio, uLuz, .30 + .6*nivel)*smoothstep(uFino*1.5, -uFino, b)*(.35 + .4*cai + 1.4*nivel) + uFrio*exp(-max(b, 0.)*46.)*(.04 + .45*nivel);
-    // Núcleo da testa.
-    vec2 q = vec2(p.x, y - .60); float hex = max(abs(q.x)*.866 + abs(q.y)*.5, abs(q.y)) , pulsa = .75 + .25*sin(uT*1.5) + uPulso + uNivel*.6;
-    c += mix(uFrio, uLuz, .5)*linha(hex - .070, .0020)*.8 + uFrio*linha(hex - .095, .0008)*.45;
-    c += mix(uFrio, uLuz, .8)*smoothstep(.034 + uFino, .034 - uFino, hex)*pulsa*.95 + uFrio*exp(-hex*17.)*.42*pulsa;
-    c += uFrio*linha(p.x, .0010)*(step(.70, y) + step(y, .50)*step(.355, y))*.7;
-  }
-  float cheio = smoothstep(0., .10, sai - entra); cor = vec4(c*uBrilho*cheio, .96*cheio);
+  vec2 t0 = (v - vec2(0., .035))/.80; vec3 olho = transpose(uGira)*vec3(0., 0., 7.5), d = normalize(transpose(uGira)*vec3(t0, 0.) - olho);
+  // Três passos bastam para achar o relevo: ele é suave.
+  vec3 p = olho + d*((.35 - olho.z)/d.z); for(int i = 0; i < 3; i++) p = olho + d*((relevo(p.xy) - olho.z)/d.z);
+  float x = abs(p.x), y = p.y, e = forma(p.xy), dentro = smoothstep(1.10, .93, e);
+  // A névoa que move tudo. É a mesma nos dois lados, para a máscara continuar simétrica; só um sopro a desfaz.
+  vec2 u = vec2(x, y); float t = uFase*.16, n1 = nuvem(u*2.1 + vec2(0., -t)), n2 = nuvem(u*3.4 + vec2(4.7 + n1*1.6, t*.7)), solto = nuvem(p.xy*1.5 + vec2(t*.5, 9.)) - .5;
+  float vivo = smoothstep(.30, .78, nuvem(u*1.7 + vec2(n2*.8, -t*1.7)));                         // onde a corrente está acesa agora
+  // Relevos do rosto, como declives e não como linhas: arco sobre o visor, maçãs, descida ao queixo.
+  float arco = y - (.36 - .16*x*x), maca = y - (-.02 - .62*(x - .20)), queixo = e - .60;
+  float desvio = .30*seda(arco, .16) + .24*seda(maca, .15)*smoothstep(.12, .34, x) - .26*seda(y + .46, .22)*seda(x, .30);
+  float veio = e*6.5 + desvio*1.5 + (n1 - .5)*1.5 + solto*.7;
+  // Correntes: névoa esticada ao longo do caminho, nunca uma linha inteira. Uma mais larga e uma fina por cima.
+  float larga = smoothstep(.42, .95, bruma(vec2(veio*1.25, y*.85 - uFase*.10))), fina = smoothstep(.55, 1., bruma(vec2(veio*3.6 + 11., y*1.5 - uFase*.22)));
+  float perto = smoothstep(.10, .85, e)*(1. - .35*smoothstep(.85, 1.05, e));                     // no meio quase nada: ali falam o visor e a voz
+  vec3 c = uFrio*(larga*.14*(.35 + vivo) + fina*(.25 + larga)*.26*vivo)*perto*dentro;
+  // A borda é uma aura larga que respira, mais densa de um lado e rala do outro.
+  float pele = seda(e - .985 - .035*(n2 - .5), .075), sopro = exp(-max(e - .97, 0.)*7.)*smoothstep(.86, 1.0, e);
+  c += uFrio*(pele*(.035 + .12*vivo) + sopro*.060*(.4 + n1))*smoothstep(-1.06, -.80, y)*smoothstep(1.04, .86, y);
+  // Volume: luz fraca do alto, que dá corpo sem mostrar superfície.
+  c += uFrio*(.018 + .040*seda(arco - .10, .24)*(1. - e*.5) + .040*seda(maca, .17)*smoothstep(.10, .40, x) + .020*n2)*dentro*dentro;
+  // Faíscas que sobem pelas correntes.
+  vec2 q = vec2(veio, y*5. - uFase*.55); float k = acaso(floor(q) + 3.1); vec2 qf = fract(q) - .5; c += uLuz*step(.93, k)*exp(-dot(qf*vec2(5., 7.), qf*vec2(5., 7.))*9.)*.22*perto*dentro*(.4 + uPulso + uNivel);
+  float onda = exp(-pow((y - 1.5 + mod(uT*.30, 5.))*3.6, 2.)); c *= 1. + .9*onda + .8*uPulso + .20*uNivel;     // de tempos em tempos a energia passa por ela
+  // Visor: um só arco de luz, que nasce do nada nas pontas. O foco se move: é para onde ela olha. Piscar o apaga por um instante.
+  float foco = uMira.x*9., curva = y - (.175 + .10*x*x) - .010*(n1 - .5), some = smoothstep(.50, .04, x)*(1. - .85*uGesto.x), junto = exp(-pow((p.x - foco)*3.1, 2.));
+  float corre = seda(p.x - .46*sin(uFase*.42), .12)*clamp(uAmbar - .5, 0., 1.)*.8;                // pensando, uma luz vai e volta
+  c += (mix(uFrio, uLuz, .35 + .45*junto)*seda(curva, .0085 + uFino*.7 + .010*junto*clamp(uOlho, 0., 1.5))*(.30 + .75*junto + corre) + uFrio*seda(curva, .055)*(.16 + .20*junto) + uFrio*seda(curva, .17)*.055)*some*uOlho;
+  // Voz: um fio que ondula. Em silêncio, só um brilho.
+  float a = min(x/.29, 1.), cai = (1. - a*a)*(1. - a*a), av = a*12., nivel = mix(uNiveis[int(av)], uNiveis[int(av) + 1], fract(av)); float b = y + .485, alt = cai*nivel*.062;
+  // Dois fios que se cruzam: lembra uma onda de som, e não uma boca.
+  float w1 = b - alt*sin(p.x*38. - uT*8.), w2 = b + alt*sin(p.x*31. + uT*6.5), linhas = seda(w1, .0052 + uFino*.7) + seda(w2, .0052 + uFino*.7)*.55;
+  c += (mix(uFrio, uLuz, .30 + .4*nivel)*linhas*(.10 + .62*nivel) + uFrio*seda(b, .045 + alt)*(.05 + .22*nivel))*cai;
+  // Centro da testa: um ponto de luz difusa.
+  vec2 h = vec2(p.x, y - .64); float pulsa = .72 + .28*sin(uT*1.3) + uPulso + uNivel*.5; c += (mix(uFrio, uLuz, .7)*exp(-dot(h, h)*1500.)*.55 + uFrio*exp(-length(h)*13.)*.20)*pulsa;
+  cor = vec4(c*uBrilho, .22*dentro*dentro);                                                  // por trás dela o fundo ainda se adivinha
 }`;
 
 // Poeira de luz em volta.
@@ -111,15 +86,15 @@ void main(){
   f += arco(rr, a, .974, 95., 14., .019, 0.)*.30;
   f += arco(rr, a, .958, 62., 46., .0009, 1.)*.55 + arco(rr, a, .958, 158., 74., .0009, -1.5)*.5;
   f += arco(r, a, .905, -52., 206., .0006, -2.)*.36;
-  f += traco(r - .835, .0006)*.42;
-  f += traco(r - .775, .0008)*pica(a, 84., .62, 2.5)*.42;
-  f += traco(r - .700, .0012)*pica(a, 170., .40, -2.)*.36;
+  f += traco(r - .835, .0006)*.30;
+  f += traco(r - .775, .0008)*pica(a, 84., .62, 2.5)*.26;
+  f += traco(r - .700, .0012)*pica(a, 170., .40, -2.)*.16;
   f += arco(rr, a, 1.066, 3., 36., .0009, 1.2)*.55;
   f += traco(r - 1.23, .0004)*.13 + arco(r, a, 1.52, 100., 170., .0004, .5)*.09;
   f += arco(r, a, .803, 12., 24., .009, 0.)*pica(a, 200., .42, 0.)*.42;
   f += arco(r, a, .885, 196., 52., .0016, 3.)*pica(a, 210., .40, 3.)*.5;
   f += traco(v.y, .0006)*step(.79, abs(v.x))*step(abs(v.x), 1.285)*(abs(v.x) > 1.03 ? pica(v.x*G*360., 40., .5, 0.) : 1.)*.45;
-  f += traco(v.x, .0004)*step(.62, abs(v.y))*step(abs(v.y), 1.)*.20;
+  f += traco(v.x, .0004)*step(.86, abs(v.y))*step(abs(v.y), 1.)*.20;
   f += (mais(v, vec2(-1.285, 0.)) + mais(v, vec2(1.285, 0.)) + mais(v, vec2(-1.09, .098)) + mais(v, vec2(1.07, -.066)))*.8;
   f += (seg(v, vec2(-1.17, .375), vec2(-.56, .135)) + seg(v, vec2(.55, .165), vec2(.89, .352)))*.42;
   f += (seg(v, vec2(.73, -.392), vec2(1.13, -.535)) + seg(v, vec2(-.73, -.392), vec2(-1.26, -.49)))*.26;

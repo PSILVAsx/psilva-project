@@ -71,6 +71,10 @@ public sealed record ToolResult(bool Ok, string Speech)
     public string? Notes { get; init; }
     /// <summary>O que vale olhar em seguida, quando os números apontam um culpado: memória cheia pede a lista de quem a usa. Só serve para o cérebro investigar.</summary>
     public IReadOnlyList<ToolCall> Leads { get; init; } = [];
+    /// <summary>A partir daqui, tudo o que for dito vira anotação, até a pessoa encerrar.</summary>
+    public Meetings.IDictation? Dictation { get; init; }
+    /// <summary>O que fica na lembrança da conversa, quando a fala é só um resumo do que foi feito.</summary>
+    public string? Recall { get; init; }
     /// <summary>De onde veio <see cref="Notes"/>. Nulo: Wikipédia.</summary>
     public string? NotesFrom { get; init; }
     /// <summary>Em vez de falar, toca o som de concluído. Falar por cima da música só atrapalha.</summary>
@@ -79,6 +83,8 @@ public sealed record ToolResult(bool Ok, string Speech)
     public bool ForgetsTalk { get; init; }
     /// <summary>Nada guardado sobre o assunto: o cérebro pode responder com o que sabe do mundo.</summary>
     public bool AskMind { get; init; }
+    /// <summary>Fala de novo a última resposta.</summary>
+    public bool Repeats { get; init; }
     /// <summary>Encerra a conversa depois desta resposta (cancelar, esconder).</summary>
     public bool EndsConversation { get; init; }
 }

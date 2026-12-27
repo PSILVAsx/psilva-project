@@ -30,14 +30,18 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
     /// <summary>Só números, para descobrir por que não ouviu. Nunca o que foi dito.</summary>
     private void Note(string text) { if (_notes++ < 40) note?.Invoke("Escuta: " + text); }
 
-    public async Task<bool> WaitForWakeWordAsync(CancellationToken cancellation)
+    public Task<bool> WaitForWakeWordAsync(CancellationToken cancellation) => WaitAsync(false, cancellation);
+    public Task<bool> WaitForInterruptionAsync(CancellationToken cancellation) => WaitAsync(true, cancellation);
+
+    private async Task<bool> WaitAsync(bool sure, CancellationToken cancellation)
     {
         detector.Reset(); _recent.Clear(); _justWoken = false; float best = 0, loudest = 0; var frames = 0; var heard = false;
         while (true)
         {
+            // Antes do microfone: o botão funciona mesmo com ele desligado ou com defeito.
+            if (_called) { _called = false; _justWoken = true; detector.Settle(); _ = recognizers.WarmAsync(_language); return true; }
             var frame = await microphone.ReadAsync(cancellation);
             _recent.Add(frame); _loudener.Learn(frame); loudest = Math.Max(loudest, AudioFormat.Rms(frame));
-            if (_called) { _called = false; _justWoken = true; detector.Settle(); _ = recognizers.WarmAsync(_language); return true; }
             var signal = detector.Process(frame); best = Math.Max(best, detector.LastScore); heard |= detector.LastScore > 0;
             if (signal == WakeSignal.None)
             {
@@ -46,7 +50,7 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
                 continue;
             }
             Note($"nome {(signal == WakeSignal.Certain ? "certo" : "talvez")}, nota {detector.LastScore:0.00}, volume {loudest:0.0000}");
-            detector.Settle();
+            detector.Settle(); if (sure && signal != WakeSignal.Certain) continue;
             _ = recognizers.WarmAsync(_language);        // o pedido vem a seguir: o modelo de fala já começa a carregar
             _justWoken = true;
             // Com ela na tela, "talvez" já basta: ficar calada parece defeito. Escondida, só responde com certeza.
@@ -54,20 +58,26 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
         }
     }
 
-    public async Task<Utterance?> ListenAsync(TimeSpan silenceLimit, CancellationToken cancellation)
+    public Task<Utterance?> ListenAsync(TimeSpan silenceLimit, CancellationToken cancellation) => HearAsync(silenceLimit, false, cancellation);
+    public async Task<Utterance?> TakeDownAsync(TimeSpan silenceLimit, CancellationToken cancellation) => await HearAsync(silenceLimit, true, cancellation);
+
+    /// <param name="all">Anotando uma conversa: nada é descartado entre uma frase e outra, e o botão "Falar" encerra.</param>
+    private async Task<Utterance?> HearAsync(TimeSpan silenceLimit, bool all, CancellationToken cancellation)
     {
+        if (all) _justWoken = false;
         if (_justWoken && Interlocked.Exchange(ref _given, null) is { } given) { _justWoken = false; return new(given, Lang.Portuguese); }
         _vad ??= CreateVad();
         _vad.Reset();
         var audio = new List<float>();
         double waited = 0, silence = 0; var speaking = false;
         if (_justWoken) { var before = _loudener.Apply(_recent.Last((int)(_options.PreRoll * AudioFormat.Rate))); audio.AddRange(before); }
-        else microphone.Discard();                       // não ouvir o eco da própria resposta
+        else if (!all) microphone.Discard();                       // não ouvir o eco da própria resposta
         _justWoken = false;
         try
         {
             while (true)
             {
+                if (all && _called) return new("encerra a ata", Lang.Portuguese);
                 var frame = _loudener.Apply(await microphone.ReadAsync(cancellation));
                 level(AudioFormat.Loudness(frame));
                 _vad.AcceptWaveform(frame);

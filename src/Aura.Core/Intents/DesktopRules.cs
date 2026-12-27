@@ -22,14 +22,14 @@ public sealed partial class IntentRouter
         R("volume.mute", $@"^(?:desmut\w+|unmute|(?:volt|lig|devolv|ativ)\w* (?:com )?o (?:som|audio)|com som|tira do mudo|(?:turn on|restore) the sound|turn the sound (?:back )?on)(?: (?:o |the )?{Sound})?$", _ => Flag(false)),
         R("volume.read", @"^(?:(?:qual|quanto|quao|como|em quanto|what|how)\b.*)?\bvolume\b(?: (?:atual|esta|ta))*$"),
         R("volume.set", $@"^.*\b(?:{Sound}|aument\w+|abaix\w+|baix\w+|diminu\w+|sob[ea]|turn it|set it)\b.*$", m => Volume(m.Value)),
-        R("volume.change", $@"^(?:(?:um pouco |bem |muito |a (?:bit|little) )?(?:mais|menos) (?:alto|baixo|volume)|louder|quieter|(?:pode )?(?:aument|abaix|baix|diminu|reduz|sob|raise|lower|increase|decrease|turn)\w*\b(?: (?:ai|isso|it|up|down|o|a|the|{Sound}|musica|music|um|pouco|pouquinho|mais|muito|bastante|bem|bit|little|lot))*(?<n> (?:em|by|mais)? ?.+)?)$", m => m.Groups["n"].Success && SpokenNumber.In(m.Groups["n"].Value) is null ? null : Change(m.Value)),
+        R("volume.change", $@"^(?:(?:um pouco |bem |muito |a (?:bit|little) )?(?:mais|menos) (?:alto|baixo|volume)|louder|quieter|(?:pode )?(?:aument|abaix|baix|diminu|reduz|sob|raise|lower|increase|decrease|turn)\w*\b(?: (?:ai|isso|it|up|down|o|a|the|{Sound}|musica|music|um|pouco|pouquinho|mais|muito|bastante|bem|bit|little|lot))*(?<n> (?:em|by|mais)? ?.+)?)$", m => m.Groups["n"].Success && (SpokenNumber.In(m.Groups["n"].Value) is null || !m.Groups["n"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => SpokenNumber.In(w) is not null || w is "em" or "por" or "cento" or "by" or "mais" or "e" or "percent" or "pontos" or "points" or "para" or "pra" or "to")) ? null : Change(m.Value)),
 
         // ---- Mídia
         R("media.pause", $@"^(?:paus\w+|par[ae]|parar|stop|pause)(?: (?:a|o|the|ess[ae]|this))? {Song}$|^(?:paus[ae]|pausar|pause|da (?:um )?pause)$", _ => []),
         R("media.now", $@"^(?:que|qual|what) (?:e |is )?(?:(?:ess[ae]|a|this|the) )?{Song}\b.*$|^o que (?:e que )?(?:esta |ta )?(?:tocando|passando)(?: agora)?$|^what s playing(?: now)?$"),
         R("media.next", $@"^(?:proxim[ao]|next|skip|(?:pul|pass|avanc|troc|mud)\w*)(?: (?:a|o|de|ess[ae]|pr[ao]|para|the|this|to|proxim[ao]|next))*(?: (?:{Song}|one|uma))*$", m => m.Value.Contains(' ') || m.Value is "next" or "skip" or "proxima" or "pula" ? [] : null),
         R("media.previous", $@"^(?:(?:volt|toc|coloc|bot|go|play)\w* )?(?:(?:a|o|uma|pr[ao]|para|the|back|to|de) )*(?:{Song} )?(?:anterior|previous)(?: {Song}| one)?$|^volt\w* uma (?:musica|faixa)$|^go back (?:a|one) (?:song|track)$", _ => []),
-        R("media.play", $@"^(?:toc[ae]|toque|continu\w+|retom\w+|da play|play|resume|despaus\w+|unpause)(?: (?:a|o|the|uma))?(?: {Song})?(?: de novo| again)?$|^(?:volt|solt)\w* (?:com )?a {Song}$", _ => []),
+        R("media.play", $@"^(?:toc[ae]|toque|continu\w+|retom\w+|da play|play|resume|despaus\w+|unpause)(?: (?:a|o|the|uma))?(?: {Song})?(?: de novo| again)?(?<!^resume)$|^(?:volt|solt)\w* (?:com )?a {Song}$", _ => []),
 
         // ---- Janelas
         R("windows.desktop", @"^(?:(?:mostr|ir|vai|va|ver|abr|show|go)\w* )?(?:me |to |pr[ao] |para )*(?:a |the )?(?:area de trabalho|desktop)$|^minimi[sz]\w+ (?:tudo|tod[oa]s?(?: as janelas| os programas)?|everything|all(?: windows)?)$"),

@@ -10,7 +10,11 @@ using System.Text.Json.Nodes;
 namespace Aura.Brain;
 
 public sealed record ChatMessage(string Role, string Content);
-public sealed record ChatRequest(IReadOnlyList<ChatMessage> Messages, JsonNode Schema, bool Reason, int MaxTokens);
+public sealed record ChatRequest(IReadOnlyList<ChatMessage> Messages, JsonNode Schema, bool Reason, int MaxTokens)
+{
+    /// <summary>Um trabalho à parte, com instruções próprias: não ocupa o lugar das instruções de sempre no disco.</summary>
+    public bool Aside { get; init; }
+}
 
 /// <summary>Quem transforma mensagens em texto no formato pedido. Separado para os testes não precisarem do modelo.</summary>
 public interface ILanguageModel 
@@ -123,10 +127,10 @@ public sealed class LlamaServer : IDisposable
     public async Task<string> CompleteAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(request.Reason ? DeepPatience : Patience);
-        try { await PrepareAsync(request.Messages[0].Content, limit.Token); return await StreamAsync(request, partial, limit.Token); }
+        try { if (!request.Aside) await PrepareAsync(request.Messages[0].Content, limit.Token); return await StreamAsync(request, partial, limit.Token); }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { throw new TimeoutException("O cérebro demorou demais para responder."); }
         // Um raciocínio longo tira da memória o ponto de volta às instruções: o próximo pedido recomeça do arquivo.
-        finally { if (request.Reason) _ready = null; }
+        finally { if (request.Reason || request.Aside) _ready = null; }
     }
 
     private async Task<string> StreamAsync(ChatRequest request, Action<string>? partial, CancellationToken cancellation)

@@ -1,3 +1,4 @@
+using Aura.Core.Meetings;
 using System.Diagnostics;
 using Aura.Core;
 using Aura.Core.Assistant;
@@ -10,7 +11,7 @@ namespace Aura.Brain;
 /// O cérebro completo: instala se a pessoa quiser, abre só quando precisa e fecha depois de um tempo parado.
 /// Em espera ele não existe na memória.
 /// </summary>
-public sealed class LocalBrain : IMind, IDrafter, ILanguageModel, IDisposable
+public sealed class LocalBrain : IMind, IMinutesWriter, IDrafter, ILanguageModel, IDisposable
 {
     private readonly BrainStore _store; private readonly OnDemand<LlamaServer> _server; private readonly LocalMind _mind; private readonly Action<string> _log;
     private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full;
@@ -94,6 +95,14 @@ public sealed class LocalBrain : IMind, IDrafter, ILanguageModel, IDisposable
         _lastUse = _clock.GetUtcNow();
         try { return await _mind.ConcludeAsync(heard, findings, cancellation); }
         catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao concluir: " + e.Message); return null; }
+    }
+
+    public async Task<MinutesNotes?> DigestAsync(string transcript, string language, CancellationToken cancellation)
+    {
+        if (!_store.Installed || _store.Progress is not null) return null;
+        _lastUse = _clock.GetUtcNow(); _mind.Hush();
+        try { return await new Scribe(this).DigestAsync(transcript, language, cancellation); }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.Text.Json.JsonException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao resumir a ata: " + e.Message); return null; }
     }
 
     public ToolResult? Unavailable(string language) =>

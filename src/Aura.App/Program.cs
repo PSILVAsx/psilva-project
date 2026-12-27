@@ -41,7 +41,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
         _window = new AuraWindow(background, _settings); _window.Pressed += Press;
         _tray = new NotifyIcon { Text = "AURA", Icon = AuraIcon.Create(32), Visible = true };
         _tray.DoubleClick += (_, _) => _window.Open();
-        _openRequests = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => _window.Open(), null, -1, false);
+        _openRequests = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => _window.BeginInvoke(() => { _window.Open(); if (_aura is not null && !_connecting && !_mute.Checked) _aura.Listener.Call(); }), null, -1, false);
         // Abrir de novo é o que ativa: volta a iniciar com o Windows, se antes era assim.
         if (_settings.RestoreStartup) { Startup.Enabled = true; Settings.Change(s => s with { RestoreStartup = false }); }
         _tray.ContextMenuStrip = Menu();
@@ -53,6 +53,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
     /// <summary>Fica na central de avisos do Windows: quem estava longe do computador vê depois.</summary>
     void IShell.Notify(string title, string text) => _window.BeginInvoke(() => _tray.ShowBalloonTip(10_000, title, text, ToolTipIcon.None));
     void IShell.Connect(string service) => _window.BeginInvoke(() => ConnectWork(service));
+    void IShell.MuteMicrophone() => _window.BeginInvoke(() => _mute.Checked = true);
     void IShell.TurnOff() => _leaving = true;                 // fecha quando ela terminar de falar
 
     /// <summary>Fecha tudo e não volta com o Windows. Nada fica rodando; a tecla do atalho é do próprio Windows.</summary>
@@ -72,7 +73,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
             case "mic": _mute.Checked = !_mute.Checked; break;
             case "test": TestMicrophones(); break;
             case "talk": _mute.Checked = false; _aura?.Listener.Call(); break;
-            case "day" or "news" or "pc" when !_mute.Checked: _aura?.Listener.Call(Phrase(what)); break;
+            case "day" or "news" or "pc" when !_connecting: _aura?.Listener.Call(Phrase(what)); break;
         }
     }
     internal static string Phrase(string button) => button switch { "day" => "resumo do dia", "news" => "notícias do dia", _ => "como está o computador" };

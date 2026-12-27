@@ -27,11 +27,15 @@ public sealed class WasapiMicrophone : IMicrophone
     public static IReadOnlyList<(string Id, string Name)> Devices()
     {
         using var all = new MMDeviceEnumerator(); var found = new List<(string, string)>();
-        foreach (var d in all.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active)) using (d) found.Add((d.ID, d.FriendlyName));
+        foreach (var d in all.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active)) using (d) { string id; try { id = d.ID; } catch (System.Runtime.InteropServices.COMException) { continue; } found.Add((id, NameOf(d))); }
         return found;
     }
 
-    private volatile bool _flowing; private int _attempt;
+    // Um aparelho com o cadastro estragado não pode esconder os outros.
+    private static string NameOf(MMDevice d) { try { return d.FriendlyName; } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { return "Microfone sem nome"; } }
+
+    private volatile bool _flowing; private int _attempt; private long _checked; private string _trouble = "";
+    private static readonly float[] Silence = new float[AudioFormat.Frame];
     private MMDevice Pick(MMDeviceEnumerator devices)
     {
         // O escolhido pode estar desligado agora: usa os outros até ele voltar.
@@ -46,7 +50,8 @@ public sealed class WasapiMicrophone : IMicrophone
     {
         while (true)
         {
-            if (_muted) { await Task.Delay(300, cancellation); continue; }
+            // Desligado, entrega silêncio: quem estava ouvindo termina sozinho, em vez de ficar preso esperando som.
+            if (_muted) { await Task.Delay((int)(AudioFormat.FrameSeconds * 1000), cancellation); return [.. Silence]; }
             await Task.Run(Open, cancellation);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
             limit.CancelAfter(TimeSpan.FromSeconds(_flowing ? 3 : 8));        // fone sem fio demora a ligar o microfone
@@ -66,25 +71,33 @@ public sealed class WasapiMicrophone : IMicrophone
     {
         lock (_gate)
         {
-            if (_capture is not null) return;
+            if (_capture is not null && !Moved()) return;
             WasapiCapture? capture = null;
             try
             {
                 using var devices = new MMDeviceEnumerator();
-                var device = Pick(devices); if (_last != device.ID) { _last = device.ID; Log.Write("Microfone em uso: " + device.FriendlyName); }
+                var device = Pick(devices); if (_last != device.ID) { _last = device.ID; Log.Write("Microfone em uso: " + NameOf(device)); }
                 capture = new WasapiCapture(device, true, 40)
                 { WaveFormat = new WaveFormat(AudioFormat.Rate, 16, 1) };                       // o próprio Windows converte
-                capture.DataAvailable += (_, e) => Accept(e.Buffer, e.BytesRecorded);
+                capture.DataAvailable += (sender, e) => { if (_capture is null || _capture == sender) Accept(e.Buffer, e.BytesRecorded); };
                 capture.RecordingStopped += (sender, e) => { if (e.Exception is not null) Log.Write("Microfone parou: " + e.Exception.Message); Close((WasapiCapture?)sender); };   // só este: o aviso de um antigo não pode fechar o novo
-                capture.StartRecording();
+                Discard(); _filled = 0; capture.StartRecording(); _trouble = "";
             }
             catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidCastException or ArgumentException)
             {
-                Log.Write("O microfone não abriu: " + e.Message); _attempt++;
+                capture?.Dispose(); _attempt++; if (_trouble != e.Message) Log.Write("O microfone não abriu: " + (_trouble = e.Message));
                 throw new InvalidOperationException(e.HResult == unchecked((int)0x80070005) ? "O Windows está bloqueando o microfone. Libere em Configurações, Privacidade e segurança, Microfone, na opção dos aplicativos da área de trabalho." : "Não consegui usar o microfone. No meu menu, escolha Testar microfones.", e);
             }
-            _capture = capture; _filled = 0; _flowing = false;
+            _capture = capture; _flowing = false; _checked = Environment.TickCount64;
         }
+    }
+
+    /// <summary>A pessoa ligou um fone, ou o escolhido voltou: a cada dez segundos confere se ainda é o aparelho certo.</summary>
+    private bool Moved()
+    {
+        if (_attempt > 0 && _device.Length == 0 || Environment.TickCount64 - _checked < 10_000) return false; _checked = Environment.TickCount64;
+        try { using var devices = new MMDeviceEnumerator(); if (Pick(devices).ID == _last) return false; } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException) { return false; }
+        Close(); return true;
     }
 
     private void Accept(byte[] buffer, int bytes)
@@ -110,11 +123,13 @@ public sealed class WasapiSpeaker : ISpeaker
 {
     public async Task PlayAsync(float[] samples, int rate, Action<double>? level, CancellationToken cancellation)
     {
-        using var output = new WasapiOut(AudioClientShareMode.Shared, 60);
+        // O texto do Windows aqui é "Element not found": não diz nada a ninguém.
+        static InvalidOperationException Silent(Exception e) { Log.Write("Sem saída de som: " + e.Message); return new("Não consegui usar a saída de som. Confira se há caixa ou fone ligado no Windows.", e); }
+        WasapiOut opened; try { opened = new WasapiOut(AudioClientShareMode.Shared, 60); } catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException) { throw Silent(e); }
+        using var output = opened;
         var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        output.PlaybackStopped += (_, e) => { if (e.Exception is null) ended.TrySetResult(); else ended.TrySetException(e.Exception); };
-        output.Init(new Samples(samples, rate, level));
-        output.Play();
+        output.PlaybackStopped += (_, e) => { if (e.Exception is null) ended.TrySetResult(); else ended.TrySetException(Silent(e.Exception)); };
+        try { output.Init(new Samples(samples, rate, level)); output.Play(); } catch (System.Runtime.InteropServices.COMException e) { throw Silent(e); }
         using var stop = cancellation.Register(output.Stop);
         await ended.Task;
         cancellation.ThrowIfCancellationRequested();

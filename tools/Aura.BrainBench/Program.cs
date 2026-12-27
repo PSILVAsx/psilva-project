@@ -157,6 +157,29 @@ if (part == "diagramas")
     }
     return;
 }
+// Conversas inteiras, nunca usadas para ajuste: cada linha depende das anteriores. Para ler e julgar.
+if (part == "papo")
+{
+    string[][] chats =
+    [
+        ["tô com um problema aqui no time, o pessoal não atualiza as tarefas", "já falei na daily umas três vezes e não adianta", "tá, e se eu fizer isso só com os dois que mais esquecem", "beleza, escreve uma mensagem curta pra eu mandar pra eles", "deixa mais leve, tá muito formal"],
+        ["preciso estimar um projeto novo mas o cliente não sabe direito o que quer", "são uns quatro meses e três desenvolvedores", "e se ele insistir num preço fechado", "resume o que a gente combinou até agora"],
+        ["me conta uma curiosidade", "sério? por quê", "outra", "qual foi a primeira que você contou"],
+        ["qual a diferença entre risco e impedimento", "me dá um exemplo de cada um no projeto de um aplicativo de banco", "e o segundo, como eu resolvo"],
+        ["to pensando em estudar inglês, o que cê acha", "tenho só meia hora por dia", "me faz uma pergunta em inglês então pra treinar", "I usually wake up at seven and drink coffee"],
+        ["quantos dias faltam pro fim do ano", "e pro carnaval", "que dia da semana cai o natal do ano que vem"],
+    ];
+    foreach (var chat in chats.Where((c, i) => args.ElementAtOrDefault(3) is not { } f || f.Split('|').Any(x => x == (i + 1).ToString())))
+    {
+        mind.ForgetTalk(); Console.WriteLine("----");
+        foreach (var said in chat)
+        {
+            await Ask(said); Console.WriteLine($"{first,5:0.0}s P: {said}\n        A: {probe.All[^1]}");
+            using var j = System.Text.Json.JsonDocument.Parse(probe.All[^1]); if (j.RootElement.TryGetProperty("speech", out var s)) mind.Remember(said, s.GetString()!); else mind.Remember(said, "Feito.");
+        }
+    }
+    return;
+}
 var chosen = part switch { "rota" => routes, "novos" => fresh, "conselho" => advice, "mundo" => world, "livre" => free, "cuidar" => care, "trabalho" => work, "investiga" => investigate, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
 if (part is "rota" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga")

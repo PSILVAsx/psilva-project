@@ -103,4 +103,6 @@ public interface IShell
     void Notify(string title, string text) { }
     /// <summary>Abre a janela para colar a chave de um serviço ("trello" ou "jira").</summary>
     void Connect(string service) { }
+    /// <summary>Solta o microfone de verdade. Só um clique religa: sem ouvir, não há como pedir por voz.</summary>
+    void MuteMicrophone() { }
 }

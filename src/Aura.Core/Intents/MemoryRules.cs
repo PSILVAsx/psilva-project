@@ -15,7 +15,7 @@ public sealed partial class IntentRouter
         // Guardar. "Me lembra de..." é lembrete com hora, não memória: fica de fora.
         R("memory.save", $@"^(?:{Note}) (?:(?:ai|mais|como|a|o|uma|um|nova|novo|essa|esse|esta|este|the|an|this|as|new) )*(?<k>{Kinds_})(?: d[oe]ste projeto| do projeto| no projeto)?(?: de que| que| that)? (?<t>.+)$", m => Save(m)),
         R("memory.save", $@"^(?:lembr[ae](?: se)?|nao (?:se )?esquec[ae]|{Note}|remember|don t forget)(?: ai| isso)*(?: de)? (?:que|that) (?!(?:horas?|dia|mes|ano)\b)(?<t>.+)$", m => Save(m)),
-        R("memory.save", @"^(?:anot[ae]|note)(?: ai| isso| ai isso| down)? (?<t>.+)$", m => Save(m)),
+        R("memory.save", @"^(?:anot[ae]|note)(?: ai| isso| ai isso| down)? (?!(?:ai )?(?:uma|um) (?:ideia|coisa|negocio|recado)$|(?:a|this) (?:thing|note)$)(?<t>.+)$", m => Save(m)),
         R("memory.save", @"^(?<t>(?:pode )?(?:me cham[ae]|me chamar) de .+|call me .+)$", m => new() { ["text"] = m.Groups["t"].Value, ["kind"] = MemoryKind.Preference }),
         // Contou uma decisão, mas não mandou guardar: ela pergunta.
         R("memory.suggest", @"^(?:(?:nos |a gente |o time |a equipe )?(?:decidimos|decidiu|combinamos|combinou|ficou decidido|foi decidido|ficou combinado)|(?:we |the team )decided)(?: hoje| agora)? (?:que|that) (?<t>.+)$", m => new() { ["text"] = m.Groups["t"].Value, ["kind"] = MemoryKind.Decision }),
@@ -64,8 +64,8 @@ public sealed partial class IntentRouter
     {
         if (call.Tool.StartsWith("diagram.", StringComparison.Ordinal)) return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "text" or "at" or "name" ? Slice(said, (string)a.Value) : a.Value) };
         if (call.Tool.StartsWith("work.", StringComparison.Ordinal)) return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "title" or "which" or "to" or "place" ? Slice(said, (string)a.Value) : a.Value) };
-        if (call.Tool.StartsWith("map.", StringComparison.Ordinal) || call.Tool.StartsWith("weather.", StringComparison.Ordinal) || call.Tool == "web.lookup")
-            return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "place" or "what" or "to" or "from" or "query" ? Slice(said, (string)a.Value) : a.Value) };
+        if (call.Tool.StartsWith("map.", StringComparison.Ordinal) || call.Tool.StartsWith("weather.", StringComparison.Ordinal) || call.Tool is "web.lookup" or "world.time" or "minutes.start" or "focus.start")
+            return call with { Arguments = call.Arguments.ToDictionary(a => a.Key, a => a.Value is string v && a.Key is "place" or "what" or "to" or "from" or "query" or "title" or "on" ? Slice(said, (string)a.Value) : a.Value) };
         if (!call.Tool.StartsWith("memory.", StringComparison.Ordinal) && !call.Tool.StartsWith("project.", StringComparison.Ordinal)) return call;
         var exact = new Dictionary<string, object>(call.Arguments);
         foreach (var key in new[] { "text", "name", "about" }) if (exact.TryGetValue(key, out var v)) exact[key] = AsSaid(said, (string)v);

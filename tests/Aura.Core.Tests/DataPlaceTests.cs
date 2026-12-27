@@ -28,4 +28,12 @@ public sealed class DataPlaceTests : IDisposable
         Assert.Throws<IOException>(() => DataPlace.Move(At("velha"), At("velha", "dentro"))); Assert.Throws<IOException>(() => DataPlace.Move(At("velha"), _root));
         using var stop = new CancellationTokenSource(); stop.Cancel(); Assert.Throws<OperationCanceledException>(() => DataPlace.Move(At("velha"), At("outra"), stop.Token)); Assert.True(File.Exists(At("velha", "aura.db"))); Assert.False(Directory.Exists(At("outra")));
     }
+
+    [Fact]
+    public void FollowsTheProgramWhenItsFolderIsRenamed()
+    {
+        Assert.Equal(At("velha"), DataPlace.Still(At("velha"), At("programa"))); Assert.Null(DataPlace.Still(null, At("programa")));
+        Assert.Null(DataPlace.Still(At("sumiu"), At("programa"))); Directory.CreateDirectory(At("programa", "dados")); Assert.Null(DataPlace.Still(At("sumiu"), At("programa")));
+        File.WriteAllText(At("programa", "dados", "aura.db"), "memórias"); Assert.Equal(At("programa", "dados"), DataPlace.Still(At("sumiu"), At("programa")));
+    }
 }
