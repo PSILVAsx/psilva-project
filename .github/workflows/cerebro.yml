@@ -2,7 +2,7 @@
 name: Cérebro
 on:
   push:
-    paths: ['src/Aura.Brain/**', '.github/workflows/cerebro.yml']
+    paths: ['src/Aura.Brain/**', 'src/Aura.App/Exam.cs', 'src/Aura.App/SelfTest.cs', '.github/workflows/cerebro.yml']
   workflow_dispatch:
 permissions:
   contents: read
