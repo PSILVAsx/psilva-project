@@ -58,7 +58,7 @@ Isso não treina o modelo: são expressões suas, guardadas no seu computador.
 - motores e cérebros de versões anteriores, depois que o novo está pronto;
 - cópias da tela, quando passam de 100 MB.
 
-Um minuto depois de abrir pela primeira vez, ela pede ao próprio Windows para comprimir o programa e o motor do cérebro (`compact /exe:lzx`, em discos NTFS). Os arquivos funcionam igual e ocupam menos. Seus dados não são tocados.
+Um minuto depois de abrir pela primeira vez, ela pede ao próprio Windows para comprimir o programa e o motor do cérebro (`compact /exe:lzx`, em discos NTFS). Os arquivos funcionam igual e ocupam menos: em um teste no Windows, 33 MB viraram 12. Nem todo disco aceita; quando não aceita, nada muda. Seus dados não são tocados.
 
 Do motor do cérebro, ficam só as peças que o seu processador usa: uns 41 MB em vez de 61.
 
