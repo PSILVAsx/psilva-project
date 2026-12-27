@@ -26,6 +26,20 @@ public class MindTests
     [InlineData("o que diz a planilha de custos", "from file")] [InlineData("esse texto que eu copiei está claro", "from copied")] [InlineData("apareceu um erro aqui", "from screen")] [InlineData("comecei o PORT-12", "work.move")]
     public void RemindsItOfWhatItCanSee(string said, string note) => Assert.Contains(note, Able.For(said, [new("document.read", "", Risk.ReadOnly), new("work.move", "", Risk.Sensitive)]));
 
+    [Theory]
+    [InlineData("um bastão e uma bola custam cento e dez reais juntos, e o bastão custa cem a mais que a bola, quanto custa a bola", "use think")] [InlineData("não abre o Chrome, abre o Edge", "por último")] [InlineData("abaixa o volume, não, espera, aumenta", "por último")]
+    [InlineData("quanto é dois mais dois", "")] [InlineData("não quero mais o Discord", "")] [InlineData("me lembra às nove de ligar", "")]
+    public void PointsAtReasoningAndAtTheLastWord(string said, string note) { var got = Able.For(said, Tools); if (note.Length == 0) Assert.Equal("", got); else Assert.Contains(note, got); }
+
+    [Fact]
+    public async Task ASumThatIsNotASumIsThoughtThrough()
+    {
+        ToolDefinition[] with = [.. Tools, new("math.calc", "conta", Risk.ReadOnly) { Parameters = [new("expression", "conta") { Required = true }] }];
+        var m = new Model("""{"tool":"math.calc","expression":"x + (x + 100) = 110"}""", """{"tool":"answer","speech":"A bola custa cinco reais.","title":"","points":[]}""");
+        var t = await new LocalMind(m, () => with, Time).ThinkAsync(new("quanto custa a bola", "pt"), _ => { }, default);
+        Assert.Equal("A bola custa cinco reais.", t.Answer!.Speech); Assert.True(m.Seen[1].Reason);
+    }
+
     [Fact]
     public void RemindsOnlyWhenTheSubjectComesUpAndTheActionExists() { Assert.Equal("", Able.For("me conta uma piada", [new("document.read", "", Risk.ReadOnly)])); Assert.Equal("", Able.For("o que diz a planilha", Tools)); }
 

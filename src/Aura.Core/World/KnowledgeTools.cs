@@ -24,7 +24,7 @@ public static partial class KnowledgeTools
             };
         }, ct));
 
-        yield return new DelegateTool(new("math.calc", "fazer uma conta exata: soma, porcentagem, divisão, potência", Risk.ReadOnly)
+        yield return new DelegateTool(new("math.calc", "fazer uma conta exata quando a pessoa já diz os números e a operação: soma, porcentagem, divisão, potência; problema com enredo ou estimativa de prazo é think", Risk.ReadOnly)
         { Parameters = [new("expression", "só números, ponto decimal, + - * / ^ % e parênteses; 15% de 80 é 80*15/100") { Required = true, MaxLength = 120 }] }, c =>
         {
             if (Calculator.Solve(c.Text("expression")!) is not { } v) return new(false, c.Say("Não consegui fazer essa conta. Diga os números de outro jeito.", "I couldn't work that out. Say the numbers another way."));

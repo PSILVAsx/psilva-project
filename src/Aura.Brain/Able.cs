@@ -15,13 +15,17 @@ internal static partial class Able
         (Screen(), "document.read", "Você consegue ler o que está na tela dela agora: document.read com from screen. Mensagem, aviso ou erro que apareceu está na tela. Não peça para ela ditar."),
         (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
         (Item(), "work.move", "Item com código é do quadro de trabalho. Se ela conta que começou, terminou ou travou nele, use work.move; se pergunta, use work.show."),
+        (Mine(), "document.read", "Números da empresa dela não estão na internet nem na sua cabeça. Se não estão no que você guardou, diga que não tem esse dado e ofereça ler uma planilha ou documento."),
         (Board(), "work.advise", "Mostrar cartões é work.show. Riscos, prazo, prioridade ou o que dizer sobre o quadro é análise: work.advise."),
     ];
 
     /// <returns>Texto para juntar ao pedido, ou vazio.</returns>
     internal static string For(string said, IReadOnlyCollection<ToolDefinition> usable)
     {
-        var notes = Notes.Where(n => n.About.IsMatch(said) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note).ToArray();
+        var story = Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 11;
+        var notes = Notes.Where(n => n.About.IsMatch(said) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note)
+            .Concat(story ? ["É um problema para raciocinar, e a primeira conta que vem à cabeça costuma estar errada: use think, a não ser que seja uma ordem ou uma conta direta."] : [])
+            .Concat(Mended().IsMatch(said) ? ["A pessoa se corrigiu ou disse o que não quer: vale só o que ela quer por último."] : []).ToArray();
         return notes.Length == 0 ? "" : $"\n[{string.Join(" ", notes)}]";
     }
 
@@ -29,6 +33,10 @@ internal static partial class Able
     [GeneratedRegex(@"\b(?:copi(?:ei|ado|ada|ados|adas|amos)|área de transferência|copied|clipboard)\b", Loose)] private static partial Regex Copied();
     [GeneratedRegex(@"\b(?:na|nessa|dessa|minha|esta|essa|my|the) (?:tela|janela|screen|window)\b|\b(?:mensagem|erro|aviso|alerta|pop-?up|message|error|warning)\b.*\b(?:aqui|apareceu|aparecendo|abriu|surgiu|here|popped|showed)\b|\b(?:apareceu|surgiu|abriu)\b.*\b(?:mensagem|erro|aviso|alerta)\b", Loose)] private static partial Regex Screen();
     [GeneratedRegex(@"\b(?:pdf|word|excel|planilhas?|documentos?|arquivos?|contratos?|relatórios?|recibos?|notas? fisca(?:l|is)|boletos?|apresentaç(?:ão|ões)|slides?|currículos?|propostas?|fotos?|prints?|apostilas?|atas?|spreadsheet|document|contract|receipt|report|file)\b", Loose)] private static partial Regex File();
+    [GeneratedRegex(@"\b(?:faturamento|receita|lucro|vendas|vendemos|faturamos|clientes a gente|(?:minha|nossa|da) empresa|nossos clientes|our (?:revenue|sales|customers))\b", Loose)] private static partial Regex Mine();
+    [GeneratedRegex(@"\d+(?:[.,]\d+)?|\b(?:dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quinhentos|mil|metade|dobro|triplo|terço)\b", Loose)] private static partial Regex Quantity();
+    [GeneratedRegex(@"\b(?:quant[oa]s?|em que dia|quando|qual|quem|certo|vai levar|how (?:many|much|long))\b", Loose)] private static partial Regex Amount();
+    [GeneratedRegex(@"\bnão\b[^,.;]{0,30}[,;] *(?:abre|abra|instala|coloca|põe|bota|fecha|toca|aumenta|abaixa|deixa|é|quero)\b|,\s*(?:não|espera|pera|peraí|ops|quer dizer|ou melhor|na verdade|aliás)\s*,|\b(?:quer dizer|ou melhor|I mean|no wait)\b", Loose)] private static partial Regex Mended();
     [GeneratedRegex(@"\b[A-Z][A-Z0-9]{1,9}-\d{1,6}\b", RegexOptions.CultureInvariant)] private static partial Regex Item();
-    [GeneratedRegex(@"\b(?:quadro|sprint|backlog|trello|jira|board)\b", Loose)] private static partial Regex Board();
+    [GeneratedRegex(@"\b(?:quadro|cartões|trello|jira|board)\b", Loose)] private static partial Regex Board();
 }

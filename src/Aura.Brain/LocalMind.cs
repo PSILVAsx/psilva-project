@@ -1,3 +1,4 @@
+using Aura.Core.World;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -121,6 +122,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && Offers(SpeechFlow.Speech(soFar).Text, usable); if (!held) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
             if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && Offers(only.Speech, usable)))
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + DoIt)] }, flow.Feed, flow.Token), heard.Language, usable);
+            // Quando a "conta" veio com letras ou texto, o pedido era para raciocinar, não para a calculadora.
+            if (read.Thought.Call is { Tool: "math.calc" } sum && Calculator.Solve(sum.Arguments.GetValueOrDefault("expression") as string ?? "") is null) read = (read.Thought, true);
             if (read.Deep)
             {
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
@@ -179,6 +182,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             if (_talk.Count > 0 && RefersBack(heard.Text))
                 before += $"[O pedido abaixo é sobre a sua última resposta, que foi:\n{_talk[^1].Answered}{(_shown is { } shown && shown.Said == _talk[^1].Said ? "\nNa tela:\n" + shown.Text : "")}]\n";
         }
+        // "E com dois times?" sozinho não quer dizer nada: os cérebros menores escolhiam uma ação qualquer.
+        lock (_gate) if (_talk.Count > 0 && before.Length == 0 && Follows().IsMatch(heard.Text)) after += "\n[Continua a conversa acima: junte com o que a pessoa já contou e responda.]";
         // Com um documento aberto, "e qual é o prazo?" costuma ser sobre ele.
         lock (_gate) if (_document is { } doc && clock.GetUtcNow() - doc.At < Forget) before = $"[Você leu há pouco o documento \"{doc.Title}\". Pergunta sobre o que está nele: use document.read, sem name.]\n" + before;
         // A hora vai no fim para o começo do texto não mudar: o motor reaproveita o que já leu.
@@ -209,6 +214,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     internal static bool Continues(string said) => Continuing().IsMatch(said);
     [GeneratedRegex(@"^(?:e|and)\s+(?!(?:amanhã|hoje|tomorrow|today)\b)|\b(?:del[ea]s|dess[ea]s|of them|of those)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Continuing();
+
+    [GeneratedRegex(@"^(?:e|então|e então|mas|daí|aí|nesse caso|se eu|and|so|then)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Follows();
 
     /// <summary>Quer que algo saia: abrir seria o contrário. O modelo abria o navegador em "some com o navegador".</summary>
     internal static bool Dismisses(string said) => !Several(said) && Leaving().IsMatch(said);
@@ -263,6 +271,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         - Priorização: compare valor para o usuário, urgência, risco reduzido e esforço. Diga o que fica de fora e por quê.
         - Riscos: probabilidade, impacto, sinal de alerta, ação e responsável.
         - Sprint: um objetivo só, capacidade real da equipe, dependências, definição de pronto. Mudança no meio troca escopo, não estica prazo.
+        - Conta com enredo: escreva a relação entre os números, resolva passo a passo e confira o resultado com o que foi dito. Prazo não cai na mesma proporção em que entra gente. Sprint conta inteira.
         - Decisão: opções, critério, recomendação e o que faria você mudar de ideia.
         Aproveite a capacidade que sobra: diga também o que dá para fazer junto, em versão menor, sem arriscar o principal.
         Em "points", traga o plano concreto: o que fazer, em que ordem, com que critério de pronto, e o que fica de fora. Não repita ali o que já foi falado.
