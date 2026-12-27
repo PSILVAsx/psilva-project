@@ -20,13 +20,19 @@ internal static partial class Able
     ];
 
     /// <summary>O assunto é algo que ela lê: um arquivo, o que foi copiado ou a tela.</summary>
-    internal static bool Reads(string said) => Copied().IsMatch(said) || Screen().IsMatch(said) || File().IsMatch(said);
+    internal static bool Reads(string said) => Copied().IsMatch(said) || Screen().IsMatch(said) || File().IsMatch(said) && !General(said);
+
+    /// <summary>
+    /// "Vale a pena assinar um contrato sem multa?" fala de contratos em geral, e não de um arquivo dela. Sem isto, bastava a palavra para a Aura
+    /// sair procurando arquivo. É dela quando vem com "o", "meu", "aquele", ou quando pede para achar, abrir ou ler.
+    /// </summary>
+    internal static bool General(string said) => LocalMind.HowTo(said) || File().IsMatch(said) && !Hers().IsMatch(said) && !Copied().IsMatch(said) && !Screen().IsMatch(said);
 
     /// <returns>Texto para juntar ao pedido, ou vazio.</returns>
     internal static string For(string said, IReadOnlyCollection<ToolDefinition> usable)
     {
         var story = Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 11;
-        var notes = Notes.Where(n => n.About.IsMatch(said) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note)
+        var notes = Notes.Where(n => n.About.IsMatch(said) && !(n.Note.Contains("abrir e ler arquivos", StringComparison.Ordinal) && General(said)) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note)
             .Concat(story ? ["É um problema para raciocinar, e a primeira conta que vem à cabeça costuma estar errada: use think, a não ser que seja uma ordem ou uma conta direta."] : [])
             .Concat(Mended().IsMatch(said) ? ["A pessoa se corrigiu ou disse o que não quer: vale só o que ela quer por último. É um pedido para você: não use ignore."] : []).ToArray();
         return notes.Length == 0 ? "" : $"\n[{string.Join(" ", notes)}]";
@@ -36,6 +42,7 @@ internal static partial class Able
     [GeneratedRegex(@"\b(?:copi(?:ei|ado|ada|ados|adas|amos)|área de transferência|copied|clipboard)\b", Loose)] private static partial Regex Copied();
     [GeneratedRegex(@"\b(?:na|nessa|dessa|minha|esta|essa|my|the) (?:tela|janela|screen|window)\b|\b(?:mensagem|erro|aviso|alerta|pop-?up|message|error|warning)\b.*\b(?:aqui|apareceu|aparecendo|abriu|surgiu|here|popped|showed)\b|\b(?:apareceu|surgiu|abriu)\b.*\b(?:mensagem|erro|aviso|alerta)\b", Loose)] private static partial Regex Screen();
     [GeneratedRegex(@"\b(?:pdf|word|excel|planilhas?|documentos?|arquivos?|contratos?|relatórios?|recibos?|notas? fisca(?:l|is)|boletos?|apresentaç(?:ão|ões)|slides?|currículos?|propostas?|fotos?|prints?|apostilas?|atas?|spreadsheet|document|contract|receipt|report|file)\b", Loose)] private static partial Regex File();
+    [GeneratedRegex(@"\b(?:[oa]s?|n[oa]s?|d[oa]s?|ao|pel[oa]|meus?|minhas?|noss[oa]s?|ess[ea]s?|est[ea]s?|aquel[ea]s?|ness[ea]s?|dess[ea]s?|nest[ea]s?|dest[ea]s?|naquel[ea]s?|daquel[ea]s?|algu(?:m|ma|ns|mas)|quais|quant[oa]s|último|última|the|my|our|this|that|any)(?: (?:último|última|novo|nova|mesm[oa]|last|new))? (?:pdf|word|excel|planilhas?|documentos?|arquivos?|contratos?|relatórios?|recibos?|notas? fisca|boletos?|apresentaç|slides?|currículos?|propostas?|fotos?|prints?|apostilas?|atas?|spreadsheet|document|contract|receipt|report|file)|\b(?:cadê|onde|ach[aeo]|achar|procur\w+|busc\w+|encontr\w+|localiz\w+|abr[aei]|abrir|l[eê]|leia|ler|resum\w+|olh\w+|traduz\w*|baixei|recebi|salvei|guardei|mandaram|find|open|read|summari\w+|where|downloaded|received|saved)\b", Loose)] private static partial Regex Hers();
     [GeneratedRegex(@"\b(?:faturamento|receita|lucro|vendas|vendemos|faturamos|clientes a gente|(?:minha|nossa|da) empresa|nossos clientes|our (?:revenue|sales|customers))\b", Loose)] private static partial Regex Mine();
     [GeneratedRegex(@"\d+(?:[.,]\d+)?|\b(?:dois|duas|três|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quinhentos|mil|metade|dobro|triplo|terço)\b", Loose)] private static partial Regex Quantity();
     [GeneratedRegex(@"\b(?:quant[oa]s?|em que dia|quando|qual|quem|certo|vai levar|how (?:many|much|long))\b", Loose)] private static partial Regex Amount();

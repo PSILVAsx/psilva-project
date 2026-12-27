@@ -57,6 +57,11 @@ public class MindTests
     [InlineData("microsoft.disconnect", "abre o Outlook pra mim", true, true)] [InlineData("gmail.disconnect", "não quero mais que você veja o meu Gmail", true, false)] [InlineData("mail.list", "tenho e-mail novo", true, false)] [InlineData("microsoft.connect", "a Marina falou comigo no Teams", true, false)]
     public void AccountsOnlyChangeWhenAsked(string tool, string said, bool linked, bool hidden) => Assert.Equal(hidden, LocalMind.Misplaced(tool, said, linked ? [new("mail.list", "ver e-mails", Risk.Network)] : []));
 
+    [Theory]
+    [InlineData("vale a pena assinar um contrato sem multa", true)] [InlineData("qual a diferença entre relatório e ata", true)] [InlineData("tirei uma foto linda hoje na praia", true)] [InlineData("contrato por tempo determinado tem aviso prévio", true)]
+    [InlineData("quanto deu a foto do recibo do mercado", false)] [InlineData("resume contrato do fornecedor", false)] [InlineData("me mostra um pdf que baixei ontem", false)] [InlineData("tem algum contrato vencendo", false)] [InlineData("qual o valor da última nota fiscal", false)] [InlineData("que horas são", false)]
+    public void TellsHerFilesFromTheSubject(string said, bool general) => Assert.Equal(general, Able.General(said));
+
     [Fact]
     public void HelpingToWriteIsWriting() => Assert.True(LocalMind.Promises("me ajuda a escrever um e-mail cobrando o fornecedor", "Vou redigir um e-mail firme. Preciso que você me diga o nome."));
 
