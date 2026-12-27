@@ -1,6 +1,6 @@
 # Primeiro teste no seu PC
 
-Reserve uns 40 minutos; a maior parte é download. Você precisa de microfone, caixa de som e 7 GB livres.
+Reserve uns 40 minutos; a maior parte é download. Você precisa de microfone, caixa de som e 12 GB livres no disco. Desses, uns 6 ficam ocupados; o resto é folga que ela exige para o Windows.
 
 ## 1. Instalar
 

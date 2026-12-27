@@ -112,6 +112,7 @@ internal static class SelfTest
         if (args.Contains("--modelos") || args.Contains("--cerebro"))
             Step("Medição", () =>
             {
+                if (!Composition.Models.IsInstalled(ModelStore.HearPortuguese)) Composition.Models.InstallAsync(ModelStore.HearPortuguese, null, default).GetAwaiter().GetResult();
                 using var aura = new Composition(new Settings(), new Maps(), new Silent()); var report = Task.Run(() => new Exam(aura, _ => { }).RunAsync(listen: false, default)).GetAwaiter().GetResult();
                 if (report.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("o relatório leva o nome da pessoa");
                 if (args.Contains("--cerebro") && !report.Contains("volume.set", StringComparison.Ordinal)) throw new InvalidDataException(report);
