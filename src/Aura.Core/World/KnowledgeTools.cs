@@ -16,7 +16,7 @@ public static partial class KnowledgeTools
         {
             var query = c.Text("query")!; var found = await SearchAsync(web, c.Language == Lang.English ? Sites.WikiEn : Sites.WikiPt, query, ct);
             if (found.Count == 0 && c.Language != Lang.English) found = await SearchAsync(web, Sites.WikiEn, query, ct);
-            if (found.Count == 0) return new(false, c.Say($"Não achei nada sobre {query} na Wikipédia.", $"I found nothing about {query} on Wikipedia."));
+            if (found.Count == 0) return new(!c.Heard, c.Say($"Não achei nada sobre {query} na Wikipédia.", $"I found nothing about {query} on Wikipedia.")) { Notes = c.Heard ? null : "" };
             return new(true, Sentences(found[0].Text, 2))
             {
                 Notes = string.Join("\n\n", found.Select(f => $"{f.Title}: {f.Text}")),

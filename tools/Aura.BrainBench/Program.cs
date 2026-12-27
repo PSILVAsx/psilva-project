@@ -14,7 +14,7 @@ using Aura.Core.World;
 ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 {
     InterfaceTools.Create(null!, null!, null!, null!, null!, TimeProvider.System), GuardianTools.Create(null!), DesktopTools.Sound(null!), DesktopTools.Media(null!), DesktopTools.Programs(null!, null!),
-    DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new WorldTools(null!, null!, null!, null!, null!).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System),
+    DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new WorldTools(null!, null!, null!, null!, null!).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(),
 }.SelectMany(t => t).Select(t => t.Definition)];
 (string Said, string Want)[] routes =
 [
@@ -46,6 +46,15 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     ("queria comer uma pizza aqui perto", "map.near"), ("em que país fica Zagreb", "map.show|web.lookup|answer"), ("dá pra ir de carro de Santos até Curitiba em quanto tempo", "map.route"), ("será que preciso de casaco amanhã em Porto Alegre", "weather.now"),
     ("quem inventou o telefone", "web.lookup"), ("quando nasceu Santos Dumont", "web.lookup"), ("quanto dá dezessete por cento de três mil e duzentos", "math.calc"), ("coloca o Spotify pra tocar e deixa o som em trinta por cento", "plan"),
     ("fecha o Chrome, limpa a tela e me mostra Paris", "plan"), ("bota uma pausa na música e abre as configurações do bluetooth", "plan"), ("aumenta um pouco o som e me mostra um restaurante japonês em Pinheiros", "plan"), ("qual a diferença entre scrum e kanban", "answer|think"), ("queria ver o processo de reembolso num desenho", "diagram.draw"), ("me dá uma ideia de presente pra minha mãe", "answer"), ("quanto está o bitcoin", "answer"),
+];
+// Conversa de verdade: frases soltas que antes caíam em uma regra por causa de uma palavra.
+(string Said, string Want)[] free =
+[
+    ("o projeto está lento, o que eu faço", "answer|think"), ("tive um problema com o cliente hoje", "answer|think|memory.suggest"), ("qual a temperatura ideal para assar um bolo", "answer|web.lookup"), ("como está o desempenho do meu time no sistema novo", "answer|think|project.summary|memory.recall"),
+    ("explica o que é um processo seletivo", "answer|web.lookup"), ("minha memória está ruim, o que eu posso comer", "answer|think"), ("abre uma exceção para esse cliente", "answer|think|ignore"), ("fecha o contrato ou espero mais um pouco", "answer|think"),
+    ("procura um jeito de dizer não ao cliente", "answer|think"), ("onde fica a responsabilidade do scrum master", "answer|web.lookup|think"), ("como chegar a um acordo com o time", "answer|think"), ("estou cansado hoje", "answer"), ("me conta uma piada", "answer"),
+    ("me atualiza do que rolou no Brasil hoje", "news.today"), ("saiu alguma coisa nova sobre inteligência artificial", "news.today"), ("abaixa um tiquinho isso aí que o bebê dormiu", "volume.change|volume.set|volume.mute"), ("cadê aquela planilha de custos que eu mexi ontem", "files.find"), ("esse negócio está comendo minha memória toda, quem é", "system.processes"), ("some com o navegador", "windows.close"), ("me leva daqui até a Avenida Paulista", "map.route"),
+    ("por que o céu é azul", "answer|web.lookup"), ("me diz uma receita rápida de panqueca", "answer"),
 ];
 string[] talk = ["o que é um MVP, em poucas palavras?", "e no caso de um aplicativo de delivery?", "qual foi a cotação do dólar hoje?", "meu time estoura a sprint toda vez, o que eu faço?", "resume isso em uma frase"];
 string[] deep = ["me ajuda a priorizar três coisas: login social, relatório mensal pro diretor e corrigir um erro que derruba dois por cento dos pagamentos. Tenho só uma sprint e dois desenvolvedores."];
@@ -95,9 +104,9 @@ if (part == "diagramas")
     }
     return;
 }
-var chosen = part switch { "rota" => routes, "novos" => fresh, "conselho" => advice, "mundo" => world, _ => memory };
+var chosen = part switch { "rota" => routes, "novos" => fresh, "conselho" => advice, "mundo" => world, "livre" => free, _ => memory };
 if (args.ElementAtOrDefault(3) is { } only) chosen = [.. chosen.Where(c => only.Split('|').Any(c.Said.Contains))];        // repete só alguns, para comparar mudanças
-if (part is "rota" or "novos" or "memoria" or "conselho" or "mundo")
+if (part is "rota" or "novos" or "memoria" or "conselho" or "mundo" or "livre")
 {
     foreach (var (said, want) in chosen) { await Ask(said); var got = System.Text.Json.JsonDocument.Parse(probe.All[0]).RootElement.GetProperty("tool").GetString()!; var ok = want.Split('|').Contains(got); if (ok) hits++; Console.WriteLine($"{(ok ? "ok " : "ERR")} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[0][..Math.Min(330, probe.All[0].Length)]}"); }
     Console.WriteLine($"ACERTOS {hits}/{chosen.Length}");
@@ -110,7 +119,7 @@ sealed class Probe(LlamaServer server) : ILanguageModel
     public List<string> All { get; } = [];
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
-        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "novos" or "memoria" or "conselho" or "mundo")) return """{"tool":"ignore"}""";
+        if (!r.Reason) All.Clear(); else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "novos" or "memoria" or "conselho" or "mundo" or "livre")) return """{"tool":"ignore"}""";
         var text = await server.CompleteAsync(r, partial, c); All.Add(text); return text;
     }
 }

@@ -50,6 +50,8 @@ public interface IOpener
     void Reveal(string path);
     /// <param name="page">Uma das páginas de <see cref="SettingsPages"/>.</param>
     void OpenSettings(string page);
+    /// <summary>No navegador padrão. O endereço já passou por <see cref="World.Rss.Safe"/>.</summary>
+    void OpenPage(Uri page) { }
 }
 
 public sealed record PackageSummary(string Name, string Id);
@@ -70,6 +72,8 @@ public sealed class Choices(TimeProvider clock)
     public sealed record Item(string Label, Func<Tools.ToolContext, Tools.ToolResult> Open, Func<Tools.ToolContext, Tools.ToolResult>? Reveal = null);
     private IReadOnlyList<Item> _items = [];
     private DateTimeOffset _at;
-    public void Offer(IReadOnlyList<Item> items) { _items = items; _at = clock.GetUtcNow(); }
+    /// <summary>Qual é "essa", quando ninguém diz a posição.</summary>
+    public int Focus { get; private set; }
+    public void Offer(IReadOnlyList<Item> items, int focus = 0) { _items = items; Focus = focus; _at = clock.GetUtcNow(); }
     public IReadOnlyList<Item> Current => clock.GetUtcNow() - _at < TimeSpan.FromMinutes(10) ? _items : [];
 }

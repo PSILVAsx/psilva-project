@@ -283,4 +283,24 @@ public class SessionTests
         var voice = new FakeVoice(); using var stop = new CancellationTokenSource(); var run = new AuraSession(new DeafEars(), voice, _screen, new IntentRouter(), new ToolExecutor([Clock()], new PermissionPolicy(), _audit), Fast, null, new Alerts("Lembrete: daily.") { Ready = true }).RunAsync(stop.Token);
         for (var i = 0; i < 100 && voice.Finished.Count == 0; i++) await Task.Delay(20); Assert.Contains("Lembrete: daily.", voice.Finished); await stop.CancelAsync(); await run;
     }
+
+    private sealed class Absent : IMind { public bool Ready => false; public Task<Thought> ThinkAsync(Utterance h, Action<string> n, CancellationToken c) => throw new InvalidOperationException("não era para pensar"); public void Remember(string a, string b) { } public void ForgetTalk() { } }
+
+    [Theory] [InlineData(true, "Converse com ele hoje.")] [InlineData(false, "Nenhum erro.")]
+    public async Task ADoubtfulRuleGivesWayToTheBrain(bool ready, string said)
+    {
+        var voice = new FakeVoice(); IMind mind = ready ? new FakeMind((_, _) => Task.FromResult(Thought.Say(new(true, "Converse com ele hoje.")))) : new Absent(); var tool = new DelegateTool(new("system.incidents", "erros", Risk.ReadOnly), _ => new(true, "Nenhum erro."));
+        await Thinking(new("tive um problema com o cliente hoje", null), voice, mind, tool).ConverseAsync(true, default); Assert.Equal([said], voice.Finished);
+        voice = new(); await Thinking(new("mostra os erros do computador", null), voice, mind, tool).ConverseAsync(true, default); Assert.Equal(["Nenhum erro."], voice.Finished);
+        // Conversa de fundo não a acorda.
+        voice = new(); await Thinking(new("tive um problema com o cliente hoje", null), voice, mind, tool).ConverseAsync(false, default); Assert.Empty(voice.Finished);
+    }
+
+    [Fact]
+    public async Task WhatARuleCannotFindIsAskedToTheBrainOnce()
+    {
+        var voice = new FakeVoice(); var thought = 0; var tool = new DelegateTool(new("programs.open", "abrir", Risk.Reversible) { Parameters = [new("name", "nome")] }, c => new(false, "Não achei.") { AskMind = c.Heard });
+        await Thinking(new("abre uma exceção", null), voice, new FakeMind((_, _) => { thought++; return Task.FromResult(Thought.Use(new("programs.open", new Dictionary<string, object> { ["name"] = "exceção" }) { Origin = CallOrigin.LanguageModel })); }), tool).ConverseAsync(true, default);
+        Assert.Equal(1, thought); Assert.Equal(["Não achei."], voice.Finished);
+    }
 }

@@ -29,13 +29,13 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         ("temperatura|temperature", "temperature"), ("processo|process|memoria|memory", "processes"),
         ("erro|error|alerta|alert|ocorrencia", "incidents"), ("disco|disk|ssd|armazenamento|storage|drive", "disks"),
         (@"diagnos\w*", "diagnosis"), ("hora|relogio|clock|time|data|date", "clock"), ("ajuda|comandos|help|commands", "help"),
-        ("anotacao|anotacoes|note", "memory"), ("projetos|projects", "projects"), ("lembrete|reminder", "reminders"),
+        ("anotacao|anotacoes|note", "memory"), ("projetos|projects", "projects"), ("lembrete|reminder", "reminders"), ("noticia|news", "news"),
         ("sistema|computador|pc|maquina|system|computer|machine", "system"),
     ];
 
     // Da mais específica para a mais geral: "abre o gerenciador de discos" é um programa, não um painel.
     private static Rule[]? _all;
-    private static Rule[] All => _all ??= [.. Reminding, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
+    private static Rule[] All => _all ??= [.. Reminding, .. Reading, .. Drawing, .. Remembering, .. Own, .. World, .. Desktop, .. Computer, .. Answering];
 
     private static readonly Rule[] Own =
     [
@@ -83,14 +83,15 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
         var clean = Normalize(text);
         if (clean.Length == 0) return null;
         // O vocabulário ensinado vale mais que as regras; um só nível, para não haver laço.
-        if (vocabulary?.All.TryGetValue(clean, out var meaning) == true) text = clean = meaning;
+        var taught = vocabulary?.All.TryGetValue(clean, out _) == true; if (taught) text = clean = vocabulary!.All[clean];
         foreach (var rule in All)
             if (rule.Pattern.Match(clean) is { Success: true } m)
             {
-                if (rule.Arguments is null) return new ToolCall(rule.Tool);
-                if (rule.Arguments(m) is { } arguments) return Restore(new ToolCall(rule.Tool, arguments), text);
+                if (rule.Arguments is null) return Judge(new ToolCall(rule.Tool));
+                if (rule.Arguments(m) is { } arguments) return Restore(Judge(new ToolCall(rule.Tool, arguments)), text);
             }
         return null;
+        ToolCall Judge(ToolCall call) => call with { Sure = taught || Obvious(call, clean) };
     }
 
     public IReadOnlyList<ToolCall> InterpretAll(string text, string language)

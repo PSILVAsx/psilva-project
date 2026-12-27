@@ -57,7 +57,7 @@ public sealed partial class IntentRouter
 
     private static Dictionary<string, object> Flag(bool on) => new() { ["on"] = on };
     private static Dictionary<string, object> Target(Match m) => m.Groups["w"].Success || Regex.IsMatch(m.Groups["x"].Value, @"^(janela|window|ess[ae]|est[ae]|isso|this|it)( atual| janela)?$") ? [] : new() { ["name"] = Trim(m.Groups["x"].Value) };
-    private static Dictionary<string, object> Item(Match m) => new() { ["item"] = m.Groups["n"].Success ? SpokenNumber.In(m.Groups["n"].Value.Replace(" one", "")) ?? 1 : 1 };
+    private static Dictionary<string, object> Item(Match m) => m.Groups["n"].Success ? new() { ["item"] = SpokenNumber.In(m.Groups["n"].Value.Replace(" one", "")) ?? 1 } : [];
     private static string Trim(string x) { var t = Tail().Replace(x, ""); return t.Length > 60 ? t[..60].Trim() : t; }
 
     private static Dictionary<string, object>? Program(Match m)

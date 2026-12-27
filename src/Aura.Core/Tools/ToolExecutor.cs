@@ -22,7 +22,7 @@ public sealed class ToolExecutor(IEnumerable<ITool> tools, PermissionPolicy poli
         if (!TryValidate(tool.Definition, call.Arguments, out var arguments, out var problem))
             return Refuse(call, language, "invalid: " + problem, "Não entendi os detalhes do pedido.", "I didn't get the details of that request.");
 
-        var context = new ToolContext(language, arguments) { Said = call.Said };
+        var context = new ToolContext(language, arguments) { Said = call.Said, Heard = call.Origin == CallOrigin.Voice };
         switch (policy.Evaluate(tool.Definition, call.Origin))
         {
             case Permission.Allow:

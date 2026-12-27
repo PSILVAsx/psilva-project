@@ -101,7 +101,7 @@ public class DesktopIntentTests
     [InlineData("search for the budget spreadsheet", "files.find kind=sheet name=budget")]
     [InlineData("abre o primeiro", "list.open item=1")]
     [InlineData("abre o segundo arquivo", "list.open item=2")]
-    [InlineData("abre ele", "list.open item=1")]
+    [InlineData("abre ele", "list.open")]
     [InlineData("open the third one", "list.open item=3")]
     [InlineData("mostra o segundo na pasta", "list.reveal item=2")]
     public void Understands(string said, string expected) => Assert.Equal(expected, Read(said));

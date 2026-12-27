@@ -126,7 +126,7 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
 
     private static ToolResult Unknown(ToolContext c, string said) => Home.Contains(IntentRouter.Normalize(said))
         ? new(false, c.Say("Ainda não sei onde você está. Diga: minha casa fica em, e o bairro com a cidade. Guardo só neste computador.", "I don't know where you are yet. Say: my home is in, then the neighborhood and city. I keep it on this computer only."))
-        : new(false, c.Say($"Não achei {said} no mapa. Tente com a cidade junto.", $"I couldn't find {said} on the map. Try adding the city."));
+        : new(false, c.Say($"Não achei {said} no mapa. Tente com a cidade junto.", $"I couldn't find {said} on the map. Try adding the city.")) { AskMind = c.Heard };
 
     private string Short(Place p, ToolContext c) => p == home.Current ? c.Say("casa", "home") : p.Name;
     private static string Title(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.InvariantCulture) + s[1..];

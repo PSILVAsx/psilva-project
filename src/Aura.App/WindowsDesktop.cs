@@ -93,6 +93,8 @@ public sealed class Explorer : IOpener
     public void Reveal(string path) => Start($"/select,\"{path}\"", raw: true);          // o caminho veio do disco, e nomes no Windows não têm aspas
     public void OpenSettings(string page) => Shell("ms-settings:" + (page == SettingsPages.Home ? "" : SettingsPages.All.Contains(page) ? page : throw new ArgumentException("Página fora da lista.", nameof(page))));
 
+    public void OpenPage(Uri page) => Shell(Aura.Core.World.Rss.Safe(page.AbsoluteUri)?.AbsoluteUri ?? throw new ArgumentException("Endereço fora da lista.", nameof(page)));
+
     internal static void Start(string argument, bool raw = false)
     {
         var info = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };

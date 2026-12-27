@@ -8,19 +8,24 @@ public interface IWeb { Task<JsonDocument> GetAsync(string host, string path, Ca
 public static class Sites
 {
     public const string Places = "photon.komoot.io", Routes = "router.project-osrm.org", Weather = "api.open-meteo.com", Quakes = "earthquake.usgs.gov", WikiPt = "pt.wikipedia.org", WikiEn = "en.wikipedia.org";
-    public static readonly string[] All = [Places, Routes, Weather, Quakes, WikiPt, WikiEn];
+    public const string G1 = "g1.globo.com", Agencia = "agenciabrasil.ebc.com.br", Bbc = "feeds.bbci.co.uk", Search = "news.google.com";
+    public static readonly string[] News = [G1, Agencia, Bbc, Search];
+    public static readonly string[] All = [Places, Routes, Weather, Quakes, WikiPt, WikiEn, .. News];
+    /// <summary>De quem ela aceita abrir uma página no navegador.</summary>
+    public static readonly string[] Readable = ["globo.com", "ebc.com.br", "bbc.com", "bbc.co.uk", "news.google.com"];
 }
 
 /// <summary>
 /// Um pedido por vez a cada serviço, com intervalo e memória das respostas: são serviços gratuitos,
 /// mantidos por voluntários, e o combinado é usar com moderação.
 /// </summary>
-public sealed class WebReader : IWeb, IDisposable
+public sealed class WebReader : IWeb, IFeeds, IDisposable
 {
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(1), Fresh = TimeSpan.FromMinutes(10);
     private const int KeepAnswers = 40;
     private readonly HttpClient _http; private readonly TimeProvider _clock; private readonly SemaphoreSlim _turn = new(1, 1);
-    private readonly Dictionary<string, DateTimeOffset> _last = []; private readonly Dictionary<string, (DateTimeOffset At, byte[] Body)> _kept = [];
+    // Cada site de notícias tem a sua fila: assim os quatro são lidos ao mesmo tempo.
+    private readonly Dictionary<string, SemaphoreSlim> _lanes = Sites.News.ToDictionary(h => h, _ => new SemaphoreSlim(1, 1)); private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTimeOffset> _last = []; private readonly Dictionary<string, (DateTimeOffset At, byte[] Body)> _kept = [];
 
     public WebReader(HttpMessageHandler handler, TimeProvider clock)
     {
@@ -46,5 +51,18 @@ public sealed class WebReader : IWeb, IDisposable
         finally { _turn.Release(); }
     }
 
-    public void Dispose() { _http.Dispose(); _turn.Dispose(); }
+    /// <summary>Sem guardar o arquivo inteiro: quem pediu fica só com o que interessa.</summary>
+    public async Task<byte[]> ReadAsync(string host, string path, CancellationToken cancellation)
+    {
+        if (!_lanes.TryGetValue(host, out var lane) || !path.StartsWith('/')) throw new InvalidOperationException("Endereço fora da lista: " + host);
+        await lane.WaitAsync(cancellation);
+        try
+        {
+            if (_last.TryGetValue(host, out var last) && Pause - (_clock.GetUtcNow() - last) is var wait && wait > TimeSpan.Zero) await Task.Delay(wait, cancellation);
+            _last[host] = _clock.GetUtcNow(); using var answer = await _http.GetAsync(new Uri("https://" + host + path), cancellation); answer.EnsureSuccessStatusCode(); return await answer.Content.ReadAsByteArrayAsync(cancellation);
+        }
+        finally { lane.Release(); }
+    }
+
+    public void Dispose() { _http.Dispose(); _turn.Dispose(); foreach (var l in _lanes.Values) l.Dispose(); }
 }

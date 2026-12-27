@@ -48,6 +48,8 @@ public sealed class LocalBrain : IMind, IDrafter, ILanguageModel, IDisposable
     /// Se ela pensou há pouco, já abre o cérebro ao ouvir o nome, enquanto a pessoa ainda fala.
     /// Senão espera: "Aura, volume em quarenta" não precisa ocupar a placa.
     /// </summary>
+    bool IMind.Ready => _store.Installed && _store.Progress is null;
+
     public void Woken()
     {
         if (_clock.GetUtcNow() - _lastUse > TimeSpan.FromMinutes(10) || Loaded || !_store.Installed || _store.Progress is not null) return;

@@ -61,14 +61,17 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             if (heard is null) return;
             if (IntentRouter.Normalize(heard.Text).Length == 0) { Wake(); continue; }      // só repetiu o nome
             var calls = interpreter.InterpretAll(heard.Text, heard.Language);
-            if (!certain) { if (calls.Count == 0) return; Wake(); }
+            // Conversa de fundo com uma palavra parecida não a acorda; e, com o cérebro pronto, regra em dúvida cede a vez a ele.
+            var sure = calls.All(c => c.Sure);
+            if (!certain) { if (calls.Count == 0 || !sure) return; Wake(); }
+            if (!sure && mind is { Ready: true }) calls = [];
             display.Send(new CaptionMessage("user", heard.Text));
 
             Enter(AssistantState.Thinking);
             var result = calls.Count > 0 ? await RunAsync((confirm, ct) => ActAsync(calls, heard, confirm, ct), heard.Language, AssistantState.Executing, cancellation)
                 : mind is not null ? await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation)
                 : new(false, Lang.Pick(heard.Language, "Isso eu ainda não sei fazer.", "I can't do that yet."));
-            if (result is { AskMind: true } && mind is not null) result = await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation);
+            if (result is { AskMind: true } && mind is { Ready: true }) result = await RunAsync((confirm, ct) => ThinkAsync(mind, heard, confirm, ct), heard.Language, AssistantState.Thinking, cancellation);
             if (result is null) return;                           // o cérebro percebeu que a frase não era com ela
             if (result.Flow is { } flow)
             {

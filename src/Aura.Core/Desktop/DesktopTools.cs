@@ -59,17 +59,17 @@ public static class DesktopTools
         {
             var said = c.Text("name")!; var all = await catalog.ListAsync(ct); var ranked = NameMatcher.Rank(said, all, p => p.Name);
             if (c.Flag("glued") && NameMatcher.Rank("s" + said, all, p => p.Name) is { Count: > 0 } other && (ranked.Count == 0 || other[0].Score > ranked[0].Score)) ranked = other;
-            if (ranked.Count == 0) return new(false, c.Say($"Não achei {said} entre os programas instalados. Para instalar, diga: instala, e o nome.", $"I couldn't find {said} among your programs. To install it, say install and the name."));
+            if (ranked.Count == 0) return new(false, c.Say($"Não achei {said} entre os programas instalados. Para instalar, diga: instala, e o nome.", $"I couldn't find {said} among your programs. To install it, say install and the name.")) { AskMind = c.Heard };
             var close = ranked.TakeWhile(r => ranked[0].Score - r.Score < NameMatcher.Clear).Select(r => r.Item).DistinctBy(p => p.Name).Take(6).ToList();
             if (close.Count == 1 || ranked[0].Score == 1) return Launch(c, ranked[0].Item);
             choices.Offer([.. close.Select(p => new Choices.Item(p.Name, x => Launch(x, p)))]);
             return new(true, c.Say($"Encontrei {close.Count} parecidos: {string.Join(", ", close.Take(3).Select(p => p.Name))}. Diga qual: o primeiro, o segundo.", $"I found {close.Count} similar ones: {string.Join(", ", close.Take(3).Select(p => p.Name))}. Say which: the first one, the second one."))
             { Panel = new("choices", c.Say("Qual deles?", "Which one?"), [new RowsBlock([.. close.Select((p, i) => new Row($"{i + 1}. {p.Name}"))])]) };
         });
-        DelegateTool Pick(string name, string description, bool reveal) => new(new(name, description, Risk.Reversible) { Parameters = [new("item", "posição; -1 é o último", ParameterKind.Number) { Required = true, Min = -1, Max = 20 }] }, c =>
+        DelegateTool Pick(string name, string description, bool reveal) => new(new(name, description, Risk.Reversible) { Parameters = [new("item", "posição; -1 é o último", ParameterKind.Number) { Min = -1, Max = 20 }] }, c =>
         {
             var list = choices.Current; if (list.Count == 0) return new(false, c.Say("Não tenho nenhuma lista aberta agora.", "I don't have a list open right now."));
-            var at = (int)c.Number("item")! is var n && n < 0 ? list.Count - 1 : n - 1;
+            var at = c.Number("item") is not { } n ? choices.Focus : n < 0 ? list.Count - 1 : (int)n - 1;
             if (at < 0 || at >= list.Count) return new(false, c.Say(list.Count == 1 ? "A lista só tem um item." : $"A lista só tem {list.Count} itens.", $"The list only has {list.Count}."));
             return (reveal ? list[at].Reveal ?? list[at].Open : list[at].Open)(c);
         });
@@ -94,7 +94,7 @@ public static class DesktopTools
             // O título costuma ser "documento - Programa"; vale qualquer um dos pedaços.
             return [.. all.Where(w => w.Title.Split([" - ", " — ", " | "], StringSplitOptions.None).Any(p => NameMatcher.Score(name, p) >= NameMatcher.Enough)).Take(1)];
         }
-        static ToolResult Missing(ToolContext c) => new(false, c.Text("name") is { } n ? c.Say($"Não vi nenhuma janela de {n}.", $"I don't see a {n} window.") : c.Say("Não há nenhuma janela aberta.", "There's no window open."));
+        static ToolResult Missing(ToolContext c) => new(false, c.Text("name") is { } n ? c.Say($"Não vi nenhuma janela de {n}.", $"I don't see a {n} window.") : c.Say("Não há nenhuma janela aberta.", "There's no window open.")) { AskMind = c.Heard && c.Text("name") is not null };
         DelegateTool Do(string name, string description, WindowAction action) => new(new(name, description, Risk.Reversible) { Parameters = [Name(false)] }, c =>
         {
             var found = Find(c.Text("name")); if (found.Count == 0) return Missing(c);

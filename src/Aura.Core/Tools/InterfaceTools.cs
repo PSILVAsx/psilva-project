@@ -83,8 +83,8 @@ public static class InterfaceTools
             c => vocabulary.Forget(c.Text("phrase")!) ? new(true, c.Say("Esquecido.", "Forgotten.")) : new(false, c.Say("Essa expressão eu não tinha aprendido.", "I hadn't learned that phrase.")));
 
         yield return new DelegateTool(new("aura.help", "dizer o que sabe fazer", Risk.ReadOnly), c =>
-            new(true, c.Say("Eu cuido do seu computador, abro programas, controlo o som, a música e as janelas, procuro seus arquivos, mostro lugares no mapa, desenho diagramas, aviso você na hora marcada, instalo programas perguntando antes e lembro do que você mandar guardar.",
-                            "I look after your computer, open programs, control sound, music and windows, find your files, show places on the map, draw diagrams, remind you on time, install programs after asking, and remember what you tell me to."))
+            new(true, c.Say("Eu cuido do seu computador, abro programas, controlo o som, a música e as janelas, procuro seus arquivos, mostro lugares no mapa, desenho diagramas, aviso você na hora marcada, leio as notícias, instalo programas perguntando antes e lembro do que você mandar guardar.",
+                            "I look after your computer, open programs, control sound, music and windows, find your files, show places on the map, draw diagrams, remind you on time, read the news, install programs after asking, and remember what you tell me to."))
             {
                 Panel = new("help", c.Say("Você pode pedir", "You can ask"), [new RowsBlock(c.Language == Lang.English
                     ? [new("“How is my computer?”"), new("“Open Spotify”"), new("“Volume at forty”"), new("“Draw the flow of...”"), new("“Show the map”"), new("“Find my latest photos”"), new("“Install VLC”"), new("“Close Chrome”"), new("“Remind me at three...”"), new("“Remember that...”"), new("“Clear the screen”")]

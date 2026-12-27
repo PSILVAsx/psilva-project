@@ -1,3 +1,4 @@
+using Aura.Core.Tools;
 using Aura.Core.Intents;
 using Aura.Core.Storage;
 
@@ -105,4 +106,16 @@ public class IntentTests
 
     [Theory, InlineData("ativa o modo rápido", "fast"), InlineData("modo leve", "light"), InlineData("sai do modo turbo", "auto"), InlineData("volta pro modo automático", "auto"), InlineData("switch to fast mode", "fast")]
     public void BrainModeFollowsWhatWasSaid(string said, string mode) => Assert.Equal(mode, new IntentRouter().Interpret(said, "pt")!.Arguments["mode"]);
+
+    [Theory]
+    [InlineData("o projeto está lento, o que eu faço")] [InlineData("tive um problema com o cliente hoje")] [InlineData("o time cometeu muitos erros nessa sprint, como eu melhoro")] [InlineData("qual a temperatura ideal para assar um bolo")]
+    [InlineData("como está o desempenho do meu time no sistema novo")] [InlineData("quanto espaço tenho livre na agenda")] [InlineData("explica o que é um processo seletivo")] [InlineData("minha memória está ruim, o que eu posso comer")] [InlineData("abre uma exceção para esse cliente")]
+    [InlineData("fecha o contrato ou espero mais um pouco")] [InlineData("o que é um disco rígido")] [InlineData("procura um jeito de dizer não ao cliente")] [InlineData("onde fica a responsabilidade do scrum master")] [InlineData("como chegar a um acordo com o time")]
+    [InlineData("volta a falar daquele assunto")] [InlineData("abre o jogo comigo")] [InlineData("minimiza os riscos do projeto")] [InlineData("vai esquentar a discussão amanhã")] [InlineData("instala uma cultura ágil na empresa como")]
+    public void FreePhrasesAreLeftToTheBrain(string said) => Assert.DoesNotContain(new IntentRouter().InterpretAll(said, "pt"), c => c.Sure);
+
+    [Theory]
+    [InlineData("AURA, por que meu PC está travando?")] [InlineData("Why is my PC so slow?")] [InlineData("quem está usando a memória")] [InlineData("mostra os erros do computador")] [InlineData("abre o Chrome e abaixa o volume para 30")] [InlineData("abre o Visual Studio Code")] [InlineData("fecha o Word")]
+    [InlineData("quanto espaço livre eu tenho no disco")] [InlineData("limpa a tela")] [InlineData("fica em segundo plano")] [InlineData("onde fica o Cristo Redentor")] [InlineData("como chegar em Campinas")] [InlineData("procura a planilha de custos de ontem")] [InlineData("a temperatura do processador está boa?")]
+    public void ObviousRequestsStayInstant(string said) => Assert.All(Assert.IsAssignableFrom<IReadOnlyCollection<ToolCall>>(new IntentRouter().InterpretAll(said, "pt")) is { Count: > 0 } calls ? calls : throw new InvalidOperationException("não entendeu"), c => Assert.True(c.Sure, c.Tool));
 }
