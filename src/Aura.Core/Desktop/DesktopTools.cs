@@ -79,7 +79,7 @@ public static class DesktopTools
 
     public static IEnumerable<ITool> Settings(IOpener opener)
     {
-        yield return new DelegateTool(new("settings.open", "abrir uma página das configurações do Windows", Risk.Reversible) { Parameters = [new("page", "página") { Required = true, Allowed = SettingsPages.All }] },
+        yield return new DelegateTool(new("settings.open", "abrir a página certa das configurações do Windows, para conectar fone ou aparelho, trocar som, tela, internet e o resto", Risk.Reversible) { Parameters = [new("page", "página") { Required = true, Allowed = SettingsPages.All }] },
             c => { opener.OpenSettings(c.Text("page")!); return new(true, c.Say("Abrindo as configurações.", "Opening settings.")); });
     }
 
@@ -111,7 +111,7 @@ public static class DesktopTools
             return new(true, c.Say($"{(groups.Count == 1 ? "Um programa aberto" : $"{groups.Count} programas abertos")}: {string.Join(", ", groups.Take(5).Select(g => g.Key))}.", $"{groups.Count} open: {string.Join(", ", groups.Take(5).Select(g => g.Key))}."))
             { Panel = new("windows", c.Say("Janelas abertas", "Open windows"), [new RowsBlock([.. groups.Take(8).Select(g => new Row(g.Key, g.Count() > 1 ? g.Count().ToString(Lang.Culture(c.Language)) : null, g.First().Title == g.Key ? null : Shorten(g.First().Title)))])]) };
         });
-        yield return new ConfirmedTool(new("windows.close", "fechar uma janela ou programa aberto, sumir com ele", Risk.Sensitive) { Parameters = [Name(false)] }, (c, _) =>
+        yield return new ConfirmedTool(new("windows.close", "fechar, tirar da frente ou sumir com um programa aberto", Risk.Sensitive) { Parameters = [Name(false)] }, (c, _) =>
         {
             var found = Find(c.Text("name")); if (found.Count == 0) return Task.FromResult(Prepared.Done(Missing(c)));
             var program = found[0].Program;
