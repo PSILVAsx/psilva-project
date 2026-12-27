@@ -29,6 +29,14 @@ public sealed record Settings
     /// <summary>Com a janela escondida, mostrar o rosto no canto quando ela for chamada.</summary>
     public bool ShowOnWake { get; init; } = true;
 
+    /// <summary>Como a janela estava: full, window ou compact.</summary>
+    public string View { get; init; } = "window";
+    /// <summary>Esquerda, topo, largura e altura da janela comum; e esquerda e topo do pop-up.</summary>
+    public int[]? WindowAt { get; init; }
+    public int[]? PopupAt { get; init; }
+    /// <summary>Microfone escolhido. Vazio: o padrão do Windows.</summary>
+    public string Microphone { get; init; } = "";
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip };
     /// <summary>Decidida ao abrir, antes de qualquer arquivo (<see cref="DataFolder"/>).</summary>
     public static string Folder { get; } = DataFolder.Current;

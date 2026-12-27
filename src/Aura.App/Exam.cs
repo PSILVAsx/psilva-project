@@ -44,12 +44,12 @@ internal sealed class Exam(Composition aura, Action<string> tell)
 
     private async Task ListenAsync(CancellationToken cancellation)
     {
-        using var microphone = new WasapiMicrophone();
+        using var microphone = new WasapiMicrophone { Device = aura.Microphone.Device };
         if (!await StepAsync("Microfone", async () =>
         {
             tell("Fique em silêncio por três segundos."); var quiet = await LoudestAsync(microphone, 3, cancellation);
             tell("Agora conte de um a cinco, em voz normal."); var voice = await LoudestAsync(microphone, 4, cancellation);
-            return $"silêncio {quiet:0.000}, fala {voice:0.000}" + (voice < quiet * 2 ? " (a fala quase não se destacou: confira o microfone padrão do Windows)" : "");
+            return $"silêncio {quiet:0.000}, fala {voice:0.000}" + (voice < quiet * 2 ? " (a fala quase não se destacou: no menu do ícone, use Testar microfones)" : "");
         })) return;
 
         using var detector = aura.Detector(); using var ears = aura.Ears(microphone, detector); var heardName = 0;

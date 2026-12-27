@@ -2,7 +2,7 @@
 
 Assistente pessoal por voz para Windows. Roda no seu computador e sem custo. A única parte que pode usar a internet para falar é a voz William, opcional: envia só o texto da resposta, nunca o microfone.
 
-A tela começa vazia: só um rosto feito de luz, que pisca, olha em volta e fala mexendo a boca. Conforme você pergunta, os painéis nascem ao lado dele. Tudo por voz.
+A tela começa vazia: só uma máscara de luz, com um visor no lugar dos olhos e uma onda no lugar da boca. Conforme você pergunta, os painéis nascem ao lado dela. Tudo por voz.
 
 ## Situação
 
@@ -62,7 +62,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Usa a voz dois" | Troca a voz: 1, 2, 3 ou original |
 | "Quando eu disser *raio x*, entenda *diagnóstico completo*" | Aprende a expressão |
 | "Fecha o painel de discos", "Limpa a tela" | Tira da tela |
-| "Fica pequena", "Tela cheia", "Se esconde" | Muda a janela |
+| "Vira pop-up", "Vira janela", "Tela cheia", "Se esconde" | Muda a janela. Os mesmos comandos estão nos botões, que aparecem ao mexer o mouse |
 | "Liga as legendas" | Mostra por escrito o que foi dito |
 | "Cancela" | Para tudo |
 

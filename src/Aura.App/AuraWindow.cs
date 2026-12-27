@@ -7,7 +7,7 @@ namespace Aura.App;
 
 /// <summary>
 /// A janela do rosto. Só desenha: mostra a pasta local "ui", não navega para lugar nenhum
-/// e a única mensagem que aceita da página é "pronta".
+/// e da página só aceita "pronta" e os botões de uma lista fechada (<see cref="Buttons"/>).
 /// </summary>
 public sealed partial class AuraWindow : Form, IDisplay, IShell
 {
@@ -16,18 +16,29 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
     private readonly Queue<string> _early = new();
     private readonly System.Windows.Forms.Timer _autoHide = new() { Interval = 6000 };
     private bool _ready, _closing, _peek;
-    private string _mode = "full";
+    private static readonly string[] Buttons = ["talk", "mic", "day", "news", "pc", "menu", "test", "quit"], Views = ["full", "window", "compact"];
+    private readonly bool _remember; private int[]? _windowAt, _popupAt;
+    private string _mode, _shown;
 
-    public AuraWindow(bool startHidden)
+    /// <param name="saved">De onde vem e onde fica guardado o tamanho. Nulo na verificação automática.</param>
+    public AuraWindow(bool startHidden, Settings? saved = null)
     {
         Text = "AURA"; Icon = AuraIcon.Create(32); BackColor = Color.FromArgb(3, 5, 13); FormBorderStyle = FormBorderStyle.None; StartPosition = FormStartPosition.Manual;
         Controls.Add(_web);
-        _mode = startHidden ? "hidden" : "full";
+        _remember = saved is not null; _shown = saved is null ? "full" : Views.Contains(saved.View) ? saved.View : "window"; (_windowAt, _popupAt) = (saved?.WindowAt, saved?.PopupAt);
+        _mode = startHidden ? "hidden" : _shown;
         _autoHide.Tick += (_, _) => { _autoHide.Stop(); if (_peek) Apply("hidden"); };
         _ = Handle;                                // cria a janela já, mesmo escondida, para receber mensagens de outras threads
     }
 
     public event Action? Hidden;
+    /// <summary>Um botão da tela, da lista fechada.</summary>
+    public event Action<string>? Pressed;
+    /// <summary>Ela está à vista: ouvir "talvez" o nome já vale.</summary>
+    public bool OnScreen => _mode != "hidden" && !_peek && !_minimized;
+    private volatile bool _minimized;
+    protected override void OnResize(EventArgs e) { base.OnResize(e); _minimized = WindowState == FormWindowState.Minimized; }
+    protected override void OnResizeEnd(EventArgs e) { base.OnResizeEnd(e); Remember(); }
     public bool IsReady => _ready;
     protected override bool ShowWithoutActivation => _peek;      // aparecer no canto não rouba o foco do jogo
     protected override void SetVisibleCore(bool value) => base.SetVisibleCore(value && _mode != "hidden");
@@ -39,14 +50,16 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
         await _web.EnsureCoreWebView2Async(environment);
         var core = _web.CoreWebView2; var s = core.Settings;
         s.AreDevToolsEnabled = s.AreDefaultContextMenusEnabled = s.IsZoomControlEnabled = s.IsStatusBarEnabled = s.AreBrowserAcceleratorKeysEnabled = s.AreHostObjectsAllowed = s.IsPasswordAutosaveEnabled = s.IsGeneralAutofillEnabled = false;
+        s.IsNonClientRegionSupportEnabled = true;       // arrastar o pop-up pelo rosto
         core.SetVirtualHostNameToFolderMapping(Host, uiFolder, CoreWebView2HostResourceAccessKind.Deny);
         core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith($"https://{Host}/", StringComparison.Ordinal);
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.WebMessageReceived += (_, e) =>
         {
-            if (!e.WebMessageAsJson.Contains("\"ready\"", StringComparison.Ordinal)) return;
-            _ready = true; Flush();
+            if (e.WebMessageAsJson.Contains("\"ready\"", StringComparison.Ordinal)) { _ready = true; Flush(); return; }
+            string? what; try { using var j = System.Text.Json.JsonDocument.Parse(e.WebMessageAsJson); what = j.RootElement.GetProperty("press").GetString(); } catch (Exception x) when (x is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { return; }
+            Press(what ?? "");
         };
         core.ProcessFailed += (_, e) => { Log.Write("A tela caiu e foi recarregada: " + e.ProcessFailedKind); _ready = false; if (e.ProcessFailedKind != CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke(core.Reload); };
         core.Navigate($"https://{Host}/index.html");
@@ -59,7 +72,7 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
     public void Send(UiMessage message)
     {
         if (IsDisposed || _closing) return;
-        if (message is LevelMessage && (!_ready || _mode == "hidden")) return;       // animação sem plateia não gasta nada
+        if (message is LevelMessage or EarMessage && (!_ready || _mode == "hidden")) return;       // animação sem plateia não gasta nada
         var json = message.ToJson();
         BeginInvoke(() =>
         {
@@ -78,12 +91,31 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
     {
         _autoHide.Stop();
         if (_mode != "hidden") return;
-        _peek = true; Apply("compact"); Send(new ModeMessage("compact"));
+        _peek = true; Apply("compact");
     });
-    public void Open() => BeginInvoke(() => { _peek = false; Apply("full"); Send(new ModeMessage("full")); Activate(); });
+    public void Open() => BeginInvoke(() => { _peek = false; Apply("show"); Activate(); });
+
+    private void Press(string what)
+    {
+        if (_peek) { _peek = false; _autoHide.Stop(); }                // mexeu no pop-up: ele fica
+        if (what == "hidden" || Views.Contains(what)) { Apply(what); if (what != "hidden") Activate(); }
+        else if (what == "minimize") WindowState = FormWindowState.Minimized;
+        else if (Buttons.Contains(what)) Pressed?.Invoke(what);
+    }
+
+    /// <summary>Guarda onde a pessoa deixou a janela.</summary>
+    private void Remember()
+    {
+        if (_peek || WindowState != FormWindowState.Normal) return;
+        if (_mode == "window") _windowAt = [Left, Top, Width, Height]; else if (_mode == "compact") _popupAt = [Left, Top];
+        if (_remember) try { Settings.Change(s => s with { View = _shown, WindowAt = _windowAt, PopupAt = _popupAt }); } catch (IOException e) { Log.Write("O lugar da janela não foi guardado: " + e.Message); }
+    }
+    /// <summary>O monitor de antes pode não existir mais.</summary>
+    private static bool Visible_(Rectangle r) => Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, r); return i.Width >= 120 && i.Height >= 80; });
 
     private void Apply(string mode)
     {
+        if (mode == "show") mode = _shown;
         _mode = mode;
         var screen = Screen.FromPoint(Cursor.Position);
         if (mode == "hidden")
@@ -94,26 +126,39 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
         }
         if (_web.CoreWebView2 is { IsSuspended: true } asleep) { asleep.Resume(); asleep.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal; Flush(); }
         _web.Visible = true;
+        if (WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
+        MinimumSize = Size.Empty; Region = null; TopMost = mode == "compact"; int S(int v) => (int)(v * DeviceDpi / 96.0); var area = screen.WorkingArea;
+        FormBorderStyle = mode == "window" ? FormBorderStyle.Sizable : FormBorderStyle.None;
         if (mode == "compact")
         {
-            var side = (int)(300 * DeviceDpi / 96.0); var area = screen.WorkingArea;
-            Bounds = new(area.Right - side - 24, area.Bottom - side - 24, side, side); TopMost = true;
-            Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, side, side, side / 5, side / 5));
+            int w = S(320), h = S(400); var at = new Rectangle(area.Right - w - 24, area.Bottom - h - 24, w, h);
+            if (!_peek && _popupAt is [var x, var y] && Visible_(new(x, y, w, h))) at.Location = new(x, y);
+            Bounds = at; Region = Region.FromHrgn(CreateRoundRectRgn(0, 0, w, h, S(44), S(44)));
         }
-        else { TopMost = false; Region = null; Bounds = screen.Bounds; }
-        Show();
+        else if (mode == "window")
+        {
+            // Barra de título do próprio Windows: minimizar, maximizar, encerrar, encostar nos cantos.
+            int on = 1, night = 0x0D0503; _ = DwmSetWindowAttribute(Handle, 20, ref on, 4); _ = DwmSetWindowAttribute(Handle, 35, ref night, 4);
+            int w = Math.Min(S(1180), area.Width * 85 / 100), h = Math.Min(S(760), area.Height * 85 / 100); var at = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + (area.Height - h) / 2, w, h);
+            if (_windowAt is [var x, var y, var ww, var hh] && Visible_(new(x, y, ww, hh))) at = new(x, y, ww, hh);
+            MinimumSize = new(S(380), S(420)); Bounds = at;
+        }
+        else Bounds = screen.Bounds;
+        Show(); if (!_peek) { _shown = mode; Remember(); }
+        Send(new ModeMessage(mode));
     }
     private void Flush() { while (_ready && _early.TryDequeue(out var m)) _web.CoreWebView2.PostWebMessageAsJson(m); }
     private static async Task SuspendAsync(CoreWebView2 core) { try { core.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low; await core.TrySuspendAsync(); } catch (Exception e) when (e is COMException or InvalidOperationException) { Log.Write("Tela não suspendeu: " + e.Message); } }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        // Alt+F4 esconde; sair de verdade é pelo ícone ao lado do relógio.
-        if (e.CloseReason == CloseReason.UserClosing && !_closing) { e.Cancel = true; Apply("hidden"); }
+        // O X e Alt+F4 encerram de verdade. Para continuar ouvindo há o botão de segundo plano.
+        if (e.CloseReason == CloseReason.UserClosing && !_closing) { e.Cancel = true; if (_peek) Apply("hidden"); else Pressed?.Invoke("quit"); }
         base.OnFormClosing(e);
     }
     public void Quit() { _closing = true; Close(); }
 
+    [LibraryImport("dwmapi.dll")] private static partial int DwmSetWindowAttribute(nint window, int what, ref int value, int size);
     [LibraryImport("gdi32.dll")] private static partial nint CreateRoundRectRgn(int a, int b, int c, int d, int w, int h);
 }
 

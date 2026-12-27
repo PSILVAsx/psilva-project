@@ -38,7 +38,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
 
     public AuraContext(bool background, WaitHandle open)
     {
-        _window = new AuraWindow(background);
+        _window = new AuraWindow(background, _settings); _window.Pressed += Press;
         _tray = new NotifyIcon { Text = "AURA", Icon = AuraIcon.Create(32), Visible = true };
         _tray.DoubleClick += (_, _) => _window.Open();
         _openRequests = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => _window.Open(), null, -1, false);
@@ -62,18 +62,62 @@ internal sealed class AuraContext : ApplicationContext, IShell
         ExitThread();
     }
 
+    /// <summary>Botões da tela. As frases prontas passam pelo mesmo caminho e pelas mesmas permissões da voz.</summary>
+    private void Press(string what)
+    {
+        switch (what)
+        {
+            case "quit": ExitThread(); break;
+            case "menu": _tray.ContextMenuStrip!.Show(Cursor.Position); break;
+            case "mic": _mute.Checked = !_mute.Checked; break;
+            case "test": TestMicrophones(); break;
+            case "talk": _mute.Checked = false; _aura?.Listener.Call(); break;
+            case "day" or "news" or "pc" when !_mute.Checked: _aura?.Listener.Call(Phrase(what)); break;
+        }
+    }
+    internal static string Phrase(string button) => button switch { "day" => "resumo do dia", "news" => "notícias do dia", _ => "como está o computador" };
+
+    /// <summary>Enquanto testa, a conversa solta o microfone.</summary>
+    private void TestMicrophones()
+    {
+        if (_connecting) return; _connecting = true; if (_aura is not null) _aura.Microphone.Muted = true;
+        try
+        {
+            using var form = new MicrophoneForm(_aura?.Microphone.Device ?? _settings.Microphone); if (form.ShowDialog() != DialogResult.OK || form.Chosen is not { } id) return;
+            Settings.Change(s => s with { Microphone = id }); if (_aura is not null) _aura.Microphone.Device = id; _mute.Checked = false;
+        }
+        finally { if (_aura is not null) _aura.Microphone.Muted = _mute.Checked; _connecting = false; }
+    }
+
+    private readonly ToolStripMenuItem _mute = new("Desligar microfone") { CheckOnClick = true };
+    private ToolStripMenuItem Microphones()
+    {
+        var pick = new ToolStripMenuItem("Escolher microfone"); pick.DropDownItems.Add("...");
+        pick.DropDownOpening += (_, _) =>
+        {
+            pick.DropDownItems.Clear(); var now = _aura?.Microphone.Device ?? _settings.Microphone; IReadOnlyList<(string Id, string Name)> found = [];
+            try { found = WasapiMicrophone.Devices(); } catch (Exception e) { Log.Write("Microfones não listados: " + e.Message); }
+            foreach (var (id, name) in found.Prepend((Id: "", Name: "Automático, o padrão do Windows")))
+                pick.DropDownItems.Add(new ToolStripMenuItem(name, null, (_, _) => { if (_aura is not null) _aura.Microphone.Device = id; Settings.Change(s => s with { Microphone = id }); }) { Checked = id == now });
+        };
+        return pick;
+    }
+
     private ContextMenuStrip Menu()
     {
         var menu = new ContextMenuStrip();
+        menu.Items.Add("Falar agora", null, (_, _) => Press("talk"));
         menu.Items.Add("Abrir", null, (_, _) => _window.Open());
+        menu.Items.Add("Tela cheia", null, (_, _) => _window.SetMode("full"));
+        menu.Items.Add("Janela", null, (_, _) => _window.SetMode("window"));
+        menu.Items.Add("Pop-up", null, (_, _) => _window.SetMode("compact"));
         menu.Items.Add("Deixar em segundo plano", null, (_, _) => _window.SetMode("hidden"));
         menu.Items.Add(new ToolStripSeparator());
-        var mute = new ToolStripMenuItem("Desligar microfone") { CheckOnClick = true };
-        mute.CheckedChanged += (_, _) => { if (_aura is not null) _aura.Microphone.Muted = mute.Checked; _tray.Icon = AuraIcon.Create(32, mute.Checked); };
+        _mute.CheckedChanged += (_, _) => { if (_aura is not null) { _aura.Microphone.Muted = _mute.Checked; _window.Send(new ControlsMessage(_mute.Checked)); } _tray.Icon = AuraIcon.Create(32, _mute.Checked); };
         var startup = new ToolStripMenuItem("Iniciar com o Windows") { CheckOnClick = true, Checked = Startup.Enabled };
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
         var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam());
-        menu.Items.AddRange([mute, startup, william, new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
+        menu.Items.AddRange([_mute, new ToolStripMenuItem("Testar microfones...", null, (_, _) => TestMicrophones()), Microphones(), startup, william, new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
         menu.Items.Add("Medir neste PC...", null, (_, _) => Measure());
         menu.Items.Add($"Desativar (volta com {Shortcut.Keys})", null, (_, _) => Deactivate());
         return menu;
@@ -122,7 +166,8 @@ internal sealed class AuraContext : ApplicationContext, IShell
             if (!await InstallModelsAsync()) { ExitThread(); return; }
             Composition.Models.RemoveReplaced();
             var display = new WakeWatcher(_window, _settings.ShowOnWake, () => { if (_leaving) _window.BeginInvoke(Deactivate); });
-            _aura = new Composition(_settings, display, this);
+            _aura = new Composition(_settings, display, this, () => _window.OnScreen); _aura.Microphone.Muted = _mute.Checked;
+            var shown = 0.0; _aura.Microphone.Heard += v => { if (Math.Abs(v - shown) < .04) return; shown = v; _window.Send(new EarMessage(Math.Round(v, 2))); };
             if (!background)
             {
                 _aura.Mouth.Play(Cue.Startup);
@@ -134,6 +179,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
                 try { await _aura.Mouth.SpeakAsync(greeting, Lang.Portuguese, d => display.Send(new CaptionMessage("aura", greeting, (int)d.TotalMilliseconds)), _stop.Token); }
                 catch (Exception e) when (e is not OperationCanceledException) { Log.Write("A saudação não tocou: " + e); display.Send(new CaptionMessage("notice", "Não consegui falar: " + e.Message)); }
             }
+            _window.Send(new ControlsMessage(_mute.Checked));
             _ = Task.Run(() => _aura.Session.RunAsync(_stop.Token)); Log.Write("Pronta. Dados em " + Settings.Folder);
         }
         catch (OperationCanceledException) { }

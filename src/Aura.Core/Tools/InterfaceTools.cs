@@ -34,12 +34,11 @@ public static class InterfaceTools
             c => { display.Send(new RemovePanelMessage(c.Text("panel")!)); return Quiet(); });
 
         yield return new DelegateTool(new("ui.mode", "mudar o tamanho da janela", Risk.Reversible)
-        { Parameters = [new("mode", "modo") { Required = true, Allowed = ["full", "compact", "hidden"] }] },
+        { Parameters = [new("mode", "modo") { Required = true, Allowed = ["full", "window", "compact", "hidden", "show"] }] },
             c =>
             {
                 var mode = c.Text("mode")!;
                 shell.SetMode(mode);
-                if (mode != "hidden") display.Send(new ModeMessage(mode));
                 return Quiet() with { EndsConversation = mode == "hidden" };
             });
 

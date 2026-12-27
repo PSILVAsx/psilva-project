@@ -60,7 +60,9 @@ public sealed class WakeWordDetector : IDisposable
     private readonly RingBuffer _audio = new(AudioFormat.Rate * 3);
     private readonly List<float> _mels = [], _embeddings = [];
     private int _pending, _quiet = int.MaxValue / 2, _rest, _streak;
-    private float _floor = 0.002f;
+    /// <summary>Abaixo disto é silêncio digital. Um limite maior deixava microfones baixos completamente surdos.</summary>
+    private const float Faint = 0.0008f;
+    private float _floor = 0.0004f;
 
     /// <summary>Blocos em que a rede de fato rodou; usado para medir o custo em espera.</summary>
     public long Inferences { get; private set; }
@@ -88,7 +90,7 @@ public sealed class WakeWordDetector : IDisposable
         var loud = AudioFormat.Rms(frame);
         // Piso de ruído: desce rápido, sobe devagar.
         _floor = loud < _floor ? 0.9f * _floor + 0.1f * loud : Math.Min(0.02f, _floor * 1.004f + 1e-6f);
-        _quiet = loud > Math.Max(0.0025f, _floor * 2.2f) ? 0 : _quiet + 1;
+        _quiet = loud > Math.Max(Faint, _floor * 2.2f) ? 0 : _quiet + 1;
         if (_rest > 0) _rest--;
         if (_quiet > 10) { LastScore = 0; _streak = 0; return WakeSignal.None; }     // 0,8 s de silêncio: rede desligada
 

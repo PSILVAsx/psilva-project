@@ -31,6 +31,7 @@ public sealed class Composition : IDisposable
     public static ModelPack[] Packs => [ModelStore.HearPortuguese, ModelStore.Voice, ModelStore.HearEnglish];
 
     public WasapiMicrophone Microphone { get; } = new();
+    public Ears Listener { get; }
     public Mouth Mouth { get; }
     public OnlineVoice Online { get; }
     public AuraSession Session { get; }
@@ -55,7 +56,7 @@ public sealed class Composition : IDisposable
         public void Forget() { Current = null; Settings.Change(s => s with { Home = null }); }
     }
 
-    public Composition(Settings settings, IDisplay screen, IShell shell)
+    public Composition(Settings settings, IDisplay screen, IShell shell, Func<bool>? attentive = null)
     {
         var board = new Board(screen); IDisplay display = board;
         T Own<T>(T x) where T : IDisposable { _owned.Add(x); return x; }
@@ -76,17 +77,17 @@ public sealed class Composition : IDisposable
         executor = new ToolExecutor([.. work.Create(), .. InterfaceTools.Create(display, shell, database, router, new Voices(() => Mouth!, Online), clock, reminders.Leaving), .. reminders.Create(), .. GuardianTools.Create(probe), .. MemoryTools.Create(database, display, clock), .. Control(programs, clock, choices), .. new CareTools(new Caretaker(), probe, Environment.GetFolderPath(Environment.SpecialFolder.Windows), [Path.GetTempPath()], book.Tell, clock).Create(), .. new WorldTools(new(web), display, home, choices, clock).Create(), .. KnowledgeTools.Create(web, clock), .. new NewsTools(web, new Explorer(), choices, clock).Create(), .. new DiagramTools(board, brain, database, database, Drawings, clock).Create(), .. new DayTools(book, (call, language, ct) => executor!.RunAsync(call, language, (_, _) => Task.FromResult(false), ct), () => home.Current is not null, () => work.Connected).Create(), .. brain.Tools()], new PermissionPolicy(), database);
         _ = Task.Run(async () => { try { await programs.ListAsync(default); } catch (Exception e) { Log.Write("Menu Iniciar não foi lido: " + e.Message); } });
 
-        Own(Microphone);
+        Own(Microphone); Microphone.Device = settings.Microphone;
         var recognizers = Own(new Recognizers(Models, idle, threads, () => programs.Known.Select(p => p.Name).Concat(PopularPrograms.Names)));
         (_recognizers, _router, _level) = (recognizers, router, Level);
-        var ears = Own(Ears(Microphone, Own(Detector())));
+        var ears = Listener = Own(Ears(Microphone, Own(Detector()), attentive, Log.Write));
         Mouth = Own(new Mouth(Own(new WasapiSpeaker()), Models, Sounds, Level, idle, threads, settings.Voice, Online));
         Session = new AuraSession(ears, Mouth, display, router, executor, mind: brain, alerts: book);
     }
 
     public WakeWordDetector Detector() => new(Listening, Path.Combine(Listening, "aura.nome"));
-    public Ears Ears(IMicrophone microphone, WakeWordDetector detector) => new(microphone, detector, _recognizers, Path.Combine(Listening, "silero_vad.onnx"),
-        (text, language) => IntentRouter.Normalize(text).Length == 0 || _router.Interpret(text, language) is not null || IntentRouter.YesOrNo(text) is not null, _level);
+    public Ears Ears(IMicrophone microphone, WakeWordDetector detector, Func<bool>? attentive = null, Action<string>? note = null) => new(microphone, detector, _recognizers, Path.Combine(Listening, "silero_vad.onnx"),
+        (text, language) => IntentRouter.Normalize(text).Length == 0 || _router.Interpret(text, language) is not null || IntentRouter.YesOrNo(text) is not null, _level, attentive: attentive, note: note);
 
     /// <summary>O controle do Windows: som, mídia, programas, janelas, arquivos, configurações e instalação.</summary>
     public static IEnumerable<ITool> Control(IProgramCatalog programs, TimeProvider clock, Choices choices)

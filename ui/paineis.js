@@ -96,7 +96,7 @@ export class Paineis {
     document.body.classList.toggle('com-paineis', n > 0);
     for (const e of this.mapa.values()) e.classList.toggle('antigo', e !== ultimo && n > 2);
     const m = Math.min(innerWidth, innerHeight), livre = innerWidth/2 - document.getElementById('esquerda').offsetWidth - 70;   // vão entre as colunas
-    if (document.body.classList.contains('compacto')) this.rosto.posiciona(.5, .46, .40);
+    if (document.body.classList.contains('compacto')) this.rosto.posiciona(.5, .385, .435, .25);
     else if (document.body.classList.contains('com-mapa') || document.body.classList.contains('com-diagrama')) this.rosto.posiciona(.5, .885, .105, 0);
     else if (this.estreito) this.rosto.posiciona(.5, n ? .23 : .46, n ? Math.min(.36, .20*innerHeight/m) : .42);
     else this.rosto.posiciona(.5, .49, n ? Math.min(.43, livre/m) : .455, n ? .1 : 1);

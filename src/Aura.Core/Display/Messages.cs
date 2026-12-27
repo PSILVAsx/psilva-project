@@ -39,6 +39,8 @@ public sealed record TextBlock(string Text) : Block;
 [JsonDerivedType(typeof(ClearMessage), "clear")]
 [JsonDerivedType(typeof(ModeMessage), "mode")]
 [JsonDerivedType(typeof(CaptionsMessage), "captions")]
+[JsonDerivedType(typeof(ControlsMessage), "controls")]
+[JsonDerivedType(typeof(EarMessage), "ear")]
 [JsonDerivedType(typeof(MapMessage), "map")]
 [JsonDerivedType(typeof(DiagramMessage), "diagram")]
 public abstract record UiMessage
@@ -56,6 +58,10 @@ public sealed record RemovePanelMessage(string Id) : UiMessage;
 public sealed record ClearMessage : UiMessage;
 public sealed record ModeMessage(string Mode) : UiMessage;
 public sealed record CaptionsMessage(bool On) : UiMessage;
+/// <summary>Ela já pode ouvir, e se o microfone está desligado. Os botões aparecem a partir daí.</summary>
+public sealed record ControlsMessage(bool Muted) : UiMessage;
+/// <summary>Volume do microfone em espera, para o anel do botão.</summary>
+public sealed record EarMessage(double Value) : UiMessage;
 
 
 /// <param name="Action">show ou close.</param>
@@ -87,7 +93,7 @@ public sealed record MapPin(int Number, string Name, double Lon, double Lat);
 
 public interface IDisplay { void Send(UiMessage message); }
 
-/// <summary>Janela do aplicativo: tela cheia, compacta ou escondida.</summary>
+/// <summary>Janela do aplicativo: tela cheia (full), janela comum (window), pop-up (compact), escondida (hidden) ou como estava antes (show).</summary>
 public interface IShell
 {
     void SetMode(string mode);

@@ -64,4 +64,26 @@ public class WakeWordTests
         var file = Path.GetTempFileName(); File.WriteAllText(file, "outra coisa qualquer");
         try { Assert.Throws<InvalidDataException>(() => new WakeWordDetector(Folder, file)); } finally { File.Delete(file); }
     }
+
+    [Theory]
+    [InlineData("sim-aura-1")][InlineData("sim-aura-2")][InlineData("sim-aura-3")]
+    public void HearsItsNameOnAFaintMicrophone(string recording)
+    {
+        // 1,5% do volume: com o limite antigo, duas das três nem chegavam à rede.
+        using var d = Create(); var noise = new Random(1); float[] faint = [.. new float[AudioFormat.Rate * 2], .. Read(recording)];
+        for (var i = 0; i < faint.Length; i++) faint[i] = faint[i] * .015f + (float)(noise.NextDouble() - .5) * .0004f;
+        Assert.NotEqual(WakeSignal.None, Listen(d, faint).Best);
+    }
+
+    [Fact]
+    public void RaisesAFaintVoiceAndNeverLowersALoudOne()
+    {
+        var voice = Read("sim-aura-1"); var loud = new Loudener(); var faint = new Loudener(); float highest = 0;
+        for (var round = 0; round < 6; round++) for (var i = 0; i + AudioFormat.Frame <= voice.Length; i += AudioFormat.Frame)
+        {
+            var frame = voice[i..(i + AudioFormat.Frame)]; loud.Apply(frame); Assert.InRange(loud.Gain, 1, 1.5f);
+            highest = Math.Max(highest, AudioFormat.Rms(faint.Apply([.. frame.Select(v => v * .02f)])));
+        }
+        Assert.InRange(faint.Gain, 4, 16); Assert.InRange(highest, .02f, .3f);
+    }
 }

@@ -16,18 +16,48 @@ public sealed class WasapiMicrophone : IMicrophone
     private volatile bool _muted;
 
     /// <summary>Microfone desligado pelo usuário: o dispositivo é liberado de verdade.</summary>
-    public bool Muted { get => _muted; set { _muted = value; if (value) Close(); } }
+    public bool Muted { get => _muted; set { _muted = value; if (value) { Close(); Heard?.Invoke(0); } } }
+
+    private string _device = "", _last = "";
+    /// <summary>Identificador do aparelho escolhido. Vazio: o padrão do Windows.</summary>
+    public string Device { get => _device; set { _device = value; _attempt = 0; Close(); } }
+    /// <summary>Volume do que está chegando, de 0 a 1, para a pessoa ver que o microfone funciona.</summary>
+    public event Action<double>? Heard;
+
+    public static IReadOnlyList<(string Id, string Name)> Devices()
+    {
+        using var all = new MMDeviceEnumerator(); var found = new List<(string, string)>();
+        foreach (var d in all.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active)) using (d) found.Add((d.ID, d.FriendlyName));
+        return found;
+    }
+
+    private volatile bool _flowing; private int _attempt;
+    private MMDevice Pick(MMDeviceEnumerator devices)
+    {
+        // O escolhido pode estar desligado agora: usa os outros até ele voltar.
+        if (_device.Length > 0) try { if (devices.GetDevice(_device) is { State: DeviceState.Active } chosen) return chosen; } catch (System.Runtime.InteropServices.COMException) { }
+        var order = new List<MMDevice>();
+        foreach (var role in new[] { Role.Communications, Role.Console }) if (devices.HasDefaultAudioEndpoint(DataFlow.Capture, role)) order.Add(devices.GetDefaultAudioEndpoint(DataFlow.Capture, role));
+        order.AddRange(devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active)); order = [.. order.DistinctBy(d => d.ID)];
+        return order.Count > 0 ? order[_attempt % order.Count] : throw new InvalidOperationException("Não encontrei nenhum microfone ligado neste computador.");
+    }
 
     public async ValueTask<float[]> ReadAsync(CancellationToken cancellation)
     {
         while (true)
         {
             if (_muted) { await Task.Delay(300, cancellation); continue; }
-            Open();
+            await Task.Run(Open, cancellation);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            limit.CancelAfter(TimeSpan.FromSeconds(3));
-            try { return await _frames.Reader.ReadAsync(limit.Token); }
-            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { Close(); }   // parou de chegar áudio: reabre
+            limit.CancelAfter(TimeSpan.FromSeconds(_flowing ? 3 : 8));        // fone sem fio demora a ligar o microfone
+            try { var frame = await _frames.Reader.ReadAsync(limit.Token); _flowing = true; return frame; }
+            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+            {
+                // Parou de chegar áudio, ou nunca chegou: reabre, e no automático tenta outro aparelho.
+                if (_muted) continue;
+                if (!_flowing) { Log.Write("O microfone abriu, mas não mandou som."); _attempt++; }
+                Close();
+            }
         }
     }
     public void Discard() { while (_frames.Reader.TryRead(out _)) { } }
@@ -37,19 +67,23 @@ public sealed class WasapiMicrophone : IMicrophone
         lock (_gate)
         {
             if (_capture is not null) return;
-            WasapiCapture capture;
+            WasapiCapture? capture = null;
             try
             {
                 using var devices = new MMDeviceEnumerator();
-                capture = new WasapiCapture(devices.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications), true, 40)
+                var device = Pick(devices); if (_last != device.ID) { _last = device.ID; Log.Write("Microfone em uso: " + device.FriendlyName); }
+                capture = new WasapiCapture(device, true, 40)
                 { WaveFormat = new WaveFormat(AudioFormat.Rate, 16, 1) };                       // o próprio Windows converte
                 capture.DataAvailable += (_, e) => Accept(e.Buffer, e.BytesRecorded);
-                capture.RecordingStopped += (_, e) => { if (e.Exception is not null) Log.Write("Microfone parou: " + e.Exception.Message); Close(); };
+                capture.RecordingStopped += (sender, e) => { if (e.Exception is not null) Log.Write("Microfone parou: " + e.Exception.Message); Close((WasapiCapture?)sender); };   // só este: o aviso de um antigo não pode fechar o novo
                 capture.StartRecording();
             }
-            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
-            { throw new InvalidOperationException("Não consegui usar o microfone. Confira se ele está ligado e liberado em Privacidade, Microfone.", e); }
-            _capture = capture; _filled = 0;
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidCastException or ArgumentException)
+            {
+                Log.Write("O microfone não abriu: " + e.Message); _attempt++;
+                throw new InvalidOperationException(e.HResult == unchecked((int)0x80070005) ? "O Windows está bloqueando o microfone. Libere em Configurações, Privacidade e segurança, Microfone, na opção dos aplicativos da área de trabalho." : "Não consegui usar o microfone. No meu menu, escolha Testar microfones.", e);
+            }
+            _capture = capture; _filled = 0; _flowing = false;
         }
     }
 
@@ -59,13 +93,13 @@ public sealed class WasapiMicrophone : IMicrophone
         {
             _partial[_filled++] = BitConverter.ToInt16(buffer, i) / 32768f;
             if (_filled < _partial.Length) continue;
-            _frames.Writer.TryWrite([.. _partial]); _filled = 0;
+            _frames.Writer.TryWrite([.. _partial]); _filled = 0; Heard?.Invoke(AudioFormat.Loudness(_partial));
         }
     }
 
-    private void Close()
+    private void Close(WasapiCapture? only = null)
     {
-        WasapiCapture? old; lock (_gate) { old = _capture; _capture = null; }
+        WasapiCapture? old; lock (_gate) { if (only is not null && only != _capture) return; old = _capture; _capture = null; }
         // Fora da trava e em outra thread: Dispose espera a thread de captura terminar.
         if (old is not null) Task.Run(() => { try { old.Dispose(); } catch (Exception e) { Log.Write("Ao fechar o microfone: " + e.Message); } });
     }

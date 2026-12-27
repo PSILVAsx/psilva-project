@@ -1,114 +1,97 @@
-// O rosto da AURA: uma cabeça em 3D feita de linhas e pontos de luz (WebGL 2).
+// O rosto da AURA: uma máscara facetada de luz, sem traço humano (WebGL 2).
 //
-// Pisca, olha em volta, inclina a cabeça conforme o estado e mexe a boca com o som.
-// A onda sobre os lábios é o nível de áudio de verdade (microfone ou fala).
-// A malha vem de malha.js; cabelo, barba e partículas são criados aqui, ao abrir.
+// Um visor com uma linha de luz, uma onda para a voz e um núcleo na testa.
+// A onda é o nível de áudio de verdade (microfone ou fala).
+// Não há modelo 3D em arquivo: a forma é um punhado de planos, resolvidos na placa de vídeo.
 //
 // Custo: em espera desenha poucos quadros por segundo; com a janela oculta, nenhum.
-import { DADOS, CAMPOS, ESCALA, OLHOS } from './malha.js';
-
 const V3 = '#version 300 es\nprecision highp float;\n';
-// Da cabeça para a tela. O pescoço fica parado e só a cabeça gira.
-const POSICAO = `
-uniform mat3 uGira; uniform vec2 uCentro, uEsc; uniform float uT, uPx;
-vec3 poe(vec3 p){ vec3 e = vec3(0., -1., -.55); return mix(p, uGira*(p - e) + e, smoothstep(-1.6, -.95, p.y)); }
-vec4 naTela(vec3 p){ float k = 7.5/(7.5 - p.z); return vec4(uCentro + (p.xy*k*.77 + vec2(0., .075))*uEsc, -p.z*.18, 1.); }
-float acaso(float x){ return fract(sin(x*127.1)*43758.5453); }`;
+const EIXO = 'const vec3 EIXO = vec3(0., -.25, -.1);\n';
 
-const MALHA_V = V3 + `
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aMarca;
-layout(location=3) in vec3 aPisca; layout(location=4) in vec3 aAbre; layout(location=5) in vec3 aSorri; layout(location=6) in vec3 aTesta;
-uniform vec4 uGesto; uniform float uModo; out float vB; out float vFim; out float vS;` + POSICAO + `
+// A máscara. Cada plano tem direção e distância; os de lado valem para os dois lados.
+const CASCO_F = V3 + EIXO + `
+in vec2 v; uniform mat3 uGira; uniform vec4 uGesto; uniform vec2 uMira; uniform float uT, uFase, uNivel, uPulso, uFino, uBrilho, uOlho, uAmbar, uNiveis[16];
+uniform vec3 uFrio, uLuz, uQuente; out vec4 cor;
+const int N = 14;
+const vec4 PLANO[N] = vec4[N](
+  vec4(0., .06, 1., .640), vec4(.60, .05, .80, .735), vec4(1., .10, .02, .700), vec4(0., .66, .75, .905), vec4(.50, .60, .62, .930), vec4(.78, .62, -.05, .900), vec4(0., 1., -.12, .985),
+  vec4(0., -.24, .97, .690), vec4(.60, -.40, .69, .800), vec4(.90, -.42, .05, .765), vec4(0., -.78, .62, .915), vec4(.60, -.76, .25, .960), vec4(0., -1., .05, .93), vec4(0., 0., -1., .80));
+float acaso(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
+float linha(float d, float w){ return smoothstep(w + uFino*1.3, w, abs(d)); }
+float caixa(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 void main(){
-  vec3 p = aPos + aPisca*uGesto.x + aAbre*uGesto.y + aSorri*uGesto.z + aTesta*uGesto.w;
-  // O tamanho da normal guarda o quanto a malha é aberta ali: onde é densa (lábios), brilha menos.
-  float aberta = length(aNor); vec3 n = mix(aNor, uGira*aNor, smoothstep(-1.6, -.95, aPos.y))/aberta;
-  float contorno = pow(1. - clamp(abs(n.z), 0., 1.), 2.1), lado = clamp(dot(n, normalize(vec3(-.55, .45, .5))), 0., 1.);
-  // A luz passa devagar pelo rosto, de cima para baixo.
-  float faixa = exp(-pow((aPos.y - 1.3 + mod(uT*.32, 4.2))*5., 2.));
-  vB = .11 + 1.0*contorno + .60*aMarca.x + .18*pow(lado, 3.) + .28*faixa;
-  vB *= (1. - .82*aMarca.z)*(1. - .35*aMarca.y)*aberta;
-  vFim = smoothstep(-2.2, -1.1, aPos.y); vS = aMarca.w;
-  if(uModo > .5) vFim *= mix(1., .55*step(acaso(aMarca.w*9.), smoothstep(-2.1, -1.0, aPos.y)), smoothstep(-.92, -1.15, aPos.y));
-  if(uModo > 1.5) vB = (vB*1.1 + .16*aberta)*(.55 + 1.9*pow(acaso(aMarca.w*31.), 3.));
-  gl_Position = naTela(poe(p));
-  gl_PointSize = uPx*(1.9 + 2.2*pow(acaso(aMarca.w*77.), 7.) + .5*contorno);
-}`;
-const MALHA_F = V3 + `
-in float vB; in float vFim; in float vS; uniform float uModo, uT, uBrilho; uniform vec3 uFrio, uLuz; out vec4 cor;
-void main(){
-  if(uModo < .5){ cor = vec4(uFrio*.012*vFim, .94*vFim); return; }      // miolo escuro: esconde o que está atrás
-  float b = vB*vFim*uBrilho;
-  if(uModo > 1.5){ vec2 c = gl_PointCoord - .5; b *= smoothstep(.5, .12, length(c))*(.8 + .2*sin(uT*2. + vS*60.)); cor = vec4(mix(uFrio, uLuz, clamp(b*.75, 0., 1.))*b*1.5, 0.); }
-  else cor = vec4(mix(uFrio, uLuz, clamp(b*.45 - .1, 0., 1.))*b*.36, 0.);
-}`;
-
-// Fios (cabelo, barba, sobrancelha) e pontos soltos.
-const FIO_V = V3 + `
-layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aD; layout(location=3) in vec3 aAbre;
-uniform vec4 uGesto; uniform float uPonto, uSopro; out float vB; out float vS;` + POSICAO + `
-void main(){
-  float s = aD.z*6.2832, m = aD.y; vec3 p = aPos + aAbre*uGesto.y;
-  p += m*vec3(sin(uT*.55 + s + p.y*2.6), cos(uT*.43 + s*1.7 + p.x*2.2), sin(uT*.37 + s*2.3))*(1. + uSopro);
-  p += aNor*m*uSopro*1.6;
-  float r = dot(aNor, aNor) > .01 ? pow(1. - abs((uGira*aNor).z), 1.6) : .4;
-  vB = aD.x*(.45 + 1.1*r); vS = aD.z;
-  gl_Position = naTela(poe(p)); gl_PointSize = uPx*aD.w*uPonto;
-}`;
-const FIO_F = V3 + `
-in float vB; in float vS; uniform float uPonto, uT, uBrilho; uniform vec3 uFrio, uLuz; out vec4 cor;
-void main(){ float b = vB*uBrilho;
-  if(uPonto > 0.) b *= smoothstep(.5, .1, length(gl_PointCoord - .5))*(.65 + .35*sin(uT*1.6 + vS*90.));
-  cor = vec4(mix(uFrio, uLuz, clamp(b*.6, 0., .9))*b, 0.); }`;
-
-// Placas: olhos, brilho dos olhos e onda da voz. Presas à cabeça.
-const PLACA_V = V3 + `
-layout(location=0) in vec2 aC; uniform vec3 uOnde; uniform vec2 uTam; uniform float uBola; out vec2 v;` + POSICAO + `
-void main(){ v = aC*uTam; float z = 0.;
-  if(uBola > 0.){ v *= min(1., uBola/max(length(v), 1e-4)); z = sqrt(max(uBola*uBola - dot(v, v), 0.)); }   // globo do olho
-  gl_Position = naTela(poe(uOnde + vec3(v, z))); }`;
-const OLHO_F = V3 + `
-in vec2 v; uniform float uT, uOlho, uHalo; uniform vec2 uMira; uniform vec3 uFrio, uLuz; out vec4 cor;
-float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
-void main(){
-  if(uHalo > 0.){ float d = length(v*vec2(1., 1.25)); cor = vec4(uFrio*exp(-d*d*130.)*uHalo, 0.); return; }
-  vec2 p = v - uMira; float r = length(p)/.066, a = atan(p.y, p.x);
-  float fibra = pow(.5 + .5*sin(a*41. + 2.5*sin(a*7.) + r*3.), 1.6)*(.55 + .45*sin(a*17. + 1.7 + r*5.));
-  float iris = smoothstep(1.0, .90, r)*smoothstep(.33, .46, r);
-  vec3 c = uFrio*iris*(.12 + .45*(1. - r)) + mix(uFrio, uLuz, .55)*iris*fibra*.70;
-  c += mix(uFrio, uLuz, .45)*exp(-pow((r - .97)*12., 2.))*.62;                     // borda da íris
-  c += uLuz*exp(-pow((r - .42)*16., 2.))*.42;                                      // borda da pupila
-  c += uLuz*exp(-r*r*42.)*1.5 + uFrio*exp(-r*r*9.)*.12;                            // luz no centro
-  float fora = smoothstep(1.0, 1.15, r);
-  c += uFrio*fora*(.055 + .22*step(.80, h(floor(v*300.)))*step(r, 1.9))*.8;        // branco do olho, em pontos
-  c *= 1. - .65*smoothstep(.030, .075, v.y);                                       // sombra da pálpebra
-  c += uLuz*exp(-dot(p - vec2(-.024, .022), p - vec2(-.024, .022))*16000.)*.9;     // reflexo
-  cor = vec4(c*uOlho, 1.);
-}`;
-const ONDA_F = V3 + `
-in vec2 v; uniform float uT, uFundo, uBrilho; uniform float uNiveis[16]; uniform vec3 uFrio, uLuz; out vec4 cor;
-float h(float x){ return fract(sin(x*91.7)*43758.5453); }
-void main(){
-  float x = v.x, ax = abs(x), y = v.y; vec3 c = vec3(0.);
-  const float L = .245, N = 27.;                                                   // meia largura e barras por lado
-  float i = floor(x/L*N + .5), k = abs(i)/N;
-  if(k <= 1.){
-    float f = k*15., n0 = uNiveis[int(f)], n1 = uNiveis[min(int(f) + 1, 15)], nivel = mix(n0, n1, fract(f));
-    float t = uT*9., q = floor(t), g = mix(h(i*3.1 + q), h(i*3.1 + q + 1.), smoothstep(0., 1., fract(t)));
-    float env = pow(1. - k*k, .75)*(.45 + .55*abs(cos(k*8.5)));
-    float A = .006 + env*(uFundo*(.35 + .65*h(i + 2.)) + nivel*(.25 + .95*g)*.19);
-    float dx = abs(x/L*N - i), barra = smoothstep(.40, .16, dx), alto = smoothstep(A, A*.25, abs(y));
-    c += mix(uFrio, uLuz, alto*.75)*barra*alto*1.25;
-    c += uFrio*exp(-y*y/(A*A*2.2 + .0002))*env*.34;
+  vec2 t0 = (v - vec2(0., .055))/.77; vec3 olho = vec3(0., 0., 7.5), raio = normalize(vec3(t0, 0.) - olho);
+  vec3 o = transpose(uGira)*(olho - EIXO) + EIXO, d = transpose(uGira)*raio;
+  float entra = -1e9, sai = 1e9; vec3 n = vec3(0.); float qual = 0.;
+  for(int i = 0; i < N; i++) for(float s = -1.; s < 2.; s += 2.){
+    if(s > 0. && PLANO[i].x == 0.) continue;
+    vec3 m = PLANO[i].xyz*vec3(s, 1., 1.); float k = length(m); m /= k; float a = dot(m, d), b = PLANO[i].w - dot(m, o), t = b/a;
+    if(a < 0.){ if(t > entra){ entra = t; n = m; qual = float(i); } } else sai = min(sai, t);
   }
-  float some = smoothstep(.98, .25, ax), ponto = ax > .27 ? smoothstep(.45, .2, abs(fract(ax*62.) - .5)) : 1.;
-  c += mix(uFrio, uLuz, .5)*exp(-y*y*90000.)*some*ponto*.9;
-  for(int j = 0; j < 3; j++){                                                      // fios finos que se abrem da boca
-    float s = float(j) - 1., o = (.012 + .05*uNiveis[8])*sin(ax*(17. + s*5.) - uT*(2.2 + s*.6) + s*2.)*smoothstep(.2, .42, ax)*smoothstep(1., .55, ax);
-    c += uFrio*exp(-pow((y - o)*420., 2.))*some*.30*step(.35, fract(ax*85. + s*.3));
+  vec3 c = vec3(0.);
+  if(entra > sai){
+    // Fora da máscara: três divisas de luz flutuam onde seria o pescoço.
+    vec2 q = t0 - vec2(0.); float x = abs(q.x);
+    for(int i = 0; i < 3; i++){ float k = float(i), larg = .30 - .075*k, y = q.y + 1.09 + .085*k - x*.30; c += uFrio*linha(y, .0035)*step(x, larg)*(.75 - .2*k)*(.7 + .3*sin(uT*1.6 - k*1.1) + uNivel); }
+    cor = vec4(c*uBrilho, 0.); return;
   }
-  cor = vec4(c*uBrilho, 0.);
+  vec3 p = o + d*entra; float x = abs(p.x), y = p.y;
+  // Distância até a dobra mais próxima da placa.
+  float dobra = 9.;
+  for(int i = 0; i < N; i++) for(float s = -1.; s < 2.; s += 2.){
+    if(s > 0. && PLANO[i].x == 0.) continue;
+    vec3 m = PLANO[i].xyz*vec3(s, 1., 1.); float k = length(m); m /= k; float co = dot(m, n); if(co > .999) continue;
+    dobra = min(dobra, (PLANO[i].w - dot(m, p))/sqrt(1. - co*co));
+  }
+  float frente = -dot(n, d), luz = max(0., dot(uGira*n, normalize(vec3(-.45, .65, .6)))), borda = pow(1. - frente, 2.4);
+  vec3 metal = uFrio*(.018 + .10*luz*luz + .30*borda)*(.85 + .30*acaso(vec2(qual, 3.)));
+  float faixa = exp(-pow((y - 1.4 + mod(uT*.36, 4.2))*6., 2.));                       // luz que varre as placas
+  metal += uFrio*faixa*.10; c = metal;
+  c += mix(uFrio, uLuz, .45)*linha(dobra, .0018)*(.50 + .55*luz + .7*faixa + .6*uPulso);  // dobras
+  c += uFrio*exp(-dobra*26.)*.10;
+  c += uFrio*linha(dobra - .038, .0008)*.20;                                         // encaixe por dentro da dobra
+  bool face = p.z > 0.;
+  // Visor: uma faixa de vidro que contorna a frente.
+  float alto = .335 - .085*x, baixo = .035 + .10*x + .0, dv = face ? max(max(y - alto, baixo - y), x - .63) : 9.;
+  // Trilhas de circuito, com pulsos que correm. Não entram no visor nem na voz.
+  vec2 u = vec2(abs(n.x) > .7 ? p.z : x, y)*vec2(1., 1.); float col = floor(u.x*17.), gap = acaso(vec2(col, floor(u.y*3.2 + acaso(vec2(col, 1.))*3.)));
+  float trilha = linha((fract(u.x*17.) - .5)/17., .0008)*step(.60, gap)*smoothstep(.03, .07, dobra)*smoothstep(.03, .07, dv);
+  if(face) trilha *= smoothstep(.28, .34, max(x, abs(y + .50)*1.5));
+  c += uFrio*trilha*(.26 + 1.7*pow(.5 + .5*sin(u.y*7. - uFase*.9 + col*2.1), 14.));
+  if(dv < 0.){
+    float vidro = smoothstep(0., .05, -dv); c = uFrio*.012 + uFrio*.05*pow(max(0., dot(reflect(d, n), normalize(vec3(-.3, .5, .8)))), 6.);
+    c += uFrio*.030*step(.5, fract(y*62.))*vidro;                                   // linhas do painel
+    float corre = exp(-pow((p.x - .55*sin(uFase*.42))*7., 2.))*clamp(uAmbar - .5, 0., 1.); c += uLuz*corre*.22*vidro;   // pensando, uma luz vai e volta
+    // Uma linha só, de ponta a ponta, com um foco que se move: é para onde ela olha. Piscar a apaga por um instante.
+    float foco = uMira.x*9., e = y - .185 + .035*x, perto = exp(-pow((p.x - foco)*5.2, 2.)), abre = (.0045 + .017*clamp(uOlho, 0., 1.6)*perto)*(1. - .85*uGesto.x);
+    float b = max(abs(e) - abre, x - .50), aceso = uOlho*(.45 + 1.9*perto)*(1. - .6*uGesto.x);
+    c += mix(uFrio, uLuz, .35 + .5*perto)*smoothstep(uFino*1.6, -uFino, b)*aceso + uFrio*(exp(-max(b, 0.)*30.)*.30 + exp(-max(b, 0.)*8.)*.12)*aceso*vidro;
+    c += uFrio*linha(fract(p.x*16. + .5) - .5, .02)*step(abs(e + .055), .008)*step(x, .46)*.5;      // régua sob a linha
+  }
+  c += mix(uFrio, uLuz, .55)*linha(dv, .0022)*(.75 + .5*uPulso) + uFrio*exp(-max(dv, 0.)*34.)*.16*step(0., dv);
+  if(face){
+    // Voz: um losango de barras finas, que em silêncio vira um traço.
+    float k = clamp(floor(p.x/.030 + .5), -8., 8.), i = abs(k), cai = 1. - i/9., nivel = uNiveis[int(i)]*cai, h = .0035 + .150*nivel*cai, b = caixa(vec2(p.x - k*.030, y + .50), vec2(.0055, h), .0035);
+    c += mix(uFrio, uLuz, .30 + .6*nivel)*smoothstep(uFino*1.5, -uFino, b)*(.35 + .4*cai + 1.4*nivel) + uFrio*exp(-max(b, 0.)*46.)*(.04 + .45*nivel);
+    // Núcleo da testa.
+    vec2 q = vec2(p.x, y - .60); float hex = max(abs(q.x)*.866 + abs(q.y)*.5, abs(q.y)) , pulsa = .75 + .25*sin(uT*1.5) + uPulso + uNivel*.6;
+    c += mix(uFrio, uLuz, .5)*linha(hex - .070, .0020)*.8 + uFrio*linha(hex - .095, .0008)*.45;
+    c += mix(uFrio, uLuz, .8)*smoothstep(.034 + uFino, .034 - uFino, hex)*pulsa*.95 + uFrio*exp(-hex*17.)*.42*pulsa;
+    c += uFrio*linha(p.x, .0010)*(step(.70, y) + step(y, .50)*step(.355, y))*.7;
+  }
+  float cheio = smoothstep(0., .10, sai - entra); cor = vec4(c*uBrilho*cheio, .96*cheio);
 }`;
+
+// Poeira de luz em volta.
+const PO_V = V3 + `
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aD; uniform vec2 uCentro, uEsc; uniform float uT, uPx, uSopro; out float vB; out float vS;
+void main(){
+  float s = aD.z*6.2832; vec3 p = aPos*(1. + .10*uSopro) + .05*vec3(sin(uT*.55 + s), cos(uT*.43 + s*1.7), 0.);
+  vB = aD.x; vS = aD.z; gl_Position = vec4(uCentro + (p.xy*7.5/(7.5 - p.z)*.77 + vec2(0., .055))*uEsc, 0., 1.); gl_PointSize = uPx*aD.y;
+}`;
+const PO_F = V3 + `
+in float vB; in float vS; uniform float uT, uBrilho; uniform vec3 uFrio, uLuz; out vec4 cor;
+void main(){ float b = vB*uBrilho*smoothstep(.5, .1, length(gl_PointCoord - .5))*(.7 + .3*sin(uT*1.7 + vS*50.)); cor = vec4(mix(uFrio, uLuz, clamp(b, 0., 1.))*b, 0.); }`;
 
 // Anéis e marcas em volta.
 const ANEL_F = V3 + `
@@ -171,25 +154,18 @@ void main(){
 
 // Cada estado é uma postura. Tudo é interpolado, nada salta.
 const FRIO = [.05,.50,.86], LUZ = [.62,.95,1.], AMBAR = [1.,.50,.12];
-const P = o => ({ frio: FRIO, luz: LUZ, quente: AMBAR, giro: 1, brilho: 1, olho: 1, ambar: .4, testa: 0, sorri: 0, fundo: .012, vira: 0, sobe: 0, tomba: 0, mira: 0, fps: 60, ...o });
+const P = o => ({ frio: FRIO, luz: LUZ, quente: AMBAR, giro: 1, brilho: 1, olho: 1, ambar: .4, testa: 0, vira: 0, sobe: 0, tomba: 0, mira: 0, fps: 60, ...o });
 const POSTURAS = {
-  standby:    P({ giro: .5, brilho: .62, olho: .55, ambar: .15, fundo: .007, fps: 24 }),
+  standby:    P({ giro: .5, brilho: .62, olho: .55, ambar: .15, fps: 24 }),
   activating: P({ giro: 5, brilho: 1.35, olho: 1.5, ambar: .8, testa: .45 }),
   listening:  P({ giro: 1.2, brilho: 1.05, olho: 1.2, testa: .28, tomba: .045, sobe: -.03 }),
   thinking:   P({ frio: [.10,.42,.95], giro: 9, brilho: .95, olho: .95, ambar: 1, vira: .10, sobe: .05, mira: 1 }),
   executing:  P({ giro: 7, brilho: 1, olho: 1, ambar: 1.3, vira: -.05 }),
   confirming: P({ giro: .8, brilho: 1.05, olho: 1.15, ambar: 1.4, testa: .35, tomba: -.03 }),
-  speaking:   P({ giro: 1.6, brilho: 1.1, olho: 1.1, sorri: .10 }),
+  speaking:   P({ giro: 1.6, brilho: 1.1, olho: 1.1 }),
   error:      P({ frio: [.80,.12,.16], luz: [1.,.80,.76], giro: .6, brilho: .85, olho: .9, testa: .3 }),
 };
-const NUMEROS = ['giro','brilho','olho','ambar','testa','sorri','fundo','vira','sobe','tomba','mira'];
-const BOLA = (() => {                                                                 // disco em grade, vira meia esfera no shader
-  const v = [0, 0], i = [], A = 28, R = 9;
-  for (let r = 1; r <= R; r++) for (let a = 0; a < A; a++) { const t = a/A*Math.PI*2, d = Math.sin(r/R*Math.PI/2); v.push(Math.cos(t)*d, Math.sin(t)*d); }
-  for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const b = (a + 1)%A, p = (r, a) => r ? 1 + (r - 1)*A + a : 0; i.push(p(r, a), p(r + 1, a), p(r + 1, b)); if (r) i.push(p(r, a), p(r + 1, b), p(r, b)); }
-  return { v: new Float32Array(v), i: new Uint16Array(i) };
-})();
-const DESENHO = 22, FIO = 13;                                                        // números por ponto
+const NUMEROS = ['giro','brilho','olho','ambar','testa','vira','sobe','tomba','mira'];
 
 export class Rosto {
   constructor(tela) {
@@ -203,7 +179,7 @@ export class Rosto {
     this.calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.quadros = 0;
     if (!this.gl) { tela.classList.add('sem-webgl'); return; }
-    this.modelo = criaModelo(); this.monta();
+    this.monta();
     tela.addEventListener('webglcontextlost', e => { e.preventDefault(); this.perdido = true; });
     tela.addEventListener('webglcontextrestored', () => { this.perdido = false; this.alvos = null; this.monta(); });
     new ResizeObserver(() => this.redimensiona()).observe(tela);
@@ -213,7 +189,7 @@ export class Rosto {
   }
 
   monta() {
-    const gl = this.gl, M = this.modelo;
+    const gl = this.gl;
     const programa = (v, f) => {
       const pg = gl.createProgram();
       for (const [tipo, fonte] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
@@ -225,21 +201,14 @@ export class Rosto {
       const u = {}; for (let i = 0; i < gl.getProgramParameter(pg, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(pg, i).name.replace('[0]', ''); u[n] = gl.getUniformLocation(pg, n); }
       return { pg, u };
     };
-    this.p = { malha: programa(MALHA_V, MALHA_F), fio: programa(FIO_V, FIO_F), olho: programa(PLACA_V, OLHO_F), onda: programa(PLACA_V, ONDA_F),
-      anel: programa(RAIO_V, ANEL_F), borra: programa(TUDO_V, BORRA_F), fim: programa(TUDO_V, FIM_F) };
-    const vao = (dados, tamanhos, indices) => {
-      const a = gl.createVertexArray(); gl.bindVertexArray(a);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, dados, gl.STATIC_DRAW);
+    this.p = { casco: programa(RAIO_V, CASCO_F), po: programa(PO_V, PO_F), anel: programa(RAIO_V, ANEL_F), borra: programa(TUDO_V, BORRA_F), fim: programa(TUDO_V, FIM_F) };
+    const vao = (dados, tamanhos) => {
+      const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, dados, gl.STATIC_DRAW);
       const passo = tamanhos.reduce((s, x) => s + x, 0)*4; let o = 0;
       tamanhos.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, passo, o); o += n*4; });
-      const ibo = (indices ?? []).map(x => { const b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, x, gl.STATIC_DRAW); return b; });
-      if (ibo.length) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo[0]); gl.bindVertexArray(null); return { a, ibo };
+      gl.bindVertexArray(null); return a;
     };
-    this.g = {
-      malha: vao(M.pontos, [3, 3, 4, 3, 3, 3, 3], [M.faces, M.linhas]),
-      fios: vao(M.fios, [3, 3, 4, 3], [M.fiosLinhas]), soltos: vao(M.soltos, [3, 3, 4, 3]),
-      placa: vao(new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), [2]), bola: vao(BOLA.v, [2], [BOLA.i]),
-    };
+    this.g = { po: vao(poeira(), [3, 3]), placa: vao(new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), [2]) };
     this.meioFloat = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
   }
 
@@ -270,7 +239,7 @@ export class Rosto {
       return { t, f, w, h };
     };
     const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), cena = gl.createFramebuffer(); lixo.f.push(cena); gl.bindFramebuffer(gl.FRAMEBUFFER, cena);
-    for (const [fmt, onde] of [[interno, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) {
+    { const [fmt, onde] = [interno, gl.COLOR_ATTACHMENT0];
       const r = gl.createRenderbuffer(); lixo.r.push(r); gl.bindRenderbuffer(gl.RENDERBUFFER, r);
       gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, fmt, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, onde, gl.RENDERBUFFER, r);
     }
@@ -294,13 +263,13 @@ export class Rosto {
     this.nivel = vai(this.nivel, this.nivelAlvo, this.nivelAlvo > this.nivel ? 26 : 9); this.nivelAlvo *= Math.exp(-dt*5);
     this.pulso *= Math.exp(-dt*2.4); this.t += dt*leve; this.fase += dt*A.giro*leve;
     this.boca = vai(this.boca, B === POSTURAS.speaking ? Math.min(.24, this.nivel*.30) : 0, 16);
-    // A onda nasce no meio dos lábios e corre para os cantos.
+    // A voz nasce no meio e corre para as pontas.
     for (this.relogio += dt; this.relogio > .022; this.relogio -= .022) { this.niveis.copyWithin(1, 0); this.niveis[0] = this.nivel; }
     const p = this.pisca;
     if (p.t < 0 && (p.em -= dt) < 0) p.t = 0;
     if (p.t >= 0) { p.t += dt/(B === POSTURAS.standby ? .30 : .19); p.v = Math.sin(Math.min(1, p.t)*Math.PI)**.7; if (p.t >= 1) { p.t = -1; p.v = 0; p.em = Math.random() < .15 ? .2 : 2.4 + Math.random()*4.5; } }
     const o = this.olhar;
-    if ((o.em -= dt) < 0) { const solto = B === POSTURAS.listening ? .3 : 1; o.ax = (Math.random() - .5)*.030*solto; o.ay = (Math.random() - .5)*.014*solto; o.em = .8 + Math.random()*3; }
+    if ((o.em -= dt) < 0) { const solto = B === POSTURAS.listening ? .3 : 1; o.ax = (Math.random() - .5)*.050*solto; o.ay = (Math.random() - .5)*.014*solto; o.em = .8 + Math.random()*3; }
     o.x = vai(o.x, o.ax + .020*A.mira, 22); o.y = vai(o.y, o.ay + .020*A.mira, 22);
   }
 
@@ -321,26 +290,14 @@ export class Rosto {
       if (x.u.uTex) { gl.uniform1i(x.u.uTex, 0); if (x.u.uPerto) { gl.uniform1i(x.u.uPerto, 1); gl.uniform1i(x.u.uLonge, 2); } }
       return x.u;
     };
-    const placa = () => { gl.bindVertexArray(g.placa.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
-    gl.bindFramebuffer(gl.FRAMEBUFFER, S.cena); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE);
+    const placa = () => { gl.bindVertexArray(g.placa); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, S.cena); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     usa(p.anel, { uFase: this.fase*2, uNivel: this.nivel, uFino: 1.1/R, uAmbar: A.ambar, uFora: L.fora }); placa();
 
-    // Miolo escuro com profundidade: esconde as linhas de trás.
-    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const um = usa(p.malha, { uModo: 0 }); gl.bindVertexArray(g.malha.a);
-    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.malha.ibo[0]); gl.drawElements(gl.TRIANGLES, this.modelo.faces.length, gl.UNSIGNED_SHORT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
-    // Olhos: atrás das pálpebras, por isso antes de travar a profundidade.
-    for (const [x, y, z, r] of OLHOS) { usa(p.olho, { uOnde: [x, y, z], uTam: [r, r], uBola: r*.985, uMira: [this.olhar.x - Math.sign(x)*.003, this.olhar.y - .007], uOlho: A.olho*(1 + .5*this.pulso), uHalo: 0 }); gl.bindVertexArray(g.bola.a); gl.drawElements(gl.TRIANGLES, BOLA.i.length, gl.UNSIGNED_SHORT, 0); }
-    gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE);
-    usa(p.malha, { uModo: 1 }); gl.bindVertexArray(g.malha.a); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.malha.ibo[1]); gl.drawElements(gl.LINES, this.modelo.linhas.length, gl.UNSIGNED_SHORT, 0);
-    gl.uniform1f(um.uModo, 2); gl.drawArrays(gl.POINTS, 0, this.modelo.n);
-    const sopro = this.pulso*1.2 + this.nivel*.35, uf = usa(p.fio, { uPonto: 0, uSopro: sopro });
-    gl.bindVertexArray(g.fios.a); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.fios.ibo[0]); gl.drawElements(gl.LINES, this.modelo.fiosLinhas.length, gl.UNSIGNED_INT, 0);
-    gl.uniform1f(uf.uPonto, 1); gl.bindVertexArray(g.soltos.a); gl.drawArrays(gl.POINTS, 0, this.modelo.soltos.length/FIO);
-    gl.disable(gl.DEPTH_TEST);
-    for (const [x, y, z, r] of OLHOS) { usa(p.olho, { uOnde: [x + this.olhar.x, y + this.olhar.y, z + r], uTam: [.24, .20], uBola: 0, uHalo: .16*A.olho*(1 - this.pisca.v*.85) }); placa(); }
-    usa(p.onda, { uOnde: [0, -.655 - .10*this.boca, .30], uTam: [1, .20], uBola: 0, uFundo: A.fundo*(1 + .5*Math.sin(t*1.3)), uNiveis: this.niveis }); placa();
+    usa(p.po, { uSopro: this.pulso*1.2 + this.nivel*.35 }); gl.bindVertexArray(g.po); gl.drawArrays(gl.POINTS, 0, POEIRA);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);                                      // a máscara cobre o que está atrás
+    usa(p.casco, { uFase: this.fase, uNivel: this.nivel, uFino: 1.1/R, uOlho: A.olho*(1 + .5*this.pulso), uAmbar: A.ambar, uMira: [this.olhar.x, this.olhar.y], uNiveis: this.niveis }); placa();
 
     // Brilho: duas cópias borradas somadas por cima.
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, S.cena); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, S.limpa.f); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -358,95 +315,9 @@ function giro(x, y, z) {
   return [c*e + d*b*f, a*f, -d*e + c*b*f,  -c*f + d*b*e, a*e, d*f + c*b*e,  d*a, -b, c*a];   // por colunas
 }
 
-// ---- Modelo: abre a malha e faz crescer cabelo, sobrancelha, barba e partículas ----
-function criaModelo() {
-  const bruto = Uint8Array.from(atob(DADOS), c => c.charCodeAt(0)).buffer;
-  const le = (nome, Tipo) => new Tipo(bruto, CAMPOS[nome][0], CAMPOS[nome][1]/Tipo.BYTES_PER_ELEMENT);
-  const pos = le('pos', Int16Array), quad = le('quad', Uint16Array), marca = le('marca', Uint8Array), n = pos.length/3, D = DESENHO, T = new Float32Array(n*D);
-  let semente = 20; const acaso = () => { semente = semente + 0x6D2B79F5 | 0; let t = Math.imul(semente ^ semente >>> 15, 1 | semente); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
-  for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { T[i*D + c] = pos[i*3 + c]/ESCALA; T[i*D + 6 + c] = marca[i*3 + c]/255; } T[i*D + 9] = acaso(); }
-  ['pisca', 'abre', 'sorri', 'testa'].forEach((k, m) => { const I = le(k + 'I', Uint16Array), d = le(k + 'D', Int16Array); I.forEach((v, i) => { for (let c = 0; c < 3; c++) T[v*D + 10 + m*3 + c] = d[i*3 + c]/ESCALA; }); });
-  // Triângulos, arestas sem repetição e normais.
-  const nf = quad.length/4, faces = new Uint16Array(nf*6), linhas = [], ja = new Set(), area = new Float32Array(nf);
-  for (let f = 0; f < nf; f++) {
-    const q = quad.subarray(f*4, f*4 + 4), v = i => [T[q[i]*D], T[q[i]*D + 1], T[q[i]*D + 2]], [a, b, c, d] = [v(0), v(1), v(2), v(3)];
-    faces.set([q[0], q[1], q[2], q[0], q[2], q[3]], f*6);
-    const e = c.map((x, i) => x - a[i]), g = d.map((x, i) => x - b[i]), N = [e[1]*g[2] - e[2]*g[1], e[2]*g[0] - e[0]*g[2], e[0]*g[1] - e[1]*g[0]];
-    area[f] = Math.hypot(...N);
-    for (let i = 0; i < 4; i++) {
-      for (let k = 0; k < 3; k++) T[q[i]*D + 3 + k] += N[k];
-      const [x, y] = [q[i], q[(i + 1)%4]].sort((x, y) => x - y), ch = x*65536 + y; if (x !== y && !ja.has(ch)) { ja.add(ch); linhas.push(x, y); }
-    }
-  }
-  const vaoM = new Float32Array(n), vaoN = new Float32Array(n);
-  for (let i = 0; i < linhas.length; i += 2) { const [a, b] = [linhas[i]*D, linhas[i + 1]*D], l = Math.hypot(T[a] - T[b], T[a + 1] - T[b + 1], T[a + 2] - T[b + 2]); for (const v of [linhas[i], linhas[i + 1]]) { vaoM[v] += l; vaoN[v]++; } }
-  for (let i = 0; i < n; i++) { const o = i*D + 3, m = (Math.hypot(T[o], T[o + 1], T[o + 2]) || 1)/Math.min(1, Math.max(.2, vaoM[i]/vaoN[i]/.021)); for (let c = 0; c < 3; c++) T[o + c] /= m; }
-  // Mais um ponto no meio de cada aresta: a pele fica pontilhada.
-  const meios = new Float32Array(linhas.length/2*D);
-  for (let i = 0; i < linhas.length; i += 2) { for (let k = 0; k < D; k++) meios[i/2*D + k] = (T[linhas[i]*D + k] + T[linhas[i + 1]*D + k])/2; meios[i/2*D + 9] = acaso(); }
-
-  // Sorteia pontos da pele com um peso: devolve todos os números daquele ponto, interpolados.
-  const sorteia = (quantos, peso) => {
-    const soma = new Float64Array(nf); let s = 0;
-    for (let f = 0; f < nf; f++) { let p = 0; for (let i = 0; i < 4; i++) p += peso(T.subarray(quad[f*4 + i]*D, quad[f*4 + i]*D + D)); soma[f] = s += p*area[f]; }
-    return Array.from({ length: quantos }, () => {
-      const x = acaso()*s; let a = 0, b = nf - 1; while (a < b) { const m = a + b >> 1; soma[m] < x ? a = m + 1 : b = m; }
-      const u = acaso(), v = acaso(), w = [(1 - u)*(1 - v), u*(1 - v), u*v, (1 - u)*v], r = new Float32Array(D);
-      for (let i = 0; i < 4; i++) for (let k = 0, o = quad[a*4 + i]*D; k < D; k++) r[k] += T[o + k]*w[i];
-      const m = Math.hypot(r[3], r[4], r[5]) || 1; r[3] /= m; r[4] /= m; r[5] /= m;
-      return r;
-    });
-  };
-  const fios = [], ligas = [], soltos = [], some = (a, b, t) => { t = Math.min(1, Math.max(0, (t - a)/(b - a))); return t*t*(3 - 2*t); };
-  const ponto = (lista, p, nor, brilho, mexe, s, tam, abre = [0, 0, 0]) => lista.push(...p, ...nor, brilho, mexe, s, tam, ...abre);
-  const cresce = (r, passos, comprimento, brilho, tam, rumo) => {   // um fio: anda pela direção dada e vai apagando
-    let p = [r[0], r[1], r[2]]; const s = acaso(), abre = [r[13], r[14], r[15]], nor = [r[3], r[4], r[5]].map(x => x*(tam.borda ?? 1)), ini = fios.length/FIO;
-    for (let i = 0; i <= passos; i++) {
-      const t = i/passos, b = brilho(t, p);
-      ponto(fios, p, nor, b, tam.mexe*t*t, s, 1, abre); if (i) ligas.push(ini + i - 1, ini + i);
-      if (acaso() < tam.pontos) ponto(soltos, p.map(x => x + (acaso() - .5)*.012), nor, b*tam.luz, tam.mexe*t*t, acaso(), 1.2 + 2.2*acaso()**4, abre);
-      const d = rumo(p, t, s), m = Math.hypot(...d) || 1; p = p.map((x, k) => x + d[k]/m*comprimento/passos);
-    }
-  };
-  const onda = (p, s) => [Math.sin(p[1]*4.1 + p[2]*2.3 + s*1.3), Math.sin(p[0]*3.7 + s*1.1 + 1.7), Math.sin(p[0]*2.9 + p[1]*3.3 + s)];
-
-  // Cabelo de cima: mechas que nascem na testa, sobem e são penteadas para o lado, com volume.
-  const C = [0, .18, -.62], E = [.70, .74, .86];                                       // elipse que imita o crânio
-  const topo = v => v[8] > .2 ? v[8]*some(.44, .58, v[1])*some(-1.15, -.45, v[2]) : 0, guias = sorteia(150, topo).map(r => [r, acaso(), acaso(), acaso()]);
-  for (const r of sorteia(2600, topo)) {
-    const [g, a1, a2, a3] = guias.reduce((m, x) => { const d = Math.hypot(x[0][0] - r[0], x[0][1] - r[1], x[0][2] - r[2]); return d < m[0] ? [d, x] : m; }, [9])[1];
-    const foge = a1 < .20 && acaso() < .75, alto = .10 + .17*a2 + .05*acaso(), L = foge ? 1.1 + .9*acaso() : .55 + .45*a3 + .25*acaso();
-    const luz = (.050 + .12*a3*a3)*(.35 + 1.4*acaso()**2), dx = [r[0] - g[0], r[1] - g[1], r[2] - g[2]];
-    cresce(r, foge ? 32 : 22, L, (t, p) => luz*(.22 + 1.05*some(-.75, -.05, p[2]))*(foge ? (1 - some(.30, 1, t))*.85 + .05 : 1 - some(.55, 1, t)*.92), { borda: 0, mexe: foge ? .05 : .008, pontos: foge ? .42 : .20, luz: foge ? 2.6 : 2.4 }, (p, t) => {
-      const q = p.map((x, k) => (x - C[k])/E[k]), d = Math.hypot(...q), n = q.map((x, k) => x/E[k]), m = Math.hypot(...n), o = onda(p, a1*7), junta = 1.5*some(.05, .5, t)*(1 - t);
-      const solta = foge ? some(.30, .75, t) : .62*some(.50, 1, t), quer = 1 + alto*some(0, .22, t) - d, up = quer*8*(1 - solta)*(quer < 0 ? 1 - some(.35, .65, t) : 1);
-      return [.95 + n[0]/m*up + .30*o[0] - dx[0]*junta*2, .10 + .62*solta + n[1]/m*up + .34*o[1] + (t < .10 ? .8 : 0) - dx[1]*junta*2, -.38 + .3*solta + n[2]/m*up + .22*o[2] - dx[2]*junta*2];
-    });
-  }
-  // Laterais curtas.
-  for (const r of sorteia(3000, v => v[8] > .25 ? v[8]*(1 - some(.55, .8, v[1]))*some(-1.2, -.4, v[2]) : 0)) {
-    const luz = .05 + .14*acaso()**2; cresce(r, 3, .05 + .08*acaso(), t => luz*(1 - .8*t), { mexe: .003, pontos: .45, luz: 4 }, () => [r[3]*.55, .35*r[4] + .25*(acaso() - .5) + .18, -.5]);
-  }
-  // Sobrancelhas.
-  const sobra = v => { const x = Math.abs(v[0]), y = .150 + .065*some(.10, .34, x) - .055*some(.36, .50, x); return x > .085 && x < .49 && v[2] > -.4 ? Math.exp(-(((v[1] - y)/(.026 - .018*some(.25, .5, x)))**2)) : 0; };
-  for (const r of sorteia(620, sobra)) { const l = Math.sign(r[0]), luz = .07 + .13*acaso(); cresce(r, 2, .035 + .035*acaso(), t => luz*(1 - .7*t), { borda: .5, mexe: .001, pontos: .30, luz: 2.2 }, () => [l*.9 + r[3]*.2, .42 - .7*some(.2, .45, Math.abs(r[0])), .35*r[5]]); }
-  // Barba e bigode, bem discretos.
-  for (const r of sorteia(5200, v => v[7] > .15 ? v[7] : 0)) {
-    const luz = (.13 + .25*acaso()**2)*r[7]; cresce(r, 2, .022 + .034*acaso(), t => luz*(1 - .6*t), { borda: .55, mexe: .001, pontos: .40, luz: 2.0 }, () => [r[3]*.5 + r[0]*.25 + .2*(acaso() - .5), -.9 + .2*r[4], r[5]*.35]);
-  }
-  // Pele que se desfaz: contorno do rosto, pescoço e ombros viram pontos.
-  for (const r of sorteia(9000, v => (.05 + .55*(1 - Math.abs(v[5]))**2 + 1.3*(1 - some(-1.25, -.9, v[1])))*(1 - .75*some(.9, 1.7, Math.abs(v[0]))))) {
-    const baixo = 1 - some(-1.5, -.95, r[1]), d = (acaso()**3)*(.05 + .22*baixo), p = [0, 1, 2].map(k => r[k] + r[3 + k]*d + (acaso() - .5)*.10*baixo*acaso());
-    ponto(soltos, p, [r[3], r[4], r[5]], (.28 + .9*acaso()**3)*(1 - .75*(1 - some(-2.3, -1.6, r[1])))*(1 - 1.4*Math.min(.5, d)), .004 + d*.18 + .012*baixo, acaso(), 1.7 + 2.8*acaso()**5, [r[13], r[14], r[15]]);
-  }
-  // Teia fina sobre pescoço e ombros.
-  const teia = sorteia(520, v => (1 - some(-1.5, -1.05, v[1]))*(1 - some(.7, 1.5, Math.abs(v[0])))).map(r => [r[0]*1.02, r[1], r[2] + .02]);
-  teia.forEach((a, i) => teia.map((b, j) => [Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), j]).filter(x => x[1] > i && x[0] < .22).sort((x, y) => x[0] - y[0]).slice(0, 3).forEach(([, j]) => {
-    const o = fios.length/FIO; for (const p of [a, teia[j]]) ponto(fios, p, [0, 0, 0], .085*some(-2.3, -1.6, p[1]), .010, 0, 1); ligas.push(o, o + 1);
-  }));
-  // Poeira em volta.
-  for (let i = 0; i < 650; i++) { const a = acaso()*6.2832, d = .75 + 1.35*acaso()**1.5; ponto(soltos, [Math.cos(a)*d, Math.sin(a)*d - .05, -.6 + acaso()*.9], [0, 0, 0], .15 + .8*acaso()**4, .05, acaso(), 1.5 + 2.4*acaso()**5); }
-
-  const pontos = new Float32Array(T.length + meios.length); pontos.set(T); pontos.set(meios, T.length);
-  return { n: pontos.length/D, pontos, faces, linhas: new Uint16Array(linhas), fios: new Float32Array(fios), fiosLinhas: new Uint32Array(ligas), soltos: new Float32Array(soltos) };
+const POEIRA = 900;
+function poeira() {
+  const v = [], r = Math.random;
+  for (let i = 0; i < POEIRA; i++) { const a = r()*6.2832, d = .8 + 1.3*r()**1.5; v.push(Math.cos(a)*d, Math.sin(a)*d, -.6 + r()*.9, .15 + .8*r()**4, 1.5 + 2.4*r()**5, r()); }
+  return new Float32Array(v);
 }

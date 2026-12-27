@@ -46,6 +46,9 @@ public class IntentTests
     [InlineData("Aura? como esse computador?", "system.overview")]
     [InlineData("Oura, como está o computador?", "system.overview")]
     [InlineData("modo compacto", "ui.mode")]
+    [InlineData("resumo do dia", "day.brief")]
+    [InlineData("notícias do dia", "news.today")]
+    [InlineData("como está o computador", "system.overview")]
     [InlineData("o que você sabe fazer?", "aura.help")]
     [InlineData("cancela", "session.end")]
     [InlineData("Cancela isso.", "session.end")]
@@ -122,4 +125,10 @@ public class IntentTests
     [InlineData("meu PC está travando")] [InlineData("quem está usando a memória")] [InlineData("mostra os erros do computador")] [InlineData("abre o Chrome e abaixa o volume para 30")] [InlineData("abre o Visual Studio Code")] [InlineData("fecha o Word")]
     [InlineData("quanto espaço livre eu tenho no disco")] [InlineData("limpa a tela")] [InlineData("fica em segundo plano")] [InlineData("onde fica o Cristo Redentor")] [InlineData("como chegar em Campinas")] [InlineData("procura a planilha de custos de ontem")] [InlineData("a temperatura do processador está boa?")]
     public void ObviousRequestsStayInstant(string said) => Assert.All(Assert.IsAssignableFrom<IReadOnlyCollection<ToolCall>>(new IntentRouter().InterpretAll(said, "pt")) is { Count: > 0 } calls ? calls : throw new InvalidOperationException("não entendeu"), c => Assert.True(c.Sure, c.Tool));
+
+    [Theory]
+    [InlineData("sai da tela cheia", "window")][InlineData("sair do modo tela cheia", "window")][InlineData("modo janela", "window")][InlineData("vira janela", "window")][InlineData("diminui a tela", "window")][InlineData("deixa a tela menor", "window")]
+    [InlineData("vira pop-up", "compact")][InlineData("modo pop up", "compact")][InlineData("fica como um popup", "compact")][InlineData("fica pequena", "compact")]
+    [InlineData("tela cheia", "full")][InlineData("aparece", "show")][InlineData("fica em segundo plano", "hidden")]
+    public void ChangesTheWindowByVoice(string phrase, string mode) { var call = new IntentRouter().Interpret(phrase, "pt"); Assert.Equal("ui.mode", call?.Tool); Assert.Equal(mode, call!.Arguments["mode"]?.ToString()); }
 }

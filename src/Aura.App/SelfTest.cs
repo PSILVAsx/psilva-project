@@ -145,6 +145,21 @@ internal static class SelfTest
             var wave = Enumerable.Range(0, 6000).Select(i => i / 6000f).ToArray(); var bytes = new byte[wave.Length * 4]; var read = new NAudio.Wave.SampleProviders.SampleToWaveProvider(new WasapiSpeaker.Samples(wave, 24000, null)).Read(bytes, 0, bytes.Length);
             return read == bytes.Length && wave.Select((v, i) => BitConverter.ToSingle(bytes, i * 4) == v).All(same => same) ? $"{read} bytes iguais" : throw new InvalidDataException("o som saiu diferente");
         });
+        Step("Liberar a pasta", () =>
+        {
+            // Uma pasta em que nem o dono grava, como as criadas por um administrador.
+            var locked = Directory.CreateTempSubdirectory("aura-presa-").FullName;
+            try
+            {
+                var rules = new System.Security.AccessControl.DirectorySecurity(); rules.SetAccessRuleProtection(true, false);
+                rules.AddAccessRule(new(new System.Security.Principal.SecurityIdentifier(System.Security.Principal.WellKnownSidType.WorldSid, null), System.Security.AccessControl.FileSystemRights.ReadAndExecute, System.Security.AccessControl.InheritanceFlags.ContainerInherit | System.Security.AccessControl.InheritanceFlags.ObjectInherit, 0, 0));
+                new DirectoryInfo(locked).SetAccessControl(rules); if (DataFolder.CanWrite(locked)) throw new InvalidDataException("a pasta do teste não ficou presa");
+                DataFolder.Grant(locked); return DataFolder.CanWrite(locked) ? "presa, depois liberada" : throw new InvalidDataException("continuou presa");
+            }
+            finally { try { Directory.Delete(locked, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+        }, required: Environment.GetEnvironmentVariable("CI") is not null);
+        Step("Testar microfones", () => { using var form = new MicrophoneForm(""); form.Show(); Application.DoEvents(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-microfones.png")); return $"{form.Width}x{form.Height}, {WasapiMicrophone.Devices().Count} aparelhos"; });
+        Step("Botões do pop-up", () => string.Join(", ", new[] { "day", "news", "pc" }.Select(b => new Aura.Core.Intents.IntentRouter().Interpret(AuraContext.Phrase(b), Lang.Portuguese)?.Tool ?? throw new InvalidDataException(b))));
         Step("Cofre da chave da voz", () =>
         {
             using (var form = new SpeechKeyForm()) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-chave.png")); form.Hide(); }
@@ -207,6 +222,17 @@ internal static class SelfTest
                     return lit > .005 && drawing.Contains("aberto\\\":true") ? $"{lit:P1} da área com traços; {drawing}" : throw new InvalidDataException($"o diagrama não apareceu ({lit:P1}); {drawing}");
                 });
                 board.Hide(); await Task.Delay(900);
+                // Os tamanhos da janela e um botão, clicado de dentro da página como a pessoa faria.
+                window.Send(new ControlsMessage(false)); var pressed = ""; window.Pressed += what => pressed = what; var looks = new List<string>();
+                foreach (var mode in new[] { "compact", "window", "full", "compact" })
+                {
+                    window.SetMode(mode); await Task.Delay(1500); await window.CaptureAsync(Path.Combine(folder, $"tela-{mode}.png"));
+                    looks.Add($"{mode} {window.Width}x{window.Height} {window.FormBorderStyle} {await window.AskAsync("document.body.dataset.modo + ' ' + [...document.querySelectorAll('#barra button')].filter(b => getComputedStyle(b).display !== 'none').length")}");
+                }
+                await window.AskAsync("document.querySelector('[data-faz=talk]').click()"); await Task.Delay(400); var talk = pressed;
+                await window.AskAsync("document.querySelector('#barra [data-faz=window]').click()"); await Task.Delay(700); var sized = window.FormBorderStyle == FormBorderStyle.Sizable && window.OnScreen;
+                window.Close(); await Task.Delay(300); var closed = pressed; window.SetMode("full"); await Task.Delay(700);
+                Step("Janela, pop-up e botões", () => talk == "talk" && sized && closed == "quit" && looks[0].Contains("None \"compact 6") && looks[1].Contains("Sizable \"window 6") && looks[2].Contains("None \"full 8") ? string.Join("; ", looks) : throw new InvalidDataException($"{string.Join("; ", looks)}; falar={talk}, janela={sized}, X={closed}"));
                 if (Maps.Seen.Count > 0) { window.Send(new MapMessage("close")); await Task.Delay(1500); }
                 frames = int.Parse(await window.AskAsync("aura.quadros()"));
                 place = JsonSerializer.Deserialize<double[]>(await window.AskAsync("(() => { const r = document.querySelector('.painel').getBoundingClientRect(); return [r.left/innerWidth, r.right/innerWidth, r.top/innerHeight, r.bottom/innerHeight]; })()"))!;

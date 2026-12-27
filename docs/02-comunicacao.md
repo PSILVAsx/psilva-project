@@ -28,6 +28,8 @@ A tela recebe mensagens JSON e só desenha. Ela não executa nada no computador,
 | `caption` | `who`, `text`, `durationMs` | Legenda. Com `who: notice` (falha, download), aparece mesmo com as legendas desligadas |
 | `panel` | `panel` | Cria ou atualiza um painel |
 | `removePanel` | `id` | Tira um painel |
+| `controls` | `muted` | A conversa está pronta; mostra os botões e se o microfone está desligado |
+| `ear` | `value` | Volume do microfone em espera, no anel do botão de falar |
 | `clear` | | Volta a ser só o rosto |
 | `mode` | `full`, `compact` | Tamanho |
 | `captions` | `on` | Liga ou desliga as legendas. Começam desligadas: a conversa é só por voz |

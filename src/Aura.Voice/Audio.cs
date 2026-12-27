@@ -17,6 +17,24 @@ public static class AudioFormat
     public static double Loudness(ReadOnlySpan<float> x) => Math.Clamp((20 * Math.Log10(Rms(x) + 1e-6) + 52) / 40, 0, 1);
 }
 
+/// <summary>Aprende o volume da voz e levanta a de um microfone baixo, para a transcrição não perder palavras. Nunca abaixa.</summary>
+public sealed class Loudener
+{
+    private const float Good = 0.05f, Most = 16f;
+    private float _floor = 0.0004f, _voice = Good;
+    public float Gain => Math.Clamp(Good / _voice, 1f, Most);
+    public void Learn(ReadOnlySpan<float> frame)
+    {
+        var r = AudioFormat.Rms(frame); _floor = r < _floor ? 0.9f * _floor + 0.1f * r : Math.Min(0.02f, _floor * 1.004f + 1e-6f);
+        if (r > Math.Max(0.0008f, _floor * 3f)) _voice += (r > _voice ? 0.3f : 0.05f) * (r - _voice);
+    }
+    public float[] Apply(float[] frame)
+    {
+        Learn(frame); var g = Gain; if (g <= 1.01f) return frame;
+        var y = new float[frame.Length]; for (var i = 0; i < y.Length; i++) y[i] = Math.Clamp(frame[i] * g, -1f, 1f); return y;
+    }
+}
+
 /// <summary>Microfone. Entrega blocos de <see cref="AudioFormat.Frame"/> amostras em [-1, 1].</summary>
 public interface IMicrophone : IDisposable
 {

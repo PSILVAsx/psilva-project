@@ -104,7 +104,26 @@ h2 { margin: 0 0 14px; font-size: 17px; font-weight: 420; line-height: 1.25; }
 body.sem-legenda #ouvi, body.sem-legenda #disse:not(.aviso) { display: none; }
 body.compacto #palco, body.compacto #filamentos { display: none; }
 body.compacto { background: transparent; }
-body.compacto #legenda { bottom: 10px; } body.compacto #disse { font-size: 14px; } body.compacto #ouvi { display: none; }
+body.compacto #legenda { bottom: 108px; width: calc(100vw - 32px); } body.compacto #disse { font-size: 14px; text-shadow: 0 0 8px #03050d, 0 0 14px #03050d; } body.compacto #ouvi { display: none; }
+
+/* Botões. Na janela e na tela cheia aparecem com o mouse; no pop-up ficam à mão. */
+#barra { position: fixed; z-index: 5; top: 14px; right: 16px; display: flex; gap: 4px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.mexeu #barra, #barra:focus-within, .mudo #barra { opacity: 1; pointer-events: auto; }
+#barra button { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 12px; display: grid; place-items: center; background: rgba(12,24,54,.72); color: #bcd3f5; cursor: pointer; }
+#barra svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#barra button:hover { background: #17498c; color: #fff; } #barra [data-faz=quit]:hover { background: #a3292c; }
+#barra button:focus-visible, #pedidos button:focus-visible { outline: 2px solid var(--frio); outline-offset: 2px; }
+#barra [data-faz=talk] { background: #17498c; color: #fff; box-shadow: 0 0 0 calc(var(--som, 0)*7px) rgba(88,180,255,.55); transition: box-shadow .1s; } #barra [data-faz=talk]:hover { background: #2262b4; }
+.mudo #barra [data-faz=mic] { background: #5c2024; color: #ffc9c7; }
+body:not(.com-escuta) #barra :is([data-faz=talk], [data-faz=mic]), body:not(.com-escuta) #pedidos { display: none; }
+[data-modo=full] #barra [data-faz=full], [data-modo=window] #barra :is([data-faz=window], [data-faz=minimize], [data-faz=quit]), [data-modo=compact] #barra :is([data-faz=compact], [data-faz=full], [data-faz=minimize]) { display: none; }
+#pedidos { display: none; }
+body.compacto { app-region: drag; } body.compacto :is(#barra, #pedidos) button { app-region: no-drag; }
+body.compacto #barra { top: auto; right: 0; left: 0; bottom: 14px; justify-content: center; gap: 6px; opacity: 1; pointer-events: auto; }
+body.compacto #pedidos { position: fixed; z-index: 5; left: 0; right: 0; bottom: 64px; display: flex; justify-content: center; gap: 6px; }
+body.compacto:not(.com-escuta) #pedidos { display: none; }
+#pedidos button { height: 32px; padding: 0 13px; border: 0; border-radius: 16px; background: rgba(24,52,104,.6); color: #dbe8ff; font: 380 13.5px Geologica, sans-serif; cursor: pointer; }
+#pedidos button:hover { background: #17498c; color: #fff; } .mudo #pedidos button { opacity: .4; pointer-events: none; }
 
 /* Janela com painéis dos dois lados: a legenda não pode invadir as colunas. */
 @media (max-width: 1500px) { :root { --painel: 320px; } .numero b { font-size: 48px; } body.com-paineis #legenda { width: min(620px, calc(100vw - 2*var(--painel) - 150px)); } }
