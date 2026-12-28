@@ -33,9 +33,9 @@ internal static partial class Able
     /// <returns>Texto para juntar ao pedido, ou vazio.</returns>
     internal static string For(string said, IReadOnlyCollection<ToolDefinition> usable)
     {
-        var story = Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 11;
+        var story = Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 8;
         var notes = Notes.Where(n => n.About.IsMatch(said) && !(n.Note.Contains("abrir e ler arquivos", StringComparison.Ordinal) && General(said)) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note)
-            .Concat(story ? ["É um problema para raciocinar, e a primeira conta que vem à cabeça costuma estar errada: use think, a não ser que seja uma ordem ou uma conta direta."] : [])
+            .Concat(story ? ["É um problema para raciocinar, e a primeira conta que vem à cabeça costuma estar errada: use think, a não ser que seja uma ordem, um horário ou uma conta direta com a operação já dita."] : [])
             .Concat(Mended().IsMatch(said) ? ["A pessoa se corrigiu ou disse o que não quer: vale só o que ela quer por último. É um pedido para você: não use ignore."] : [])
             .Concat(Acceptance().IsMatch(said) ? ["Escreva cada critério inteiro no formato Dado ..., Quando ..., Então ..., um por item de points."] : []).ToArray();
         return notes.Length == 0 ? "" : $"\n[{string.Join(" ", notes)}]";
@@ -45,6 +45,8 @@ internal static partial class Able
     internal static bool Changed(string said) => Mended().Matches(said) is { Count: > 0 } all && !Also().IsMatch(said[(all[^1].Index + all[^1].Length)..]);
     /// <summary>Disse um tamanho para o volume: número, metade, máximo. "Aumenta" sozinho não diz, e o cérebro inventava cem por cento.</summary>
     internal static bool Sized(string said) => Quantity().IsMatch(said) || Limit().IsMatch(said);
+    /// <summary>O pedido traz números com que fazer conta.</summary>
+    internal static bool Counts(string said) => Quantity().IsMatch(said) || Limit().IsMatch(said);
     /// <summary>"Vê aí para mim": quer que ela olhe agora, e não que guarde a frase.</summary>
     internal static bool Checks(string said) => Check().IsMatch(said);
 

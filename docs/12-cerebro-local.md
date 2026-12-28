@@ -71,6 +71,10 @@ Versões menores do modelo foram testadas e recusadas:
 - **Fatos com fonte:** em vez de arriscar datas e nomes de cabeça, consulta a Wikipédia e responde com o que leu. Se o texto não trouxer a resposta, ele ainda pode completar de memória: a fonte na tela diz "com apoio da Wikipédia".
 - **Contas exatas:** quem calcula é o programa, não o modelo.
 
+### Quem faz a conta
+
+Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e errou a multiplicação. Quando o pedido precisa ser pensado e traz números, ele agora só monta o problema: a regra que vale e os passos, cada um com a sua expressão. A calculadora da Aura resolve os passos com exatidão, e ele explica o resultado. Expressão que não pode ser resolvida é deixada de fora, nunca estimada. Nenhuma resposta fica guardada: muda só quem faz a aritmética (`src/Aura.Brain/Sums.cs`).
+
 ### Como a placa é usada
 
 No **modo automático**, o padrão, ela decide a cada abertura:

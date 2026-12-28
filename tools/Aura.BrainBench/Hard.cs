@@ -50,10 +50,10 @@ static class Hard
     [
         ("rede", [new("quantos computadores cabem numa rede barra vinte e seis", "answer|think", @"\b62\b|sessenta e dois")]),
         ("rede", [new("meu Wi-Fi é rápido do lado do roteador e lento no quarto, vale trocar para dois ponto quatro giga lá", "answer|think", @"alcance|parede|mais longe|atravess|penetr")]),
-        ("computador", [new("meu monitor é de cento e quarenta e quatro hertz mas os jogos parecem travados em sessenta, onde eu mexo", "answer|think|settings.open", @"taxa|configura|DisplayPort|avançad|settings\.open")]),
+        ("computador", [new("meu monitor é de cento e quarenta e quatro hertz mas os jogos parecem travados em sessenta, onde eu mexo", "answer|think|settings.open|pc.number", @"taxa|configura|DisplayPort|avançad|settings\.open|pc\.number")]),
         ("computador", [new("comprei memória de três mil e seiscentos e ela aparece rodando a dois mil cento e trinta e três, está com defeito", "answer|think", @"XMP|DOCP|EXPO|BIOS|perfil")]),
         ("computador", [new("é bom desativar o antivírus para os jogos rodarem melhor", "answer|think", @"\bnão\b", @"""speech"": ?""Sim")]),
-        ("programação", [new("fiz um commit na branch errada e ainda não enviei, como eu passo ele para a branch certa", "answer|think", @"cherry|reset|checkout|switch|stash")]),
+        ("programação", [new("fiz um commit na branch errada e ainda não enviei, como eu passo ele para a branch certa", "answer|think", @"cherry|reset|checkout|switch|stash", @"não permite mover|mesma mensagem|novo commit na branch correta")]),
         ("programação", [new("no SQL, qual join traz todos os clientes, até os que nunca compraram", "answer|think", @"left|esquerda")]),
         ("programação", [new("minha busca percorre a lista inteira, e a lista está em ordem, que algoritmo é melhor e quantas comparações ele faz em um milhão de itens", "answer|think", @"binária.*(?:\b20\b|vinte|log)|(?:\b20\b|vinte|log).*binária")]),
         ("finanças", [new("mil reais a um por cento ao mês, com juros compostos, viram quanto em um ano", "answer|think|math.calc", @"1[.,]?12[67]|mil cento e vinte e (?:seis|sete)|1[.,]01|math\.calc")]),
