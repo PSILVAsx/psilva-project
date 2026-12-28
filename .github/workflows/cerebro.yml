@@ -1,0 +1,28 @@
+# Baixa o cérebro local do mesmo jeito que o aplicativo e prova que ele pensa em um Windows de verdade (sem placa de vídeo, então é lento).
+name: Cérebro
+on:
+  push:
+    paths: ['src/Aura.Brain/**', 'src/Aura.App/Exam.cs', 'src/Aura.App/SelfTest.cs', '.github/workflows/cerebro.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cerebro-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cerebro:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Publicar
+        run: dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o AURA
+      - name: Prova do cérebro
+        run: |
+          $p = Start-Process AURA/Aura.exe -ArgumentList '--selftest','prova','--cerebro' -PassThru
+          if (-not $p.WaitForExit(1080000)) { $p.Kill($true); "travou"; exit 1 }
+          Get-Content prova/relatorio.txt -Encoding utf8 | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+          exit $p.ExitCode

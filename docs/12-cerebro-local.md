@@ -1,0 +1,283 @@
+# 12. Cérebro local
+
+Um modelo de linguagem que roda no seu PC, de graça e sem internet depois de baixado. Você fala do jeito que quiser: o cérebro interpreta. As regras são só um atalho para ganhar tempo, e só agem quando a frase inteira é claramente aquele pedido; na dúvida, quem decide é o cérebro. Sem o cérebro instalado, valem só as regras.
+
+```mermaid
+flowchart LR
+  p[Pedido] --> r{As regras conhecem?}
+  r -- sim --> e[Executor]
+  r -- não --> c[Cérebro local]
+  c -- ação da lista --> e
+  c -- resposta --> v[Fala e painel]
+  c -- precisa de dados --> i[Consulta até 3 fontes e lê] --> v
+  c -- pedido difícil --> d[Pensa de novo, com calma] --> v
+  c -- não era com ela --> s[Silêncio]
+```
+
+## Como usar
+
+Na primeira pergunta que ela não conhece, ela oferece baixar. Você também pode dizer:
+
+| Você diz | Ela faz |
+|---|---|
+| "Baixa o cérebro" | Diz o tamanho, pergunta, baixa em segundo plano. Se a internet cair, continua de onde parou |
+| "Apaga o cérebro" | Pergunta e libera o espaço. Os comandos do computador continuam |
+| "Liga o modo rápido" | Força o modelo inteiro na placa de vídeo e diz quantas palavras escreve por segundo |
+| "Volta pro modo automático" | Volta a decidir sozinha, sem atrapalhar jogos. É o padrão |
+| "Resume isso", "explica melhor" | Continua a partir da última resposta, incluindo o que ficou na tela |
+| "Aura, cancela" | Interrompe enquanto ela pensa |
+
+Ocupa 5,8 GB em disco. Ela só baixa se sobrarem 5 GB livres para o Windows.
+
+## Peças
+
+| Peça | Escolha | Motivo |
+|---|---|---|
+| Motor | [llama.cpp](https://github.com/ggml-org/llama.cpp) b13721, versão Vulkan (31 MB) | Pequeno, e a placa de vídeo pode ajudar sem instalar o CUDA, que ocupa centenas de megabytes |
+| Modelo | [Qwen3.5 9B](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF), Q4_K_M (5,7 GB) | Ver a comparação abaixo |
+
+O motor é um **processo à parte**, aberto na primeira pergunta e encerrado após 1 minuto sem conversa. Encerrar o processo devolve toda a memória. Em espera ele não existe. Se a AURA cair, o Windows encerra o motor junto.
+
+## Processador, memória e placa de vídeo
+
+Você pediu respostas quase instantâneas, sem pesar e sem atrapalhar os jogos em uma placa de 8 GB (26/12/2026). Isso substituiu a escolha anterior, de exigir mais do processador.
+
+| Situação | Memória comum | Placa de vídeo |
+|---|---|---|
+| Primeira versão, só processador | 10 GB (medido: havia duas cópias) | nada |
+| Só processador, sem a cópia | 6,3 GB (medido) | nada |
+| Só processador, com a conversa comprimida | 6,0 GB (medido) | nada |
+| Dividido: 15 das 32 camadas e a saída na placa | cerca de 3,2 GB (calculado) | cerca de 2,8 GB (calculado), mais a área de trabalho |
+| Em espera | nada | nada |
+
+- Sai da memória após 5 minutos sem conversa (era 1, e cada retomada esperava ele abrir de novo). Se abriu só porque ouviu o nome e não foi usado, sai em 1 minuto.
+- Usa metade das linhas de processamento, no máximo 8, com prioridade abaixo do normal: o jogo ou o trabalho aberto passa na frente.
+- Se não houver espaço na placa, por causa de um jogo, abre só no processador.
+
+Versões menores do modelo foram testadas e recusadas:
+
+| Versão | Só processador | Por que não |
+|---|---|---|
+| Qwen3.5 9B em 3 bits | 5,1 GB | Explicou como ligar o fone em vez de abrir o Bluetooth |
+| Qwen3.5 9B em 2 bits | 4,7 GB | 3 erros em 9 pedidos; mostrou a janela que era para fechar |
+| Qwen3.5 4B | 3,9 GB | Disse "vou abrir as configurações" sem abrir |
+
+### O que ele faz além de conversar
+
+- **Investiga antes de responder:** em "por que meu PC está lento?" ou "o que eu faço primeiro hoje?", ele escolhe até três consultas, lê os números e só então conclui. A tela mostra de onde veio.
+- **Segue a pista:** se a memória está quase cheia, olha também quem a usa; se o disco está cheio, o que ocupa espaço. Quem aponta a pista é o programa, pelos limites do diagnóstico, não o modelo.
+- **Continua a conversa:** depois de investigar, ela ainda sabe os números. "E qual pesa mais depois dele?" não precisa de nova consulta, e em "então fecha ele" quem descobre quem é "ele" é o cérebro. Fechar continua perguntando antes.
+- **Várias ações em uma frase:** "coloca o Spotify pra tocar e deixa o som em trinta por cento". Se cada parte for um comando conhecido, nem precisa do cérebro. Ela para na primeira ação que falhar.
+- **Fatos com fonte:** em vez de arriscar datas e nomes de cabeça, consulta a Wikipédia e responde com o que leu. Se o texto não trouxer a resposta, ele ainda pode completar de memória: a fonte na tela diz "com apoio da Wikipédia".
+- **Contas exatas:** quem calcula é o programa, não o modelo.
+
+### Habilidades
+
+Um cérebro pequeno sabe um pouco de tudo e erra o detalhe técnico com firmeza. As habilidades são 28 fichas curtas, uma por assunto, em `src/Aura.Brain/Skills/`, no formato aberto SKILL.md. Cada uma traz regras e modo de pensar, sem respostas prontas. A Aura só lê uma ficha (no máximo duas) quando a frase toca no assunto, então as instruções fixas não crescem.
+
+As fichas foram escritas para este projeto. As coleções públicas de habilidades serviram para ver que assuntos existem; nenhum texto nem programa delas foi copiado.
+
+Para não medir decoreba, a prova `transferencia` usa casos que nenhuma ficha cita, e nunca se muda uma ficha por causa dela. A partir daí, cada prova `ineditas` só mede enquanto é a mais nova: quando os erros dela viram correção, ela passa a treino e outra é escrita. Com `AURA_SEM_FICHAS=1` a mesma prova roda sem fichas, para comparar.
+
+Cada ficha tem palavras próprias do assunto (`quando`), que pesam o dobro das que só costumam aparecer nele (`tambem`). Ordem curta para o computador e pedido de lembrete não recebem ficha.
+
+**Nota perfeita é suspeita.** A quinta prova inédita deu 27 de 27 no corretor automático, que se contentava com uma palavra do assunto. Lidas uma a uma, 5 respostas estavam erradas: 22 de 27. O corretor agora exige a conclusão certa, recusa o erro típico e reprova resposta que cita nome interno de ação.
+
+### Carteira, formulário e vaga abertos na tela
+
+"Analisa minha carteira no Investidor 10", "me ajuda a preencher esse formulário", "o que essa vaga pede": a Aura lê a janela que você já deixou aberta, uma vez por pedido, com a ficha do assunto e a calculadora. Não há senha, não há acesso à conta, e ela não compra, não vende, não assina e não envia. Vê só o que aparece na janela: se faltar algo, pede para rolar a página. Linhas com senha, cartão ou chave são retiradas antes de chegar ao cérebro.
+
+### Quem faz a conta
+
+Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e errou a multiplicação. Quando o pedido precisa ser pensado e traz números, ele agora só monta o problema: a regra que vale e os passos, cada um com a sua expressão. A calculadora da Aura resolve os passos com exatidão, e ele explica o resultado. Expressão que não pode ser resolvida é deixada de fora, nunca estimada. Nenhuma resposta fica guardada: muda só quem faz a aritmética (`src/Aura.Brain/Sums.cs`).
+
+**Conferência antes de falar.** A sexta prova inédita deu 22 de 30 na leitura, e três erros vinham de uma conta montada torta: "/26" virou 2^26, o custo final do projeto saiu menor do que o orçamento com o projeto gastando demais, e onze e quarenta da noite virou 11:40. A primeira tentativa foi pedir ao cérebro, antes da conta, se o resultado deveria sair maior ou menor. **Não funcionou e foi retirada:** na sétima prova (20 de 30) ele deixava o campo vazio ou errava também o palpite, e as contas antigas caíram de 20 para 18 em 24. No lugar entrou `facts`: antes de montar a conta ele escreve o que é cada número do pedido, para não trocar o gasto pelo entregue. `Sums.Doubt` só aponta o que dá para ver sem saber a resposta (passo que não pôde ser calculado, passo esquecido, último passo que só repete um número) e pede a conta de novo, uma vez. Horas do relógio, centavos e chances em por cento voltam prontos do programa. Com `facts`, as contas antigas subiram de 18 para 21 em 24 no corretor, e a oitava prova deu 22 de 30.
+
+**O que a oitava prova ensinou.** Lidos os erros um a um, quase todos tinham causa no programa, e não no cérebro:
+
+- *Conta de cabeça.* Numa pergunta de quantidade, se a fala traz um número que a pessoa não disse, ela é segurada antes de sair e a conta é montada (`Sums.Guess`). A calculadora sozinha também não serve quando a conta usa um número que ninguém disse (`Sums.Modeled`).
+- *Número trocado na hora de falar.* 1.126,83 saiu como "mil e doze". A fala é comparada com o último resultado (`Sums.Off`); se não bate, é escrita de novo com o número obrigatório no texto (`LocalMind.Told`).
+- *"Isso" tomado por continuação.* Em "gastei 150 e entreguei 120, onde isso vai parar", o pedido ficava sem a ficha do assunto. Agora, oito palavras antes do "isso" já contam a história (`RefersBack`).
+- *Unidades.* "Mil" dito uma vez vale para os outros valores sem unidade; "uma hora e vinte" são 80 minutos; arquivo em giga já chega em megabits; hora do relógio e nome da nota musical saem prontos do programa.
+- *Formato ignorado em silêncio.* Nosso tradutor de formato não conhecia `pattern` e não avisava. Agora recusa o que não sabe cumprir.
+
+Quem mede agora é a nona prova, `ineditas9`.
+
+Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
+
+### Como a placa é usada
+
+No **modo automático**, o padrão, ela decide a cada abertura:
+
+| Situação | Onde o cérebro roda | Memória comum | Placa de vídeo |
+|---|---|---|---|
+| Placa livre (6,1 GB ou mais) | Tudo na placa | cerca de 1 GB (estimado) | cerca de 5,4 GB (estimado), só na conversa |
+| Placa em parte ocupada (3,7 GB ou mais) | Dividido | cerca de 3,2 GB | cerca de 3 GB |
+| Jogo em tela cheia, ou placa cheia | Só processador, com prioridade baixa | 6,0 GB (medido) | nada |
+| 5 minutos sem conversa | Não roda | nada | nada |
+
+- Se um jogo abrir em tela cheia com o cérebro na memória, ele sai em até 3 segundos.
+- Jogo em janela sem borda conta como tela cheia. Em janela comum, o Windows não avisa: ela só olha quanto da placa sobra.
+- Ao ouvir "Aura", já abre o cérebro, enquanto você fala. Com algo em tela cheia, só se ela pensou nos últimos 10 minutos: um comando como o volume não atrapalha o jogo.
+
+"Liga o modo rápido" força tudo na placa, "modo leve" força a divisão e "modo automático" volta ao padrão. Cada troca mede e diz a velocidade. A escolha fica em `BrainLayers`, no `config.json`.
+
+**MTP recusado.** A versão do mesmo modelo que tenta prever várias palavras de uma vez escreveu 2,9 símbolos por segundo no processador, contra 3,2 sem ela.
+
+## Velocidade
+
+Tempo até ela **agir ou começar a falar**, em uma máquina de 4 núcleos sem placa de vídeo. O Ryzen 7 5700X3D tem 8 núcleos e a ajuda da RTX 3070.
+
+| Situação | Antes | Agora |
+|---|---|---|
+| Primeiro pedido depois de abrir | 40 a 70 s | 6 a 15 s |
+| Escolher uma ação | 5 a 15 s | 5 a 12 s |
+| Resposta falada | 15 a 90 s | 15 a 20 s |
+| Pensar com calma | cerca de 5 min | cerca de 3 min para começar a falar, 4 min até o painel |
+
+O que mudou:
+
+- **Fala enquanto escreve.** Assim que a primeira frase fica pronta, ela começa. O painel aparece quando terminar. Dizer "Aura" interrompe a fala e o resto da resposta.
+- **Não relê as instruções.** A lista de ações e as regras são sempre as mesmas. Depois da primeira leitura, ficam prontas em um arquivo de cerca de 200 MB na pasta do motor. Ele só contém as instruções, nada do que você disse, e é apagado por "apaga o cérebro".
+- **Escreve sem enfeite.** Quebras de linha e recuos do formato custavam tempo. O espaço depois dos dois-pontos ficou: sem ele, o modelo errou 3 de 10.
+
+- **Conta em formato curto.** Cada passo é uma linha de textos em ordem fixa, sem repetir o nome dos campos.
+- **Avisa antes de pensar.** Quando a pergunta pede raciocínio, ela diz primeiro o que vai fazer ("Vou calcular o valor com o desconto") e pensa enquanto fala.
+
+Medido em 28/12/2026 com o `IQ4_XS` de 5 GB, ainda em avaliação, na mesma máquina sem placa, até a primeira fala:
+
+| Pergunta | Antes | Agora | Na placa (estimado) |
+|---|---|---|---|
+| Explicar o que é inflação | 145 s | 16 s | 1,1 s |
+| Avisar o chefe do atraso | 148 s | 13 s | 0,8 s |
+| Três camisas com desconto | 113 s | 19 s | 1,1 s |
+| Domingo trabalhado | 72 s | 15 s | 0,9 s |
+| Computadores numa rede /26 | 82 s | 13 s | 3,7 s |
+
+Nas quatro últimas linhas, a primeira fala é o aviso; a resposta vem depois. A estimativa supõe 1.500 símbolos lidos e 50 escritos por segundo, e falta medir na RTX 3070. O acerto não caiu: contas 21 de 24, como antes; escolha de ação 16 de 16; nona prova, 26 de 31 (antes 25).
+
+## Provedores da internet, opcionais
+
+Desligados até você cadastrar uma chave. O cérebro local continua ouvindo, decidindo e agindo; só a pergunta difícil vai para um modelo maior. A administração fica no ícone perto do relógio, em **Provedores de IA...**, ou por voz: "abre os provedores", "como estão os provedores".
+
+```mermaid
+flowchart LR
+  p[Pergunta difícil] --> f{Pode sair do PC?}
+  f -- não --> l[Cérebro local]
+  f -- sim --> e[Menor prioridade, rodízio por peso]
+  e --> m[Modelos do provedor, em ordem]
+  m -- respondeu --> v[Fala]
+  m -- chave recusada --> k[Chave reserva] --> m
+  m -- limite, queda ou erro --> n[Próximo provedor] --> m
+  n -- acabaram --> l
+```
+
+| Peça | O que faz |
+|---|---|
+| `Providers.cs` | Cadastro, configuração central (`provedores.json`, sem segredos) e situação de cada um |
+| `Switchboard.cs` | Escolha, troca automática, medição e filtro do que pode sair |
+| `ProvidersForm.cs` | Janela: ligar, prioridade, peso, teto por dia, modelos, provedor novo |
+| `CredentialsForm.cs` | Janelas das chaves e organizações, e do histórico |
+
+- **Escolha:** menor prioridade primeiro; no empate, rodízio pelo peso. Peso 3 recebe o triplo de peso 1.
+- **Troca automática:** queda descansa 30 s, e o descanso dobra a cada queda seguida, até 15 min. Tudo indisponível, ou 35 s sem resposta: responde o cérebro local.
+- **Organizações e chaves:** cada chave tem nome, organização, projeto, situação, datas e consumo próprio. A organização em uso é a primeira da lista que tenha chave aceita; as outras são reserva. Dentro dela as chaves se revezam por rodízio, pela menos usada, pela mais rápida, ou sempre a primeira.
+- **O limite é da organização, não da chave.** A AURA lê o limite que o serviço informa a cada resposta (`x-ratelimit-limit-requests` e `-tokens`) e soma o uso de todas as chaves contra ele. Avisa em 80%. Esgotou: próximo modelo, próximo provedor, cérebro local. Trocar de chave, de organização ou de ordem não zera a conta.
+- **O que não existe, e por quê:** passar para outra organização quando o limite de uma acaba. A [política do Groq](https://console.groq.com/docs/legal/ai-policy) proíbe ultrapassar os limites "including by registering multiple accounts or orchestrating usage between multiple organizations". Outra organização só entra quando as chaves da atual são recusadas. Projetos também [não somam](https://console.groq.com/docs/projects): o teto é o da organização.
+
+| Problema | Tratamento |
+|---|---|
+| 429 | O modelo descansa pelo tempo pedido (`retry-after`); tenta o próximo modelo |
+| 401 | A chave sai por 24 h ou até ser editada; tenta a próxima |
+| 403 | A chave sai por 1 h; tenta a próxima |
+| 500, 502, 503, tempo esgotado, sem conexão | O provedor descansa de 30 s a 15 min, dobrando a cada queda, ou o tempo que ele pedir |
+| 400, 404, 422 | O modelo sai por 1 h |
+| 413 | Só este pedido muda de modelo |
+
+- **Vigilância contínua:** a cada 15 minutos ela confere todas as chaves de todas as organizações, sem gastar pergunta. A que volta a valer retorna sozinha.
+- **Só gratuito:** trava ligada de fábrica. Serviço ou modelo pago não recebe pergunta, mesmo com chave. Vale para o Muse e para os modelos do OpenRouter sem `:free`. Um provedor cadastrado à mão não tem como ser conferido.
+- **Meta Muse:** bloqueado pela trava, porque é pago. Sem ela, entraria quando o Groq não pudesse atender. Usa a API oficial (`muse-ember-1.1`, [US$ 0,07 por milhão de tokens de entrada e US$ 0,35 de saída](https://dev.meta.ai/docs/pricing-rate-limits)), com teto de fábrica de 100 perguntas por dia. O saldo da assinatura Muse Code [só funciona dentro do Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions). Testado com respostas simuladas; falta provar com uma chave. Os modelos abertos da Meta não cabem no limite de 5 GB: o menor arquivo tem 10,7 GB.
+- **Reiniciar não zera nada:** limites lidos, descansos e chaves recusadas ficam em `provedores-estado.json`, sem segredos.
+- **O que gasta a cota:** pergunta de conhecimento, conselho ou conta. Comentário, cumprimento e ação ficam no cérebro local.
+- **Histórico:** os últimos 500 pedidos, com chave (só o nome), modelo, resultado, tempo e tokens (`provedores-historico.jsonl`).
+- **Medição:** pedidos, respostas, tempo médio, limites, erros e tokens do dia (`provedores-uso.json`). Só números, nunca a pergunta.
+- **Provedor novo:** nome, endereço `https` público e chave. Vale qualquer serviço com o protocolo `chat/completions`; os modelos vêm da lista do próprio serviço.
+- **De fábrica:** Groq, Meta Muse, Google Gemini e OpenRouter, desligados. Só o Groq foi provado de verdade, com duas credenciais de uma organização; várias organizações e os outros serviços, com respostas simuladas.
+- **O que vai:** o texto da pergunta e a ficha do assunto. **O que nunca vai:** som do microfone, conversa anterior, memória, arquivos, tela, e-mails, agenda e a lista de ações.
+- **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: não diga segredo em uma pergunta.
+- **O que cada um faz com os dados:** a janela mostra antes de ligar. O [Google pode usar perguntas do plano gratuito e mostrá-las a revisores](https://ai.google.dev/gemini-api/terms); o Groq [não guarda por padrão](https://console.groq.com/docs/your-data).
+- **Quanto ajuda:** na nona prova inédita, lida resposta por resposta, 29 de 31 com o Groq e 25 de 31 só com o cérebro local. Erros com o Groq: o domingo pago em dobro e uma pergunta curta que saiu sem o assunto da conversa; por isso, frase curta no meio de uma conversa agora fica aqui.
+- **Só fala:** a resposta de fora não consegue pedir ação nenhuma. As chaves ficam no cofre do Windows e nunca aparecem no registro.
+
+## Segurança
+
+- O modelo não executa nada. Ele devolve uma escolha, em formato imposto pelo motor e conferido de novo pela AURA.
+- A lista de ações vem do código. As proibidas nem aparecem para ele; as sensíveis continuam pedindo o seu "sim".
+- Para investigar, só existem 16 consultas, em uma lista fechada no código (`src/Aura.Core/Assistant/Evidence.cs`). Nenhuma muda nada. Depois de ler, ele só pode falar: um texto lido não vira ação.
+- Cidade, projeto ou quadro que ninguém citou é descartado: ela usa a sua cidade, o projeto aberto ou o último quadro.
+- Apagar lembranças não está na lista dele: só o seu pedido direto, reconhecido pelas regras, faz isso.
+- Pergunta, pedido de conselho ou de texto nunca vira anotação: nesse caso as ações de memória saem das opções.
+- O registro marca o que foi escolhido pelo modelo, sem guardar o que foi dito.
+- O motor só atende o próprio computador, com senha sorteada a cada partida, sem internet, sem página e sem as ferramentas próprias dele.
+- Os dois arquivos vêm de endereço fixo e são conferidos por SHA-256. Diferente do esperado, vai para o lixo.
+- A conversa fica só na memória: as últimas 6 trocas, por até 20 minutos.
+
+## Comparação dos modelos
+
+16 pedidos ditos de forma indireta, que as regras não pegam ("essa música é chata, passa"), com `tools/Aura.BrainBench`:
+
+| Modelo | Tamanho | Acertos | Observação |
+|---|---|---|---|
+| **Qwen3.5 9B** | 5,7 GB | 14 de 16 | Prefere agir a explicar; foi o único a abrir a tela de Bluetooth para "preciso conectar meu fone sem fio" |
+| Gemma 4 E4B | 5,0 GB | 14 de 16 | Explicou em vez de agir nos dois erros e, em uma fala que não era com ela, respondeu só "answer" |
+| Qwen3.5 4B | 2,7 GB | 12 de 16 | Trocou instalar por abrir e fechar por mostrar |
+
+Depois disso, os textos de algumas ações ficaram mais claros. O 9B passou a acertar os 16 e também 8 de 8 pedidos inéditos, que não serviram para o ajuste. Os outros dois não foram medidos de novo. Em 26/12/2026, com o formato mais rápido, o 9B acertou 37 de 37: os 16, os 8 inéditos, 8 com memória guardada e 5 de conselho. Estes últimos e um dos inéditos serviram para corrigir erros, então não são prova independente. É uma amostra pequena: mostra a direção, não garante o dia a dia.
+
+Em 27/12/2026, com frases ditas livremente em todas as áreas, o 9B acertou 83 de 86:
+
+| Conjunto | Acertos |
+|---|---|
+| Conversa e pedidos livres | 21 de 22 |
+| Pedidos indiretos | 16 de 16 |
+| Inéditos | 8 de 8 |
+| Limpeza, vírus e notícias | 9 de 10 |
+| Memória e lembretes | 9 de 10 |
+| Conselhos | 5 de 5 |
+| Mapa e mundo | 15 de 15 |
+
+Depois, com Trello, Jira e a investigação somados (parte das frases serviu para o ajuste):
+
+| Conjunto | Acertos |
+|---|---|
+| Trello e Jira | 16 de 18 |
+| Perguntas que exigem olhar antes de concluir | 16 de 16 |
+| Perguntas emendadas depois de investigar | 6 de 7 |
+| Repetição de frases antigas (livres, indiretas, mapa) | 51 de 53 |
+
+Dos erros, "Trello ou Jira, qual é melhor", o jogo de cem gigas e "e o que ficou sem dono" foram corrigidos e medidos de novo. "Some com o navegador" e "o LOJA-7 já está pronto" o cérebro continuou errando, então viraram atalho. "E o que mais está atrasado além disso" consulta o quadro de novo em vez de usar o que já leu: demora mais, mas a informação é a certa.
+
+Só pedir ao modelo que olhasse não bastou: ele errou as 5 primeiras, respondendo de cabeça ou só abrindo o painel. Agora, em um julgamento sobre o computador, o dia, o quadro ou o tempo, responder sem olhar não é uma opção.
+
+Os três erros da primeira tabela: "some com o navegador" abriu em vez de fechar, "limpa o backlog do projeto" fechou o projeto, e "que horas mesmo você vai me avisar do bolo" procurou nas memórias (esta o atalho já resolve). Memória, conselhos e mapa foram medidos antes do último ajuste na descrição de duas ações. Parte das frases serviu para o ajuste, então espere um pouco menos no uso real.
+
+Depois vieram conversas inteiras e a ata, com frases nunca usadas no ajuste. O que apareceu e foi corrigido:
+
+| O que ela fazia | O que mudou |
+|---|---|
+| No meio de um conselho, 4 de 4 frases seguintes viravam oferta de guardar na memória | Em conversa recente, guardar só com pedido ou decisão clara; as continuações passaram a ser respondidas |
+| "Aura, apaga tudo", dito de brincadeira na reunião, aparecia na ata como decisão | O que é dito para ela não entra no resumo. Na reunião de prova saíram as duas decisões certas, com responsáveis e prazos certos |
+| Dizia "vou criar um lembrete" sem criar | Instrução para perguntar se a pessoa quer |
+| De tempos em tempos, no meio da conversa, relia as instruções inteiras: 110 s no processador | Todo pedido volta de uma cópia pronta em disco, em 80 ms. "Quanto eu ganho se fechar os três" caiu de 119 s para 20 s nesta máquina de prova, sem placa de vídeo |
+
+Ata, foco, avisos e hora no mundo, pedidos de um jeito livre: 7 de 8. "Quantos minutos ainda tenho concentrado" recomeçava a contagem, e virou atalho.
+
+Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de priorização (login social, relatório ou erro de pagamento, uma sprint e dois desenvolvedores) recomendou corrigir o pagamento primeiro e explicou por quê.
+
+## Limites
+
+- Não chega ao nível de Claude ou GPT. Em projeto complexo, trate como um bom colega que pode errar.
+- Não sabe de fatos recentes, fora o que lê na Wikipédia e nas manchetes do dia.
+- A investigação tem no máximo duas rodadas, e a segunda só segue pistas previstas no código: memória, processador, temperatura e disco.
+- Uma investigação lê o cérebro duas vezes, então demora mais que uma resposta direta.
+- **Falta provar no seu PC:** velocidade no Ryzen 7 5700X3D, memória e placa de vídeo em uso e a conversa de verdade pelo microfone. Os tempos medidos até aqui são de máquinas de 4 núcleos, sem placa de vídeo.

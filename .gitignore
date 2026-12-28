@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+publicar/
+TestResults/
+# Dados pessoais e modelos baixados nunca entram no repositório (ele é público).
+*.db
+*.db-*
+dados/
+modelos/baixados/

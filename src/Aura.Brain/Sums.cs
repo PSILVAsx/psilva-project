@@ -1,0 +1,332 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Aura.Core.World;
+
+namespace Aura.Brain;
+
+/// <summary>
+/// O cérebro entende o problema e monta a conta; quem calcula é o computador. Pensando sozinho ele acertava o caminho e errava a multiplicação:
+/// mil reais a 1% ao mês "viravam" 1.116 em um ano, e são 1.126,83. Nenhuma resposta está pronta aqui: só a troca de quem faz a aritmética.
+/// </summary>
+internal static partial class Sums
+{
+    private const int Most = 8;
+    public const string Ask = """
+
+        [Não responda ainda. Primeiro monte a conta deste pedido:
+        - "asked": o que exatamente a pessoa quer saber, e em que unidade a resposta serve para ela;
+        - "facts": cada número do pedido, em pares: ["o número com a unidade","o que ele é nesta história: quem gastou, o que já ficou pronto, de quando é, o que falta, o que só começa depois de quê"]. Se um "mil" ou um "por cento" foi dito uma vez e vale para dois números, complete. Inclua o que o pedido manda tirar ou juntar, mesmo sem número;
+        - "relation": em poucas palavras, o que foi pedido e a regra ou fórmula que vale nesse caso, com tudo o que o pedido manda tirar ou somar e o que a lei ou a ficha acrescenta. Desconfie da primeira ideia. Não diga o resultado: você ainda não o tem;
+        - "sums": os passos da conta, na ordem, cada um assim: ["nome","o que o passo descobre, com a unidade","expressão"]. Na expressão, só números, ponto decimal, + - * / ^, sqrt(x), ceil(x) para arredondar para cima, ceil(x; 10; 16; 20) para o primeiro valor da lista que não é menor que x, min(x; y), max(x; y) e parênteses. O nome é curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão. Se o desconhecido aparece dos dois lados, um passo só com a igualdade inteira, como 5 * x + 12 = 2 * x + 30, que sai resolvida.
+        Não gaste passo para repetir um número do pedido: use-o direto. O último passo dá exatamente o que está em "asked", já somado, descontado e convertido: confira que nenhum pedaço ficou de fora e que as unidades combinam (giga são mil mega; um byte são 8 bits; uma hora são 3600 segundos); hora do relógio se conta em minutos desde a meia-noite; hora ou demora, pare nos minutos, porque as horas saem prontas deles; o que se compra ou se conta inteiro usa ceil.
+        Por cento é dividir por 100: 5% é 0.05. Desconto, aumento e variação em por cento se medem sobre o valor de antes. Taxa e tempo na mesma unidade. Produção = quantos trabalham x o que um só faz por unidade de tempo x tempo. O que corre ao mesmo tempo dura o tempo do mais demorado; o que corre em sequência se soma: some primeiro cada caminho inteiro e só então pegue o maior.
+        Não calcule de cabeça: escreva a expressão e ela será resolvida exatamente. Se o pedido é um conselho, uma escolha ou uma explicação, sem conta que ajude, deixe "sums" vazio.]
+        """;
+
+    // Uma linha de textos na ordem combinada: repetir "name", "what" e "expression" em cada passo era quase metade do que ela escrevia antes de poder falar.
+    private static JsonObject Row(params int[] letters) => new() { ["type"] = "array", ["prefixItems"] = new JsonArray([.. letters.Select(n => (JsonNode)new JsonObject { ["type"] = "string", ["plain"] = true, ["maxLength"] = n })]) };
+
+    // Com 16 letras o nome era cortado no meio ("nenhum_seis_quat") e as linhas seguintes saíam sem descrição e sem conta.
+    private static JsonObject StepRow() { var row = Row(32, 80, 120); row["prefixItems"]![0]!["word"] = true; return row; }
+
+    /// <summary>Devolve os nomes às linhas curtas que o cérebro escreveu.</summary>
+    internal static string Named(string text)
+    {
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject root) return text;
+            foreach (var (list, names) in new[] { ("facts", new[] { "number", "means" }), ("sums", ["name", "what", "expression"]) })
+                if (root[list] is JsonArray rows) root[list] = new JsonArray([.. rows.Select(r => r is JsonArray cells && cells.Count == names.Length ? new JsonObject(names.Select((n, i) => KeyValuePair.Create(n, cells[i]?.DeepClone()))) : r?.DeepClone())]);
+            return root.ToJsonString(Plain);
+        }
+        catch (JsonException) { return text; }
+    }
+    private static readonly JsonSerializerOptions Plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static JsonObject Schema => new()
+    {
+        ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("tool", "asked", "facts", "relation", "sums"),
+        ["properties"] = new JsonObject
+        {
+            ["tool"] = new JsonObject { ["const"] = "sums" }, ["asked"] = new JsonObject { ["type"] = "string", ["maxLength"] = 160 },
+            ["facts"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["maxItems"] = Most, ["items"] = Row(24, 80) }, ["relation"] = new JsonObject { ["type"] = "string", ["maxLength"] = 400 },
+            ["sums"] = new JsonObject
+            {
+                ["type"] = "array", ["maxItems"] = Most,
+                ["items"] = StepRow(),
+            },
+        },
+    };
+
+    /// <summary>
+    /// O que não fecha numa conta já montada: um passo não pôde ser calculado, foi calculado e esquecido (achou "6 bits livres" e elevou 2 a 26),
+    /// ou o último só repete um número em vez de fazer a conta. Não diz qual é o certo: só aponta, e ele olha de novo, uma vez.
+    /// </summary>
+    /// <returns>O aviso para juntar ao pedido, ou vazio.</returns>
+    public static string Doubt(string text)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(text); var root = json.RootElement; var lost = new List<string>(); var steps = Steps(root, lost); var wrong = new List<string>(lost.Take(1).Select(e => $"\"{e}\" não pôde ser calculado: use só números, passos anteriores e as funções da lista"));
+            if (steps.Count > 1 && !Operator().IsMatch(steps[^1].Expression) && !steps[^1].Expression.Contains('(', StringComparison.Ordinal) && !Word().IsMatch(steps[^1].Expression)) wrong.Add("o último passo só repete um número, sem fazer a conta que leva até ele");
+            if (steps.FirstOrDefault(s => Lasting().IsMatch(s.What) && s.Expression.TrimStart().StartsWith("ceil", StringComparison.OrdinalIgnoreCase)) is { Name: not null } whole) wrong.Add($"o passo \"{whole.What}\" arredondou o tempo para cima e perdeu os minutos: deixe em minutos, sem ceil");
+            var joined = string.Join(" ; ", steps.Select(s => s.Expression)); if ((Up().IsMatch(joined) && Down().IsMatch(joined) || steps.Any(s => Up().Count(s.Expression) > 1)) && Bits().IsMatch(text)) wrong.Add("a conversão por 8 entrou duas vezes: um byte são 8 bits, e só um dos lados se converte");
+            var filled = steps.Select(s => Word().Replace(s.Expression, m => steps.FirstOrDefault(o => o.Name.Equals(m.Value, StringComparison.OrdinalIgnoreCase)) is { Name: not null } o ? o.Value.ToString("0.######", CultureInfo.InvariantCulture) : m.Value)).ToArray();
+            if (filled.Select(e => Uneven().Match(e)).FirstOrDefault(m => m.Success) is { } apart) wrong.Add($"\"{apart.Value}\" junta números de tamanhos muito diferentes: um \"mil\" dito uma vez costuma valer para os outros valores da frase");
+            if (filled.Any(e => Bare().IsMatch(e))) wrong.Add("\"1 + taxa ^ n\" eleva só a taxa: em juros sobre juros o parêntese abraça a soma, (1 + taxa) ^ n");
+            if (filled.Select(e => Change().Match(e)).FirstOrDefault(m => m.Success) is { } half) wrong.Add($"em \"{half.Value}\" só o segundo número foi dividido: para dividir a diferença, ela vai entre parênteses");
+            if (root.GetProperty("sums").GetArrayLength() == 0 && root.TryGetProperty("relation", out var rule) && Reckoned().IsMatch(rule.GetString() ?? "")) wrong.Add("você disse que conta fazer e não escreveu nenhum passo");
+            wrong.InsertRange(0, Absurd(root, steps));
+            foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
+            {
+                if (!Operator().IsMatch(s.Expression)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
+                if (after.Any(e => Word().Matches(e).Any(w => w.Value.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) || Tight(e).Contains(Tight(s.Expression), StringComparison.Ordinal) || Inside(e, s.Value) || Number().Matches(e).Any(m => m.Value == s.Value.ToString("0.######", CultureInfo.InvariantCulture)))) continue;
+                var own = Number().Matches(s.Expression).Select(m => m.Value).ToHashSet(); // "32 - 26 = 6" e, no passo seguinte, "2 ^ 8": o 8 não veio do pedido, da regra nem de passo nenhum.
+                var known = Figures(Listed().Match(text) is { Success: true } list ? text[..list.Index] : text); var told = known.Count > 0; foreach (var o in steps) known.Add(o.Value);
+                var stray = told && after.Any(e => Number().Matches(e).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).Any(n => n > 2 && !known.Contains(n)));
+                if (stray || after.Any(e => Number().Matches(e).Any(m => own.Contains(m.Value)))) wrong.Add($"o passo \"{s.What}\" deu {s.Value.ToString("0.######", CultureInfo.InvariantCulture)} e nenhum passo seguinte usou esse valor");
+            }
+            return wrong.Count == 0 ? "" : $"\n[Você montou antes: {string.Join("; ", root.GetProperty("sums").EnumerateArray().Select(s => s.GetProperty("expression").GetString()))}. Confira, porque {string.Join("; ", wrong.Take(2))}. Se estava certo, monte igual.]";
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
+    }
+    /// <summary>A conta fechou, mas o resultado não existe no mundo. Se continua assim depois de refeita, é melhor pensar do que falar o número errado.</summary>
+    public static bool Impossible(string text)
+    {
+        try { using var json = JsonDocument.Parse(text); return Absurd(json.RootElement, Steps(json.RootElement)).Any(); }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return false; }
+    }
+    private static IEnumerable<string> Absurd(JsonElement root, List<Step> steps)
+    {
+        if (steps.Count == 0 || !root.TryGetProperty("asked", out var goal) || goal.GetString() is not { } asked) yield break; var last = steps[^1];
+        if (Average().IsMatch(asked) && root.TryGetProperty("facts", out var facts))
+        {
+            var speeds = facts.EnumerateArray().Select(f => f.GetProperty("number").GetString() + " " + f.GetProperty("means").GetString()).Where(f => Speed().IsMatch(f)).SelectMany(f => Figures(f).Take(1)).ToArray();
+            if (speeds.Length > 1 && (last.Value < speeds.Min() || last.Value > speeds.Max())) yield return $"deu {last.Value.ToString("0.##", CultureInfo.InvariantCulture)}, e uma velocidade média fica sempre entre a menor e a maior: tempo é distância dividida pela velocidade";
+        }
+        // Desconto é a queda medida sobre o preço cheio: 120 de 1200 é 10%, e 120 / 1080 dá 11,11%.
+        if (Rebate().IsMatch(asked) && steps.Select(s => Drop().Match(s.Expression)).FirstOrDefault(m => m.Success) is { } drop && drop.Groups[1].Value != drop.Groups[2].Value && decimal.Parse(drop.Groups[1].Value, CultureInfo.InvariantCulture) > decimal.Parse(drop.Groups[2].Value, CultureInfo.InvariantCulture)
+            && steps.Any(s => Regex.IsMatch(s.Expression, $@"/ *{Regex.Escape(drop.Groups[2].Value)}(?![\d.])", RegexOptions.CultureInvariant))) yield return $"o desconto foi dividido por {drop.Groups[2].Value}, o preço já baixado: ele se mede sobre {drop.Groups[1].Value}, o preço cheio";
+        // Quem pergunta a chance de algo não espera "nunca" nem "com certeza": quase sempre um pedaço da conta virou zero.
+        if (Odds().IsMatch(asked) && (last.Value is <= 0 or >= 100 || last.Value == 1 && !last.Expression.Contains("100", StringComparison.Ordinal))) yield return $"a chance deu {last.Value.ToString("0.##", CultureInfo.InvariantCulture)}, que é nunca ou com certeza: confira cada passo, porque \"1 em 1000\" deixa 999 do outro lado";
+    }
+    [GeneratedRegex(@"\bdesconto\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Rebate();
+    [GeneratedRegex(@"(?<![\d.])(\d+(?:\.\d+)?) *- *(\d+(?:\.\d+)?)(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Drop();
+    [GeneratedRegex(@"\b(?:chance|probabilidade)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Odds();
+    [GeneratedRegex(@"(?<![\d.*/^] *)\d+(?:\.\d+)? *- *(\d+(?:\.\d+)?) */ *\1(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Change();
+    [GeneratedRegex(@"\b(?:som(?:a|ar|e|ando)|subtra\p{L}+|multiplic\p{L}+|divid\p{L}+|elev(?:a|ar|ado|ando))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Reckoned();
+    /// <summary>O valor do passo está dentro da conta, escrito de outro jeito: "1 - (5/6)^4" usa "(1 - 1/6)^4". Avisar aí fez trocar uma conta certa por uma errada.</summary>
+    private static bool Inside(string expression, decimal value)
+    {
+        foreach (var signs in (string[])["+-", "*/"])
+        {
+            var depth = 0; var from = 0; var parts = new List<string>();
+            for (var i = 0; i < expression.Length; i++)
+            {
+                if (expression[i] == '(') depth++; else if (expression[i] == ')') depth--;
+                else if (depth == 0 && signs.Contains(expression[i], StringComparison.Ordinal)) { parts.Add(expression[from..i]); from = i + 1; }
+            }
+            parts.Add(expression[from..]);
+            if (parts.Count > 1 && parts.Any(p => Operator().IsMatch(p) && Calculator.Solve(p) is { } v && Math.Abs(v - value) < 0.0000001m)) return true;
+        }
+        return false;
+    }
+    [GeneratedRegex(@"\bvelocidade média\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Average();
+    [GeneratedRegex(@"km/h|\b(?:quilômetros )?por hora\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Speed();
+    [GeneratedRegex(@"(?<![\d.])1 *\+ *(?:0?\.\d+|\( *\d+(?:\.\d+)? */ *100 *\)|\( *0?\.\d+ *\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Bare();
+    [GeneratedRegex(@"%|\b(?:por cento|percentual|porcentagem|percent)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Rated();
+    [GeneratedRegex("\"sums\"\\s*:\\s*\\[", RegexOptions.CultureInvariant)] private static partial Regex Listed();
+    [GeneratedRegex(@"\* *8(?:000)*(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Up();
+    [GeneratedRegex(@"/ *8(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Down();
+    [GeneratedRegex(@"\b\p{L}*(?:bits?|bytes?|mbps|gb|mb)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bits();
+    [GeneratedRegex(@"\b(?:horas?|minutos?|segundos?|demora|hours?|minutes?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Lasting();
+    [GeneratedRegex(@"(?<![\d.])\d{2,}000 *[-+] *[1-9]\d{1,2}(?![\d.]| *[*/^])", RegexOptions.CultureInvariant)] private static partial Regex Uneven();
+
+    [GeneratedRegex(@"% *60\)? *$", RegexOptions.CultureInvariant)] private static partial Regex Rest();
+    [GeneratedRegex(@"^ *ceil\(([^;]+/ *(?:60|3600)) *\) *$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Hours();
+
+    /// <summary>
+    /// A conta pedida à calculadora usa um número que ninguém disse: "60 x 8000 / 300" para um download é um problema com regra e unidade,
+    /// e a calculadora só saberia dizer "1600". Cem, um e a porcentagem em decimal são só jeito de escrever a conta.
+    /// </summary>
+    internal static bool Modeled(string said, string expression)
+    {
+        var known = Figures(said); return Number().Matches(expression).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).Any(n => n > 2 && n != 100 && !known.Contains(n) && !known.Any(k => k > 0 && (k / 100 == n || k * 100 == n || (100 - k) / 100 == n || (100 + k) / 100 == n || 100 - k == n || 100 + k == n)));
+    }
+
+    /// <summary>A pergunta pede uma quantidade e a fala já traz um número que ela não disse: foi conta de cabeça, e essas saem erradas.</summary>
+    internal static bool Guess(string said, string speech)
+    {
+        if (speech.Length == 0 || !HowMuch().IsMatch(said) || !Able.Weighs(said)) return false;
+        var known = Figures(said); return Figures(speech).Any(n => n > 3 && !known.Contains(n));
+    }
+    [GeneratedRegex(@"\b(?:quant[oa]s?|(?:que|quais) horas?|how (?:much|many|long)|what time)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex HowMuch();
+
+    private const string Missing = "Um passo não pôde ser calculado: confira se o que foi pedido está mesmo aqui.\n";
+    /// <summary>O último resultado, como aparece nas contas resolvidas.</summary>
+    internal static string Final(string solved) => solved.Split('\n').LastOrDefault(l => l.StartsWith("- ", StringComparison.Ordinal)) is { } line ? line[(line.LastIndexOf(" = ", StringComparison.Ordinal) + 3)..] : "";
+    /// <summary>O último resultado do jeito que se diz: "500.000", "06:45", "51%", "lá#".</summary>
+    internal static string Figure(string solved)
+    {
+        var final = Final(solved); var open = final.IndexOf(" (", StringComparison.Ordinal);
+        if (open > 0) { var said = final[(open + 2)..].TrimEnd(')'); foreach (var extra in (string[])["no relógio, ", "cerca de ", "nota: "]) said = said.Replace(extra, "", StringComparison.Ordinal); return said.Split(" ou ")[0].Replace('.', ','); }
+        return decimal.TryParse(final, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v.ToString("#,0.##", CultureInfo.GetCultureInfo("pt-BR")) : final;
+    }
+    /// <summary>A fala traz números, e nenhum deles é o do último resultado.</summary>
+    internal static bool Off(string solved, string speech)
+    {
+        if (solved.Contains(Missing, StringComparison.Ordinal) || Final(solved) is not { Length: > 0 } final) return false;
+        // Numa nota musical, o que conta é o nome dela.
+        if (final.IndexOf("(nota: ", StringComparison.Ordinal) is > 0 and var at) return speech.Length > 0 && Named().Matches(speech.Replace("#", " sustenido", StringComparison.Ordinal)) is { Count: > 0 } notes && final[(at + 7)..].TrimEnd(')').Split(" ou ") is var right_ && !notes.Any(n => right_.Any(r => r.Replace("#", " sustenido", StringComparison.Ordinal).Equals(n.Value, StringComparison.OrdinalIgnoreCase)));
+        var said = Figures(speech); if (said.Count == 0) return false;
+        if (final.IndexOf("(no relógio, ", StringComparison.Ordinal) is >= 0 and var clock) final = final[clock..];
+        // O último resultado vem com ponto decimal, do jeito da calculadora.
+        var right = Number().Matches(final).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).SelectMany(v => v is > 0 and < 1 ? new[] { v, v * 100 } : [v]).ToArray();
+        return !said.Any(n => right.Any(r => Math.Abs(n - r) <= Math.Max(Math.Abs(r) * 0.02m, r == Math.Floor(r) ? 0 : 1)));
+    }
+    /// <summary>Os números de um texto, em algarismos ou por extenso; "24,6 mil" é 24600, e hora do relógio conta como hora e como minutos.</summary>
+    internal static HashSet<decimal> Figures(string text)
+    {
+        var all = new HashSet<decimal>(Said.Numbers(text).Select(n => n.Value));
+        foreach (var (_, m) in Said.Clocks(text)) { all.Add(m / 60); all.Add(m / 60 > 12 ? m / 60 - 12 : m / 60); all.Add(m % 60); }
+        foreach (Match m in Written().Matches(text))
+        {
+            var plain = m.Groups[1].Value; plain = Thousands().IsMatch(plain) ? plain.Replace(".", "", StringComparison.Ordinal).Replace(',', '.') : plain.Replace(',', '.');
+            if (decimal.TryParse(plain, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var v)) all.Add(v * (m.Groups[2].Value.ToLowerInvariant() switch { "" => 1, "mil" => 1000, _ => 1_000_000 }));
+        }
+        return all;
+    }
+    [GeneratedRegex(@"(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?: (mil|milhão|milhões)\b)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Written();
+    [GeneratedRegex(@"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$", RegexOptions.CultureInvariant)] private static partial Regex Thousands();
+    private readonly record struct Step(string Name, string What, string Expression, decimal Value);
+    private static List<Step> Steps(JsonElement root, List<string>? failed = null)
+    {
+        var results = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase); var steps = new List<Step>(); var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var copies = new List<(string Head, string Real)>();
+        // Pediram hora ou demora, e não preço por hora: a hora com os minutos sai pronta, e separar "horas completas" e "minutos restantes" só dava erro.
+        var time = root.TryGetProperty("asked", out var goal) && goal.GetString() is { } g && (Moment().IsMatch(g) || Lasting().IsMatch(g) || Regex.IsMatch(g, @"\btempo\b", RegexOptions.IgnoreCase)) && !Money().IsMatch(g);
+        foreach (var s in root.GetProperty("sums").EnumerateArray().Take(Most))
+        {
+            var name = s.GetProperty("name").GetString() ?? ""; var expression = s.GetProperty("expression").GetString() ?? "";
+            foreach (var (head, truth) in copies) expression = new Regex($@"(?<![\d.]){Regex.Escape(head)}(?![\d.])", RegexOptions.CultureInvariant).Replace(expression, truth, 1);
+            // "Valor calculado: 48" logo depois de "30 + 3 * 12": o número saiu da cabeça dele, e o certo é o que a calculadora achou, 66.
+            if (steps.Count > 0 && steps[^1] is var before && Operator().IsMatch(before.Expression) && Repeated(name + " " + s.GetProperty("what").GetString(), expression, before) is { } real)
+            {
+                copies.Add((expression.Trim(), $"({real})")); expression = real;
+            }
+            if (time && Rest().IsMatch(expression)) continue; if (time && Hours().Match(expression) is { Success: true } hours) expression = hours.Groups[1].Value;
+            // "2^(32-n) - 2 >= 30": resolve como igualdade e fica com o inteiro que ainda atende. Sem nada a descobrir, é só uma conferência, e não um passo.
+            var limit = Bound().Match(expression); var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var sides = limit.Success ? [expression[..limit.Index], expression[(limit.Index + limit.Length)..]] : expression.Split('='); var value = Reckon(sides[0]);
+            if (limit.Success && value is not null && Reckon(sides[1]) is not null) continue;
+            // "11 + 3 = 14 (ré)": vale a conta, e não o que ele escreveu como resultado.
+            if (!limit.Success && sides.Length > 1 && value is not null) expression = sides[0].Trim();
+            else if (sides.Length == 2) { Reckon(sides[1]); if (unknown.Count == 1 && Balance(sides[0], sides[1], unknown.First()) is { } x && (!limit.Success || Fits(x) is { } fit && (x = fit) == fit)) { value = x; results[unknown.First()] = x; found.Add(unknown.First()); } }
+            if (value is not { } done) { failed?.Add(expression); continue; } results[name] = done; steps.Add(new(name, LocalMind.Clean(s.GetProperty("what").GetString()), expression, done));
+            // Só vale quando ele mesmo diz que o passo é o resultado do anterior, e o número não é do pedido.
+            string? Repeated(string label, string number, Step before)
+            {
+                if (!decimal.TryParse(number.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var head) || !Result().IsMatch(label.Replace('_', ' ')) || Limit().IsMatch(name.Replace('_', ' '))) return null;
+                if (root.TryGetProperty("facts", out var told) && told.ValueKind == JsonValueKind.Array && told.EnumerateArray().Any(f => f.ValueKind == JsonValueKind.Object && Figures(Cell(f, "number")).Contains(head))) return null;
+                return Rated().IsMatch(label.Replace('_', ' ')) && before.Value is > 0 and < 1 && head >= before.Value * 10 ? $"({before.Expression}) * 100" : before.Expression;
+            }
+            decimal? Reckon(string part, string? free = null, decimal at = 0)
+            {
+                var lost = false;
+                var ready = Word().Replace(Comma().Replace(part, ";"), m => m.Value.ToLowerInvariant() is "sqrt" or "raiz" or "ceil" or "floor" or "max" or "min" or "pow" ? m.Value.ToLowerInvariant() : m.Value.Equals(free, StringComparison.OrdinalIgnoreCase) ? $"({at.ToString(CultureInfo.InvariantCulture)})" : results.TryGetValue(m.Value, out var r) ? $"({r.ToString(CultureInfo.InvariantCulture)})" : Fact(m.Value) is { } f ? $"({f.ToString(CultureInfo.InvariantCulture)})" : Lost(m.Value));
+                return lost ? null : Calculator.Solve(ready);
+                string Lost(string word) { lost = true; unknown.Add(word); return "?"; }
+            }
+            // No limite exato fica o próprio valor; o que se conta em inteiros vai para o vizinho que atende.
+            decimal? Fits(decimal at)
+            {
+                var near = Math.Round(at); if (Math.Abs(at - near) < 0.000001m) at = near;
+                if (!Counted().IsMatch(expression + " " + s.GetProperty("what").GetString() + " " + (root.TryGetProperty("asked", out var q) ? q.GetString() : ""))) return at;
+                return new[] { at == near ? at : Math.Floor(at), Math.Ceiling(at), at + 1, at - 1 }.Where(v => v == Math.Floor(v)).Cast<decimal?>().FirstOrDefault(v => Reckon(sides[0], unknown.First(), v!.Value) is { } l && Reckon(sides[1], unknown.First(), v.Value) is { } m && limit.Value switch { ">=" or "≥" => l >= m, "<=" or "≤" => l <= m, ">" => l > m, _ => l < m });
+            }
+            // Procura o valor que iguala os dois lados: "1 * (80 - t) = 3 * (t - 20)" dá 35. Isolar o desconhecido de cabeça era onde ele errava.
+            decimal? Balance(string left, string right, string free)
+            {
+                decimal? Gap(decimal at) => Reckon(left, free, at) - Reckon(right, free, at);
+                try
+                {
+                    decimal a = 1, b = 2; if (Gap(a) is not { } fa || Gap(b) is not { } fb) return null;
+                    for (var i = 0; i < 60; i++)
+                    {
+                        if (Math.Abs(fb) < 0.0000000001m) return Math.Round(b, 8); if (fa == fb) return null;
+                        var next = Math.Round(b - fb * (b - a) / (fb - fa), 18); if (Math.Abs(next) > 1_000_000_000_000m || Gap(next) is not { } fn) return null; (a, fa, b, fb) = (b, fb, next, fn);
+                    }
+                }
+                catch (Exception e) when (e is OverflowException or DivideByZeroException) { }
+                return null;
+            }
+            // "mil_reais * fator": o número foi citado pelo nome que tem nos dados. Por cento fica de fora: não dá para saber se já foi dividido por cem.
+            decimal? Fact(string word)
+            {
+                if (!root.TryGetProperty("facts", out var facts) || facts.ValueKind != JsonValueKind.Array) return null;
+                var same = facts.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object).Select(f => (Number: Cell(f, "number"), Means: Cell(f, "means"))).Where(f => Slug(f.Number) == Slug(word) || Slug(f.Means) == Slug(word)).ToArray();
+                return same is [var one] && !Rated().IsMatch(one.Number + " " + one.Means) && Figures(one.Number) is { Count: 1 } only ? only.First() : null;
+            }
+            static string Cell(JsonElement f, string n) => f.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+            static string Slug(string text) => string.Join('_', Regex.Matches(string.Concat(text.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToLowerInvariant(), "[a-z0-9]+").Select(m => m.Value));
+        }
+        failed?.RemoveAll(e => Word().Matches(e).Any(w => found.Contains(w.Value)));
+        return steps;
+    }
+    [GeneratedRegex(@"\bresultado\b|\bconta anterior\b|\bpasso anterior\b|\bvalor (?:calculado|numérico|obtido|encontrado|bruto|d[ao] (?:base|conta|soma|produto|passo|divisão|multiplicação))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Result();
+    [GeneratedRegex(@"\b(?:limite|máxim[oa]|maximo|mínim[oa]|minimo|teto|piso|prazo|taxa)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Limit();
+    [GeneratedRegex(@">=|<=|[<>≥≤]", RegexOptions.CultureInvariant)] private static partial Regex Bound();
+    [GeneratedRegex(@"\b(?:quant[oa]s|prefixo|número de|quantidade|bits?|how many|menor inteiro)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Counted();
+    private static string Tight(string expression) => expression.Replace(" ", "", StringComparison.Ordinal);
+    [GeneratedRegex(@"[-+*/^]", RegexOptions.CultureInvariant)] private static partial Regex Operator();
+    [GeneratedRegex(@"\d+(?:\.\d+)?", RegexOptions.CultureInvariant)] private static partial Regex Number();
+
+    /// <returns>As contas resolvidas, para juntar ao pedido; vazio se não havia conta ou se nenhuma pôde ser feita.</returns>
+    public static string Solve(string text)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(text); var root = json.RootElement; var lines = new StringBuilder(); var failed = new List<string>(); var steps = Steps(root, failed); if (steps.Count == 0) return "";
+            var asked = root.TryGetProperty("asked", out var a) ? LocalMind.Clean(a.GetString()) : "";
+            foreach (var (s, i) in steps.Select((s, i) => (s, i))) lines.Append($"- {s.What}: {s.Expression} = {s.Value.ToString("0.######", CultureInfo.InvariantCulture)}{Clock(s.What, s.Value, i == steps.Count - 1 ? asked : "")}{Note(s.What + " " + asked, s)}{Share(i == steps.Count - 1 ? s.What + " " + asked : s.What, s)}\n");
+            if (failed.Count > 0) lines.Append(Missing);
+            if (failed.Count == 0 && steps.Count > 1) lines.Append($"O que foi pedido é o último resultado{(asked.Length > 0 ? $" ({asked})" : "")}; os outros são o caminho até ele.\n");
+            return $"\n[Contas resolvidas pela calculadora, exatas:\n{lines}Copie estes resultados, sem refazer nenhuma conta de cabeça; arredonde só na fala e escreva os números em algarismos, nunca por extenso. Responda só o que foi pedido, sem juntar outro total que ninguém pediu. Se algum deles contradiz o enunciado, ou se na vida real a conta sozinha engana, diga o que vale. Comece pela resposta ao que foi pedido, com o número e a unidade.]";
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
+    }
+
+    [GeneratedRegex(@"[\p{L}_][\p{L}\d_]*", RegexOptions.CultureInvariant)] private static partial Regex Word();
+    /// <summary>"700 minutos" não é jeito de dizer hora nem demora, e o cérebro erra ao converter: vai pronto ao lado.</summary>
+    private static string Clock(string what, decimal v, string asked = "")
+    {
+        // "Hora de saída: 30,75" é um momento, e não uma demora: 06:45 do dia seguinte.
+        if (Moment().IsMatch(what + " " + asked) && !Money().IsMatch(what) && Unit().Matches(what + " " + asked) is var units && (units.Count > 0 || Moment().IsMatch(what) || v > 72))
+        {
+            var at = units.Any(u => u.Value.StartsWith("min", StringComparison.OrdinalIgnoreCase)) && v >= 60 || v > 72 ? v : v * 60;
+            if (at is >= 0 and < 4320 && at == Math.Floor(at)) return $" (no relógio, {(int)at / 60 % 24:00}:{(int)at % 60:00}{(at >= 1440 ? " do dia seguinte" : "")})";
+        }
+        // Contado desde a meia-noite é hora do relógio, e não demora: 1450 é 00:10 do dia seguinte.
+        if (Midnight().IsMatch(what) && v is >= 0 and < 4320 && v == Math.Floor(v)) { var at = (int)v; return $" (no relógio, {at / 60 % 24:00}:{at % 60:00}{(at >= 1440 ? " do dia seguinte" : "")})"; }
+        if (!Unit().IsMatch(what) && Long().IsMatch(asked)) what = asked; // "divide o tamanho pela velocidade" não diz que são segundos; o que foi pedido diz.
+        var minutes = Money().IsMatch(what) ? 0 : Unit().Matches(what) is { Count: > 0 } all ? all[^1].Value.ToLowerInvariant()[..3] switch { "seg" when v >= 90 => v / 60, "min" when v >= 60 => v, "hor" when v != Math.Floor(v) => v * 60, _ => 0 } : 0;
+        if (minutes is <= 0 or > 1_000_000) return ""; var whole = (int)Math.Round(minutes); return whole < 60 ? $" (cerca de {whole} minutos)" : $" ({whole / 60} h {whole % 60:00} min)";
+    }
+    [GeneratedRegex(@"\btempo\b|\bdemora\b|\bduração\b|\bquant[oa]s (?:horas|minutos|segundos)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Long();
+    /// <summary>A nota vai com o nome pronto: contando de cabeça, "sol na terceira casa" já virou si menor.</summary>
+    private static string Note(string what, Step s) => s.Value is >= 0 and < 60 && s.Value == Math.Floor(s.Value) && Tone().IsMatch(what) && !Interval().IsMatch(s.What) ? $" (nota: {Tones[(int)s.Value % 12]})" : "";
+    private static readonly string[] Tones = ["dó", "dó# ou ré bemol", "ré", "ré# ou mi bemol", "mi", "fá", "fá# ou sol bemol", "sol", "sol# ou lá bemol", "lá", "lá# ou si bemol", "si"];
+    [GeneratedRegex(@"\b(?:acordes?|capotraste|tônica|semito(?:m|ns)|escala (?:maior|menor|de)|notas? (?:musica(?:l|is)|do acorde|da escala)|que tom)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tone();
+    [GeneratedRegex(@"\b(?:semitons|intervalo|casas?|quant[oa]s?|segundos|batidas|bpm)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Interval();
+    [GeneratedRegex(@"\b(?:dó|ré|mi|fá|sol|lá|si)\b(?: (?:sustenido|bemol))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Named();
+    [GeneratedRegex(@"\bhora (?:d[aeo]s?(?! trabalho)|em que|que|final|certa)\b|\bhorário\b|\bque horas\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Moment();
+    /// <summary>"0,0045" não é jeito de dizer uma chance: a mesma conta em por cento vai pronta ao lado.</summary>
+    private static string Share(string what, Step s) => s.Value is > 0 and < 1 && Percent().IsMatch(what) && !s.Expression.Contains("100", StringComparison.Ordinal) ? $" ({(s.Value * 100).ToString("0.####", CultureInfo.InvariantCulture)}%)" : "";
+    [GeneratedRegex(@"\b(?:chance|probabilidade|porcentagem|percentual|por cento|taxa|juros)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Percent();
+    [GeneratedRegex(@"\bminutos?\b.*\bdesde a meia[- ]noite\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Midnight();
+    [GeneratedRegex(@"\breais\b|R\$|dólar|\bpor (?:hora|minuto|segundo)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Money();
+    [GeneratedRegex(@"\b(?:segundos?|minutos?|horas?)\b(?! de| extras?| trabalhad)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Unit();
+    /// <summary>Vírgula seguida de espaço, dentro de max ou min, separa dois valores; colada em algarismo é decimal.</summary>
+    [GeneratedRegex(@",(?=\s)", RegexOptions.CultureInvariant)] private static partial Regex Comma();
+}

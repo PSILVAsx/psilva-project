@@ -1,0 +1,92 @@
+# Compila, testa e prova a AURA em um Windows de verdade. O aplicativo pronto fica em "Artifacts".
+name: Windows
+on:
+  push:
+    paths: ['src/**', 'ui/**', 'assets/**', 'tests/**', 'Directory.Build.props', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  aura:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Testes
+        run: |
+          dotnet test tests/Aura.Core.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/Aura.Brain.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/Aura.Voice.Tests -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Publicar
+        run: dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o AURA
+      - uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/Aura/modelos
+          key: modelos-${{ hashFiles('src/Aura.Voice/LanguagePacks.cs') }}
+      - name: Prova no Windows
+        run: |
+          $p = Start-Process AURA/Aura.exe -ArgumentList '--selftest','prova','--modelos','--mundo','--controle','--instalar' -PassThru -Wait
+          Get-Content prova/relatorio.txt -Encoding utf8 | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+          $mb = [math]::Round((Get-ChildItem AURA -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          "Tamanho do aplicativo: $mb MB" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          exit $p.ExitCode
+      # As janelas novas como avisos da verificação, para dar para olhar sem baixar o arquivo. São telas de exemplo, sem dado de ninguém. Cada passo aceita 10 avisos de 4 mil letras.
+      - name: Tela provedores
+        if: always()
+        env: { TELA: provedores }
+        run: |
+          $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
+          Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format8bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
+          for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+      - name: Tela credenciais
+        if: always()
+        env: { TELA: credenciais }
+        run: |
+          $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
+          Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format8bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
+          for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+      - name: Tela historico
+        if: always()
+        env: { TELA: historico }
+        run: |
+          $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
+          Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format8bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
+          for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prova
+          path: prova
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AURA
+          path: AURA
+          retention-days: 5   # repositório privado tem só 500 MB para isto
+      # Abre como uma pessoa abriria, a partir do D:, sem placa de som. Depois do envio, para não levar os dados junto.
+      - name: Abrir de verdade
+        run: |
+          New-Item AURA/dados -ItemType Directory | Out-Null
+          Copy-Item "$env:LOCALAPPDATA/Aura/modelos" AURA/dados/modelos -Recurse
+          $p = Start-Process AURA/Aura.exe -PassThru; $log = "AURA/dados/aura.log"
+          for ($i = 0; $i -lt 60 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern "Pronta\.|Não iniciou" -Quiet)); $i++) { Start-Sleep 1 }
+          Start-Sleep 5
+          if (Test-Path $log) { Get-Content $log -Encoding utf8 }
+          $open = -not $p.HasExited; if ($open) { $p.Kill($true) }
+          Get-ItemProperty HKCU:/Software/Aura -ErrorAction SilentlyContinue | Select-Object Dados | Format-List
+          if (-not $open -or -not (Select-String -Path $log -Pattern "Pronta\. Dados em .+dados" -Quiet)) { "não ficou aberta com os dados ao lado"; exit 1 }

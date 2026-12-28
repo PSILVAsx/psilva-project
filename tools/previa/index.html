@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AURA, prévia</title>
+<meta name="claude:search" content="Prévia da AURA, uma assistente pessoal por voz para Windows. A tela começa só com uma figura holográfica de partículas azuis. Cada toque mostra um pedido falado e a resposta, com as informações nascendo dos anéis em volta dela: computador, tempo, lembretes, notícias, foco e uma pergunta de sim ou não. Dados de exemplo, sem som.">
+<link rel="stylesheet" href="aura.css">
+<link rel="stylesheet" href="previa.css">
+</head>
+<body>
+<div id="mapa" aria-hidden="true"><div></div></div>
+<div id="diagrama" aria-hidden="true"></div>
+<canvas id="rosto" aria-hidden="true"></canvas>
+<svg id="filamentos" aria-hidden="true"></svg>
+<main id="palco">
+  <section class="lado" id="esquerda"></section>
+  <section class="lado" id="direita"></section>
+</main>
+<div id="legenda" role="status" aria-live="polite"><p id="ouvi"></p><p id="disse"></p></div>
+<div id="pergunta" role="status" aria-live="assertive"></div>
+<svg id="escuta" aria-hidden="true"><path/></svg>
+<div id="pedidos"></div>
+<nav id="barra" aria-label="Botões da janela"></nav>
+<button id="toque" type="button" aria-label="Próximo pedido"></button>
+<p id="dica">Toque na tela para ver a Aura trabalhar.<br>Dados de exemplo, sem som.</p>
+<script type="module" src="previa.js"></script>
+</body>
+</html>

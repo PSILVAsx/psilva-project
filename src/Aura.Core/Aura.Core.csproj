@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
+    <PackageReference Include="MailKitLite" Version="4.18.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="PdfPig" Version="0.1.16" />
+  </ItemGroup>
+  <ItemGroup><InternalsVisibleTo Include="Aura.Core.Tests" /></ItemGroup>
+</Project>
