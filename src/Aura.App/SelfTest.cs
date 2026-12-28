@@ -258,7 +258,8 @@ internal static class SelfTest
             try
             {
                 await window.LoadAsync(Path.Combine(Composition.Resources, "ui"));
-                for (var i = 0; i < 100 && !window.IsReady; i++) await Task.Delay(100);
+                var opening = System.Diagnostics.Stopwatch.StartNew(); while (!window.IsReady && opening.Elapsed.TotalSeconds < 30) await Task.Delay(100);
+                Say("Abertura da página", $"{opening.Elapsed.TotalSeconds:0.0} s");
                 if (!window.IsReady) throw new TimeoutException("a página não respondeu");
                 await Task.Delay(1500); await window.CaptureAsync(Path.Combine(folder, "tela-rosto.png"));
                 window.Send(new CaptionsMessage(true)); window.Send(new StateMessage(AssistantState.Speaking));

@@ -14,7 +14,7 @@ internal sealed class CredentialsForm : Form
     {
         (_board, _id) = (board, id); Text = "Chaves: " + Provider.Name; Font = new Font("Segoe UI", 10); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new(1180, 470); MinimumSize = new(760, 360); StartPosition = FormStartPosition.CenterParent; MinimizeBox = false;
         _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Ligada" });
-        foreach (var (name, title) in new[] { ("label", "Nome"), ("org", "Organização"), ("project", "Projeto"), ("state", "Situação"), ("today", "Pedidos hoje"), ("total", "Total"), ("tokens", "Tokens"), ("fails", "Erros"), ("time", "Tempo médio"), ("last", "Último uso"), ("checked", "Conferida"), ("added", "Cadastro"), ("key", "Identificador") })
+        foreach (var (name, title) in new[] { ("label", "Nome"), ("org", "Organização"), ("project", "Projeto"), ("state", "Situação"), ("today", "Pedidos hoje"), ("total", "Total"), ("tokens", "Tokens"), ("fails", "Erros"), ("time", "Tempo médio"), ("last", "Último uso"), ("checked", "Conferida"), ("added", "Cadastro") })
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = title, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable });
         _grid.CurrentCellDirtyStateChanged += (_, _) => { if (_grid.CurrentCell is DataGridViewCheckBoxCell && _grid.IsCurrentCellDirty) _grid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         _grid.CellValueChanged += (_, e) => { if (!_filling && e.RowIndex >= 0 && _grid.Columns[e.ColumnIndex].Name == "on" && Chosen is { } k) Change(k with { Enabled = _grid.Rows[e.RowIndex].Cells["on"].Value is true }); };
@@ -23,7 +23,7 @@ internal sealed class CredentialsForm : Form
         var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill }; top.Controls.Add(new Label { Text = "Como as chaves se revezam", AutoSize = true, Margin = new(3, 7, 3, 3) }); top.Controls.Add(_how);
         var note = new Label { AutoSize = true, MaximumSize = new(1120, 0), Margin = new(3, 6, 3, 6), Text = "Revezam-se as chaves da mesma organização, dividindo o limite dela. Chave de outra organização fica de reserva e entra se as atuais forem recusadas; limite esgotado não troca de organização." };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true }; foreach (var (text, act) in new (string, Action)[] { ("Adicionar...", () => _ = EditAsync(null)), ("Editar...", () => { if (Chosen is { } k) _ = EditAsync(k); }), ("Testar", () => _ = TestAsync()), ("Conferir todas", () => _ = TryAsync(async () => { await _board.WatchAsync(_closing.Token); Measure(); Say("Todas conferidas."); })), ("Subir", Raise), ("Priorizar organização", First), ("Remover", Remove), ("Fechar", Close) }) { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
-        Controls.Add(Stack(1, top, _grid, _orgs, note, _status, buttons)); Look.Apply(this); Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
+        Controls.Add(Stack(1, top, _grid, _orgs, note, _status, buttons)); Look.Apply(this); Look.Wrap(this, _orgs, note, _status); Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
     }
 
     internal static DataGridView Table() => new() { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.None, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells };
@@ -41,7 +41,7 @@ internal sealed class CredentialsForm : Form
     private void Fill(string? select = null)
     {
         select ??= _grid.CurrentRow?.Tag as string; _filling = true;
-        try { _grid.Rows.Clear(); foreach (var k in Provider.Keys) { var row = _grid.Rows[_grid.Rows.Add(k.Enabled, k.Label, k.Organization, k.Project)]; row.Tag = k.Id; row.Cells["key"].Value = k.Id; row.Cells["added"].Value = k.Added == default ? "" : $"{k.Added.ToLocalTime():dd/MM/yyyy}"; if (k.Id == select) _grid.CurrentCell = row.Cells["label"]; } }
+        try { _grid.Rows.Clear(); foreach (var k in Provider.Keys) { var row = _grid.Rows[_grid.Rows.Add(k.Enabled, k.Label, k.Organization, k.Project)]; row.Tag = k.Id; row.Cells["label"].ToolTipText = "Identificador: " + k.Id; row.Cells["added"].Value = k.Added == default ? "" : $"{k.Added.ToLocalTime():dd/MM/yyyy}"; if (k.Id == select) _grid.CurrentCell = row.Cells["label"]; } }
         finally { _filling = false; }
         Measure(); if (Provider.Keys.Count == 0) Say("Nenhuma chave. Clique em Adicionar.");
     }

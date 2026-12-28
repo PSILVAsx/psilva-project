@@ -36,7 +36,7 @@ internal sealed class ProvidersForm : Form
         foreach (var (text, act) in new (string, Action)[] { ("Chaves...", ManageKeys), ("Modelos...", () => _ = PickModelsAsync()), ("Novo provedor...", AddProvider), ("Remover provedor", RemoveProvider), ("Histórico...", () => { using var form = new HistoryForm(_board); form.ShowDialog(this); }), ("Fechar", Close) })
         { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(14), ColumnCount = 1, RowCount = 5 }; table.RowStyles.Add(new(SizeType.AutoSize)); table.RowStyles.Add(new(SizeType.Percent, 100)); for (var i = 0; i < 3; i++) table.RowStyles.Add(new(SizeType.AutoSize));
-        var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new(0) }; top.Controls.Add(_all); top.Controls.Add(_free); table.Controls.Add(top); table.Controls.Add(_grid); table.Controls.Add(_note); table.Controls.Add(_status); table.Controls.Add(buttons); Controls.Add(table); Look.Apply(this);
+        var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new(0) }; top.Controls.Add(_all); top.Controls.Add(_free); table.Controls.Add(top); table.Controls.Add(_grid); table.Controls.Add(_note); table.Controls.Add(_status); table.Controls.Add(buttons); Controls.Add(table); Look.Apply(this); Look.Wrap(this, _note, _status);
         Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
     }
 

@@ -12,7 +12,8 @@ internal static class Look
         switch (c)
         {
             case Button b: b.FlatStyle = FlatStyle.Flat; b.BackColor = Raised; b.FlatAppearance.BorderColor = Line; b.FlatAppearance.MouseOverBackColor = Line; b.Padding = new(6, 2, 6, 2); break;
-            case ComboBox box: box.FlatStyle = FlatStyle.Flat; box.BackColor = Raised; break;
+            case ComboBox box: box.FlatStyle = FlatStyle.Flat; box.BackColor = Raised; box.DrawMode = DrawMode.OwnerDrawFixed;
+                box.DrawItem += (_, e) => { using var back = new SolidBrush((e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0 ? Line : Raised); e.Graphics.FillRectangle(back, e.Bounds); if (e.Index >= 0) TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, e.Bounds, Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter); }; break;
             case TextBox t: t.BorderStyle = BorderStyle.FixedSingle; t.BackColor = Raised; break;
             case ListBox l: l.BorderStyle = BorderStyle.None; l.BackColor = Raised; break;
             case LinkLabel k: (k.LinkColor, k.ActiveLinkColor, k.VisitedLinkColor) = (Light, Text, Light); break;
@@ -23,5 +24,11 @@ internal static class Look
                 g.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize; break;
         }
         foreach (Control inner in c.Controls) Apply(inner);
+    }
+
+    /// <summary>Textos longos quebram na largura que a janela tiver, e não numa largura fixa.</summary>
+    public static void Wrap(Form f, params Label[] texts)
+    {
+        void Fit() { foreach (var t in texts) t.MaximumSize = new(Math.Max(200, f.ClientSize.Width - 40), 0); } f.ClientSizeChanged += (_, _) => Fit(); Fit();
     }
 }
