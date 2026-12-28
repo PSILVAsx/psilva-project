@@ -18,7 +18,7 @@ Uma tabela só decide tudo (`PermissionPolicy`), coberta por testes:
 - O risco está no código. Nem uma frase, nem um site, nem o modelo mudam isso.
 - A AURA roda como usuário comum, sem privilégio de administrador.
 - Pacotes baixados são conferidos por impressão digital (SHA-256) antes de abrir. Diferente do esperado, vai para o lixo.
-- A ajuda do Groq só existe se você colar a chave. Vai só o texto da pergunta, e a resposta nunca vira ação. Detalhes em [Cérebro local](12-cerebro-local.md).
+- Um provedor de IA da internet só é usado se você colar a chave. Vai só o texto da pergunta, e a resposta nunca vira ação. Detalhes em [Cérebro local](12-cerebro-local.md).
 - A voz pela internet só existe se você colar a chave. A chave fica no cofre do Windows, só vai ao endereço oficial da Microsoft e nunca é escrita no registro.
 - Senhas bancárias nunca são pedidas nem guardadas. Finanças será somente leitura.
 

@@ -119,10 +119,10 @@ internal sealed class AuraContext : ApplicationContext, IShell
         _mute.CheckedChanged += (_, _) => { if (_aura is not null) { _aura.Microphone.Muted = _mute.Checked; _window.Send(new ControlsMessage(_mute.Checked)); } _tray.Icon = AuraIcon.Create(32, _mute.Checked); };
         var startup = new ToolStripMenuItem("Iniciar com o Windows") { CheckOnClick = true, Checked = Startup.Enabled };
         startup.CheckedChanged += (_, _) => Startup.Enabled = startup.Checked;
-        var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam()); var groq = new ToolStripMenuItem("Ajuda do Groq...", null, (_, _) => ConnectWork("groq"));
+        var william = new ToolStripMenuItem("Voz William...", null, (_, _) => ActivateWilliam()); var minds = new ToolStripMenuItem("Provedores de IA...", null, (_, _) => ConnectWork("providers"));
         var aloud = new ToolStripMenuItem("William também lê e-mails e agenda (o texto vai à internet)") { CheckOnClick = true, Checked = _settings.OnlineVoiceForPrivate };
         aloud.CheckedChanged += (_, _) => { Settings.Change(s => s with { OnlineVoiceForPrivate = aloud.Checked }); if (_aura is not null) _aura.Mouth.PrivateOnline = aloud.Checked; };
-        menu.Items.AddRange([_mute, new ToolStripMenuItem("Testar microfones...", null, (_, _) => TestMicrophones()), Microphones(), startup, william, aloud, groq, new ToolStripMenuItem("Conectar a agenda...", null, (_, _) => ConnectWork("calendar")), new ToolStripMenuItem("Conectar o Gmail...", null, (_, _) => ConnectWork("gmail")), new ToolStripMenuItem("Conectar a conta da empresa...", null, (_, _) => ConnectWork("microsoft")), new ToolStripMenuItem("Conectar o OBS...", null, (_, _) => ConnectWork("obs")), new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
+        menu.Items.AddRange([_mute, new ToolStripMenuItem("Testar microfones...", null, (_, _) => TestMicrophones()), Microphones(), startup, william, aloud, minds, new ToolStripMenuItem("Conectar a agenda...", null, (_, _) => ConnectWork("calendar")), new ToolStripMenuItem("Conectar o Gmail...", null, (_, _) => ConnectWork("gmail")), new ToolStripMenuItem("Conectar a conta da empresa...", null, (_, _) => ConnectWork("microsoft")), new ToolStripMenuItem("Conectar o OBS...", null, (_, _) => ConnectWork("obs")), new ToolStripMenuItem("Conectar o Trello...", null, (_, _) => ConnectWork("trello")), new ToolStripMenuItem("Conectar o Jira...", null, (_, _) => ConnectWork("jira")), new ToolStripSeparator()]);
         menu.Items.Add("Medir neste PC...", null, (_, _) => Measure());
         menu.Items.Add($"Desativar (volta com {Shortcut.Keys})", null, (_, _) => Deactivate());
         return menu;
@@ -141,8 +141,8 @@ internal sealed class AuraContext : ApplicationContext, IShell
     /// <summary>A chave só é guardada depois que o serviço a aceita.</summary>
     private void ConnectWork(string service)
     {
-        if (_connecting) return; _connecting = true;
-        try { using Form form = service switch { "jira" => new JiraForm(), "calendar" => new CalendarForm(), "microsoft" => new MicrosoftForm(), "gmail" => new GmailForm(), "groq" => new GroqForm(), "obs" => new ObsForm(), _ => new TrelloForm() }; form.ShowDialog(); if (service == "groq") _aura?.Far.Retry(); } finally { _connecting = false; }
+        if (_connecting || service == "providers" && _aura is null) return; _connecting = true;
+        try { using Form form = service switch { "jira" => new JiraForm(), "calendar" => new CalendarForm(), "microsoft" => new MicrosoftForm(), "gmail" => new GmailForm(), "providers" => new ProvidersForm(_aura!.Far), "obs" => new ObsForm(), _ => new TrelloForm() }; form.ShowDialog(); } finally { _connecting = false; }
     }
 
     /// <summary>Chave se cola, não se diz em voz alta.</summary>

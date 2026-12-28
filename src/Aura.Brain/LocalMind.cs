@@ -17,10 +17,10 @@ namespace Aura.Brain;
 /// Decide, com o modelo local, o que fazer com um pedido que as regras não conhecem.
 /// O formato da resposta é imposto pelo motor: o modelo não consegue citar ferramenta que não está na lista.
 /// </summary>
-public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, Func<string, string>? knowledge = null, Func<Diagram?>? onScreen = null, Groq? groq = null) : IMind
+public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, Func<string, string>? knowledge = null, Func<Diagram?>? onScreen = null, Switchboard? outside = null) : IMind
 {
     // Ficam de fora: o que ensina ou apaga coisas, o que depende da última lista na tela e o próprio cérebro.
-    private static readonly string[] Hidden = ["session.end", "aura.off", "vocabulary.learn", "vocabulary.forget", "list.open", "list.reveal", "memory.save", "memory.forget", "project.create", "project.delete", "brain.install", "brain.remove", "brain.mode", "groq.connect", "map.view", "map.zoom", "map.close", "map.home", "map.forgetHome", "diagram.edit", "diagram.undo", "diagram.close", "diagram.list", "diagram.delete", "reminder.time", "reminder.snooze", "reminder.move", "reminder.clear", "news.next", "session.repeat", "mic.off", "minutes.stop", "focus.left", "focus.stop", "pc.alertOff", "pc.keep"];
+    private static readonly string[] Hidden = ["session.end", "aura.off", "vocabulary.learn", "vocabulary.forget", "list.open", "list.reveal", "memory.save", "memory.forget", "project.create", "project.delete", "brain.install", "brain.remove", "brain.mode", "brain.providers", "map.view", "map.zoom", "map.close", "map.home", "map.forgetHome", "diagram.edit", "diagram.undo", "diagram.close", "diagram.list", "diagram.delete", "reminder.time", "reminder.snooze", "reminder.move", "reminder.clear", "news.next", "session.repeat", "mic.off", "minutes.stop", "focus.left", "focus.stop", "pc.alertOff", "pc.keep"];
     private static readonly string[] HiddenParameters = ["glued", "hello"];
     private const int KeepTurns = 6, KeepLetters = 900; private static readonly TimeSpan Forget = TimeSpan.FromMinutes(20), Chat = TimeSpan.FromMinutes(4);
 
@@ -121,7 +121,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         {
             var usable = Usable();
             var ask = Request(heard, usable, deep: false); var held = false; var guessed = false; var far = Far(heard.Text);
-            // Com o Groq por perto, o cérebro local só reconhece a pergunta difícil; quem a responde é o maior.
+            // Com um provedor da internet por perto, o cérebro local só reconhece a pergunta difícil; quem a responde é o maior.
             if (far) ask = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + "\n[Pergunta de conhecimento, técnica, conselho ou conta: use think. Ação continua sendo ação.]")] };
             // Sobre arquivo, tela ou texto copiado, espera a resposta inteira: a negação às vezes vinha só na segunda frase, já falada a primeira.
             var careful = Able.Reads(heard.Text) && usable.Any(t => t.Name == "document.read");
@@ -140,7 +140,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             // Fuso dado em número é conta, e não uma cidade para procurar.
             if (read.Thought.Call is { Tool: "world.time" } zone && Zone().IsMatch(zone.Arguments.GetValueOrDefault("place") as string ?? "")) read = (read.Thought, true);
             if (far && (read.Deep || read.Thought.Answer is not null) && await FarAsync(heard, usable, flow) is { } helped) read = (helped, false);
-            // O Groq não respondeu: vale a resposta que o local já tinha, e que estava segurada.
+            // Ninguém de fora respondeu: vale a resposta que o local já tinha, e que estava segurada.
             else if (far && read.Thought.Answer is { } own && !read.Deep) flow.Feed(JsonSerializer.Serialize(new { tool = "answer", speech = own.Speech }));
             if (read.Deep)
             {
@@ -170,14 +170,14 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     /// <summary>A pergunta se sustenta sozinha e pode sair do computador. O que depende da conversa, de um documento ou da tela fica aqui.</summary>
     private bool Far(string said)
     {
-        if (groq is not { Ready: true } || Groq.Private(said) || RefersBack(said) || Continues(said) || Follows().IsMatch(said) || MustLook(said, Usable()) || Groq.About(said, knowledge?.Invoke(said) ?? "")) return false;
+        if (outside is not { Ready: true } || Switchboard.Private(said) || RefersBack(said) || Continues(said) || Follows().IsMatch(said) || MustLook(said, Usable()) || Switchboard.About(said, knowledge?.Invoke(said) ?? "")) return false;
         lock (_gate) return _document is not { } doc || clock.GetUtcNow() - doc.At >= Forget;
     }
     private async Task<Thought?> FarAsync(Utterance heard, IReadOnlyList<ToolDefinition> usable, SpeechFlow flow)
     {
         var question = Skills.For(heard.Text) + $"Hoje é {clock.GetLocalNow().ToString("d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("pt-BR"))}.{Said.Reminder(heard.Text)}\nResponda em {(heard.Language == "en" ? "inglês" : "português do Brasil")}. Pedido: {heard.Text}";
-        if (await groq!.AskAsync(Guest, question, Answer(6), flow.Token) is not { } text) return null;
-        var (thought, deep) = Read(text, heard.Language, usable, Groq.Source); if (deep || thought.Answer is null) return null; flow.Feed(text); return thought;
+        if (await outside!.AskAsync(Guest, question, Answer(6), flow.Token) is not var (text, from)) return null;
+        var (thought, deep) = Read(text, heard.Language, usable, from); if (deep || thought.Answer is null) return null; flow.Feed(text); return thought;
     }
     private const string Guest = """
         Você é a AURA, assistente pessoal de voz e braço direito de uma pessoa. Responda à pergunta dela.

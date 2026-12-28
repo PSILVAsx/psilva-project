@@ -1,6 +1,6 @@
 # AURA
 
-Assistente pessoal por voz para Windows. Roda no seu computador e sem custo. A única parte que pode usar a internet para falar é a voz William, opcional: envia só o texto da resposta, nunca o microfone. Para pensar, a ajuda do Groq também é opcional: envia só o texto da pergunta difícil.
+Assistente pessoal por voz para Windows. Roda no seu computador e sem custo. A única parte que pode usar a internet para falar é a voz William, opcional: envia só o texto da resposta, nunca o microfone. Para pensar, provedores da internet, como o Groq, também são opcionais: vai só o texto da pergunta difícil.
 
 A tela começa vazia: só uma figura de energia, feita de milhares de pontos minúsculos soltos no vazio, que vibram com a voz. Conforme você pergunta, os painéis nascem ao lado dela. Tudo por voz.
 

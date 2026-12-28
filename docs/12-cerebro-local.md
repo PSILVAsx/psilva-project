@@ -141,17 +141,39 @@ O que mudou:
 - **Não relê as instruções.** A lista de ações e as regras são sempre as mesmas. Depois da primeira leitura, ficam prontas em um arquivo de cerca de 200 MB na pasta do motor. Ele só contém as instruções, nada do que você disse, e é apagado por "apaga o cérebro".
 - **Escreve sem enfeite.** Quebras de linha e recuos do formato custavam tempo. O espaço depois dos dois-pontos ficou: sem ele, o modelo errou 3 de 10.
 
-## Ajuda do Groq, opcional
+## Provedores da internet, opcionais
 
-Desligada até você colar uma chave (ícone perto do relógio, **Ajuda do Groq...**, ou diga "conecta o Groq"). O cérebro local continua ouvindo, decidindo e agindo; só a pergunta difícil vai para um modelo maior, na internet, no plano gratuito.
+Desligados até você cadastrar uma chave. O cérebro local continua ouvindo, decidindo e agindo; só a pergunta difícil vai para um modelo maior. A administração fica no ícone perto do relógio, em **Provedores de IA...**, ou por voz: "abre os provedores", "como estão os provedores".
 
+```mermaid
+flowchart LR
+  p[Pergunta difícil] --> f{Pode sair do PC?}
+  f -- não --> l[Cérebro local]
+  f -- sim --> e[Menor prioridade, rodízio por peso]
+  e --> m[Modelos do provedor, em ordem]
+  m -- respondeu --> v[Fala]
+  m -- chave recusada --> k[Chave reserva] --> m
+  m -- limite, queda ou erro --> n[Próximo provedor] --> m
+  n -- acabaram --> l
+```
+
+| Peça | O que faz |
+|---|---|
+| `Providers.cs` | Cadastro, configuração central (`provedores.json`, sem segredos) e situação de cada um |
+| `Switchboard.cs` | Escolha, troca automática, medição e filtro do que pode sair |
+| `ProvidersForm.cs` | Janela: ligar, prioridade, peso, teto por dia, chaves, modelos, provedor novo |
+
+- **Escolha:** menor prioridade primeiro; no empate, rodízio pelo peso. Peso 3 recebe o triplo de peso 1.
+- **Troca automática:** queda descansa 30 s, e o descanso dobra a cada queda seguida, até 15 min. Tudo indisponível, ou 35 s sem resposta: responde o cérebro local.
+- **Várias chaves por provedor:** uma em uso e as outras de reserva, com consumo contado por chave. A reserva entra quando a atual é recusada.
+- **Limite de uso é do provedor, não da chave.** Esgotou, ele descansa pelo tempo que o serviço pediu e a vez é do próximo. Trocar a chave não zera isso, e cada serviço tem um cadastro só. Motivo: a [política do Groq](https://console.groq.com/docs/legal/ai-policy) proíbe passar dos limites registrando várias contas ou distribuindo o uso entre organizações.
+- **Medição:** pedidos, respostas, tempo médio, limites, erros e tokens do dia (`provedores-uso.json`). Só números, nunca a pergunta.
+- **Provedor novo:** nome, endereço `https` público e chave. Vale qualquer serviço com o protocolo `chat/completions`; os modelos vêm da lista do próprio serviço.
+- **De fábrica:** Groq, Google Gemini, Mistral e OpenRouter, desligados. Só o Groq foi provado de verdade; os outros foram testados com respostas simuladas.
 - **O que vai:** o texto da pergunta e a ficha do assunto. **O que nunca vai:** som do microfone, conversa anterior, memória, arquivos, tela, e-mails, agenda e a lista de ações.
-- **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: com o Groq ligado, não diga segredo em uma pergunta.
-- **Só fala:** a resposta de fora não consegue pedir ação nenhuma.
-- **Volta sozinha:** limite do plano, falta de internet, chave recusada ou 20 segundos sem resposta, e quem responde é o cérebro local.
-- **Uma chave só, de uma conta só.** O limite é da conta, e a [política de uso](https://console.groq.com/docs/legal/ai-policy) proíbe registrar várias contas para passar dele. Por isso não há rodízio de contas, e sim de **modelos**: o plano gratuito dá [100 perguntas por dia e 10 por minuto a cada modelo](https://console.groq.com/docs/rate-limits), e ela usa três, do mais forte para o mais leve. São até 300 perguntas difíceis por dia; as demais ela responde sozinha.
-- O Groq diz que [não guarda as perguntas por padrão](https://console.groq.com/docs/your-data), mas pode registrar por até 30 dias para investigar abuso ou falha. Dá para recusar isso nos controles de dados da conta (Zero Data Retention).
-- A chave fica no cofre do Windows, só vai a `api.groq.com` e nunca aparece no registro.
+- **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: não diga segredo em uma pergunta.
+- **O que cada um faz com os dados:** a janela mostra antes de ligar. O [Google pode usar perguntas do plano gratuito e mostrá-las a revisores](https://ai.google.dev/gemini-api/terms); o Groq [não guarda por padrão](https://console.groq.com/docs/your-data).
+- **Só fala:** a resposta de fora não consegue pedir ação nenhuma. As chaves ficam no cofre do Windows e nunca aparecem no registro.
 
 ## Segurança
 

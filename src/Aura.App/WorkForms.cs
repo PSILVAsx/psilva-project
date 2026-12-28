@@ -15,15 +15,11 @@ internal static class WorkKeys
     public static JiraAccount? Jira() { try { return Vault.Load(JiraTarget) is { } k && JsonSerializer.Deserialize<string?[]>(k.User) is [{ } site, { } email, var cloud, var me] ? new(site, email, k.Secret, cloud, me) : null; } catch (JsonException) { return null; } }
     public static void Save(TrelloAccount a) => Vault.Save(TrelloTarget, a.Key, a.Token);
     public static void Save(JiraAccount a) => Vault.Save(JiraTarget, JsonSerializer.Serialize(new[] { a.Site, a.Email, a.Cloud, a.Me }), a.Token);
-    public static void Delete(string service) => Vault.Delete(service switch { "obs" => ObsTarget, "gmail" => GmailTarget, "groq" => GroqTarget, "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+    public static void Delete(string service) => Vault.Delete(service switch { "obs" => ObsTarget, "gmail" => GmailTarget, "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
 
     private const string ObsTarget = "Aura/OBS";
     public static ObsKey? Obs() => Vault.Load(ObsTarget) is { } k && int.TryParse(k.User, out var port) ? new(k.Secret, port) : null;
     public static void Save(ObsKey a) => Vault.Save(ObsTarget, a.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), a.Password);
-
-    private const string GroqTarget = "Aura/Groq";
-    public static string? Groq() => Vault.Load(GroqTarget)?.Secret;
-    public static void SaveGroq(string key) => Vault.Save(GroqTarget, "groq", key);
 
     private const string GmailTarget = "Aura/Gmail";
     public static GmailKey? Gmail() => Vault.Load(GmailTarget) is { } k ? new(k.User, k.Secret) : null;
@@ -66,7 +62,7 @@ internal abstract class ConnectForm : Form
         var remove = new Button { Text = "Remover chave", AutoSize = true, Enabled = connected }; var cancel = new Button { Text = "Fechar", AutoSize = true, DialogResult = DialogResult.Cancel };
         remove.Click += (_, _) => { try { if (service == "microsoft") WorkKeys.DeleteMicrosoft(); else WorkKeys.Delete(service); remove.Enabled = false; _status.Text = "Chave removida deste computador."; } catch (System.ComponentModel.Win32Exception e) { _status.Text = "O Windows não deixou remover. " + e.Message; } };
         _save.Click += async (_, _) => await TryAsync();
-        remove.Visible = service is "trello" or "jira" or "obs" or "groq";                                             // a agenda se desconecta por voz, dizendo qual
+        remove.Visible = service is "trello" or "jira" or "obs";                                             // a agenda se desconecta por voz, dizendo qual
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill }; buttons.Controls.AddRange([cancel, _save, remove]);
         var table = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(14), ColumnCount = 1 }; foreach (var r in rows) table.Controls.Add(r); table.Controls.Add(_status); table.Controls.Add(buttons);
         Controls.Add(table); AcceptButton = _save; CancelButton = cancel;
@@ -197,21 +193,6 @@ internal sealed class ObsForm : ConnectForm
         var key = ObsKey.Of(_password.Text, _port.Text);
         try { await using var obs = await ObsLink.OpenAsync(key.Password, key.Port, cancellation); cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(key); _password.Clear(); return $"OBS {obs.Version}"; }
         catch (ObsException e) { throw new FormatException(e.Trouble == ObsTrouble.Password ? "O OBS não aceitou essa senha. Copie de novo em \"Mostrar informações de conexão\"." : "Não achei o OBS. Confira se ele está aberto e com o servidor WebSocket ativado."); }
-    }
-}
-
-internal sealed class GroqForm : ConnectForm
-{
-    private readonly TextBox _key = Box(secret: true, hint: "gsk_...");
-    public GroqForm() => Build("Ligar o Groq", "groq", WorkKeys.Groq() is not null,
-        Note("Com o Groq, as perguntas difíceis vão para um cérebro maior, na internet, no plano gratuito. Ele recebe só a pergunta: conversa, memória, arquivos, tela e e-mails ficam neste computador. Sem internet ou sem limite, responde o cérebro local."),
-        Page("Abrir a página do Groq e criar uma chave", () => "https://console.groq.com/keys"), Note("Chave, de uma conta só. Ela fica no cofre do Windows."), _key);
-    protected override async Task<string> ConnectAsync(WorkWeb web, CancellationToken cancellation)
-    {
-        var key = _key.Text.Trim(); if (!Aura.Brain.Groq.Valid(key)) throw new FormatException("Confira a chave: ela começa com gsk_.");
-        try { using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(20) }; if (!await Aura.Brain.Groq.CheckAsync(http, key, cancellation)) throw new FormatException("O Groq não aceitou a chave. Confira se copiou inteira."); }
-        catch (HttpRequestException) { throw new FormatException("O Groq não respondeu. Confira a internet e tente de novo."); }
-        cancellation.ThrowIfCancellationRequested(); WorkKeys.SaveGroq(key); _key.Clear(); return "Groq";
     }
 }
 

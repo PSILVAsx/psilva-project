@@ -185,6 +185,11 @@ internal static class SelfTest
         Say("Espaço da AURA", string.Join("; ", Composition.Parts.Select(p => $"{p.Portuguese}: {p.Bytes / 1_000_000} MB")));
         Step("Testar microfones", () => { using var form = new MicrophoneForm(""); form.Show(); Application.DoEvents(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-microfones.png")); return $"{form.Width}x{form.Height}, {WasapiMicrophone.Devices().Count} aparelhos"; });
         Step("Botões do pop-up", () => string.Join(", ", new[] { "day", "news", "pc" }.Select(b => new Aura.Core.Intents.IntentRouter().Interpret(AuraContext.Phrase(b), Lang.Portuguese)?.Tool ?? throw new InvalidDataException(b))));
+        Step("Provedores de IA", () =>
+        {
+            var key = new Aura.Brain.Credential("prova", "prova"); ProviderKeys.Save("prova", key, "segredo-de-prova"); var read = ProviderKeys.Load("prova", key.Id); ProviderKeys.Delete("prova", key.Id); if (read != "segredo-de-prova" || ProviderKeys.Load("prova", key.Id) is not null) throw new InvalidOperationException("a chave lida não é a guardada");
+            using var form = new ProvidersForm(new(new HttpClient(), (_, _) => null, TimeProvider.System, _ => { })); form.Show(); Application.DoEvents(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-provedores.png")); return $"{form.Width}x{form.Height}; a chave é guardada, lida e apagada";
+        });
         Step("Cofre da chave da voz", () =>
         {
             using (var form = new SpeechKeyForm()) { form.Show(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-chave.png")); form.Hide(); }

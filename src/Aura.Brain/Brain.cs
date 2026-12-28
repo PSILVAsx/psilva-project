@@ -3,6 +3,7 @@ using System.Diagnostics;
 using Aura.Core;
 using Aura.Core.Assistant;
 using Aura.Core.Diagrams;
+using Aura.Core.Display;
 using Aura.Core.Tools;
 
 namespace Aura.Brain;
@@ -14,14 +15,14 @@ namespace Aura.Brain;
 public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWriter, IDrafter, ILanguageModel, IDisposable
 {
     private readonly BrainStore _store; private readonly OnDemand<LlamaServer> _server; private readonly LocalMind _mind; private readonly Action<string> _log;
-    private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full; private readonly Action? _connectGroq;
+    private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full; private readonly Switchboard? _outside; private readonly Action? _manage;
     /// <summary>Avisa na tela o andamento do download. Vazio limpa.</summary>
     public Action<string>? Notice { get; set; }
 
-    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null, Func<FullScreen>? screen = null, Func<Diagram?>? onScreen = null, Groq? groq = null, Action? connectGroq = null)
+    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null, Func<FullScreen>? screen = null, Func<Diagram?>? onScreen = null, Switchboard? outside = null, Action? manage = null)
     {
-        _connectGroq = connectGroq;
-        (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge, onScreen, groq);
+        (_outside, _manage) = (outside, manage);
+        (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge, onScreen, outside);
         _server = new(() => { var watch = Stopwatch.StartNew(); var now = screen?.Invoke() ?? FullScreen.None; var free = _layers < 0 && now != FullScreen.Game ? Graphics.FreeMegabytes(store.ProgramPath) : null; var plan = Graphics.Plan(_layers, now, free); var s = WithOrWithoutGpu(plan, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s, {s.Layers} camadas na placa{(free is null ? "" : $", {free} MB livres antes")}"); return s; }, idle);
         if (screen is not null) _watch = new(_ => StepAside(screen()), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
     }
@@ -153,7 +154,8 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
                 return Task.FromResult(new ToolResult(true, c.Say("Baixando. Pode continuar usando o computador; o andamento aparece na tela.", "Downloading. You can keep using the computer; progress is on screen.")));
             })));
         });
-        if (_connectGroq is { } connect) yield return new DelegateTool(new("groq.connect", "ligar ou desligar a ajuda do Groq pela internet", Risk.Reversible), c => { connect(); return new(true, c.Say("Abri a janela do Groq. É só colar a chave.", "I opened the Groq window. Just paste the key.")); });
+        if (_manage is { } manage) yield return new DelegateTool(new("brain.providers", "abrir a janela dos provedores de IA da internet", Risk.Reversible), c => { manage(); return new(true, c.Say("Abri os provedores de inteligência.", "I opened the AI providers.")); });
+        if (_outside is { } outside) yield return new DelegateTool(new("brain.usage", "mostrar consumo, velocidade e erros dos provedores de IA da internet", Risk.ReadOnly), c => Report(c, outside.Status()));
         yield return new DelegateTool(new("brain.mode", "trocar entre o modo automático, o rápido e o leve do cérebro", Risk.Reversible)
         { Parameters = [new("mode", "o modo") { Required = true, Allowed = ["auto", "fast", "light"] }], Timeout = TimeSpan.FromMinutes(4) }, async (c, ct) =>
         {
@@ -175,6 +177,14 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
                 await _server.ReleaseAsync(ct); _store.Remove(); _offered = true;
                 return new(true, c.Say("Apagado. Os comandos do computador continuam funcionando.", "Deleted. Computer commands still work."));
             }))));
+    }
+
+    private static ToolResult Report(ToolContext c, IReadOnlyList<ProviderStatus> all)
+    {
+        var on = all.Where(s => s.State is not (ProviderState.Off or ProviderState.NoKey)).ToArray();
+        if (on.Length == 0) return new(true, c.Say("Nenhum provedor da internet está ligado. Quem responde tudo é o cérebro local.", "No internet provider is on. The local brain answers everything."));
+        var (asked, answered, ready) = (on.Sum(s => s.Today.Asked), on.Sum(s => s.Today.Answered), on.Count(s => s.State == ProviderState.Ready)); var said = c.Say($"{ready} de {on.Length} prontos. Hoje, {asked} pedidos e {answered} respostas.", $"{ready} of {on.Length} ready. Today, {asked} requests and {answered} answers.");
+        return new(true, said) { Panel = new("providers", c.Say("Provedores de IA", "AI providers"), [new RowsBlock([.. on.Select(s => new Row(s.Provider.Name, null, $"{s.Describe()}; {s.Today.Asked} pedidos, {s.Today.Answered} respostas, {s.Today.Latency:0.0} s em média, {s.Today.Limited} limites, {s.Today.Failed} erros, {s.Today.TokensIn + s.Today.TokensOut} tokens"))])]) };
     }
 
     private async Task DownloadAsync()

@@ -142,7 +142,12 @@ var part = args.ElementAtOrDefault(2) ?? "rota"; var watch = Stopwatch.StartNew(
 using var server = LlamaServer.Start(args[0], args[1], 4, 0, TimeSpan.FromMinutes(2)); Console.WriteLine($"{Path.GetFileName(args[1])}: abriu em {watch.Elapsed.TotalSeconds:0.0} s");
 var probe = new Probe(server); var mind = new LocalMind(probe, () => tools, TimeProvider.System, part == "memoria" ? store.Brief : null,
     // AURA_GROQ=chave: as perguntas difíceis vão ao Groq, para comparar com o cérebro local. Um intervalo entre elas respeita o limite por minuto.
-    groq: Environment.GetEnvironmentVariable("AURA_GROQ") is { Length: > 0 } secret ? new(new HttpClient(new Heard(probe)), () => secret, TimeProvider.System, t => Console.WriteLine("   (" + t + ")")) : null); var hits = 0;
+    outside: Outside(probe)); var hits = 0;
+static Switchboard? Outside(Probe probe)
+{
+    if (Environment.GetEnvironmentVariable("AURA_GROQ") is not { Length: > 0 } secret) return null;
+    var board = new Switchboard(new HttpClient(new Heard(probe)), (_, _) => secret, TimeProvider.System, t => Console.WriteLine("   (" + t + ")")); board.Save(board.Plan.With(board.Plan.Providers[0] with { Enabled = true, Keys = [new("prova", "prova")] })); return board;
+}
 // Mede o que a pessoa sente: quando sai a primeira frase, e quando tudo termina.
 var first = 0d;
 async Task<Thought> Ask(string said)
