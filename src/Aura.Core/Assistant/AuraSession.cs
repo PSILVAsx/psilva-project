@@ -356,12 +356,11 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
     /// <summary>Fala conforme a resposta chega. O painel aparece quando ficar pronto, sem prender a conversa.</summary>
     private async Task<(string Told, bool Interrupted)> TellAsync(ISpeechFlow flow, string language, CancellationToken cancellation)
     {
-        var told = ""; _ = ShowAsync();
+        var told = ""; _ = ShowAsync(); using var ahead = CancellationTokenSource.CreateLinkedTokenSource(cancellation); var next = flow.NextAsync(cancellation);
         try
         {
             while (true)
             {
-                var next = flow.NextAsync(cancellation);
                 if (!next.IsCompleted)
                 {
                     using var listening = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
@@ -371,10 +370,18 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
                 }
                 if (await next is not { } text) return (told, false);
                 told = told.Length == 0 ? text : told + " " + text;
+                next = AheadAsync();                              // a frase seguinte vira som durante esta: sem buraco entre as duas
                 if (await SpeakAsync(text, language, cancellation)) { flow.Cancel(); return (told, true); }
             }
         }
         catch { flow.Cancel(); throw; }
+        finally { ahead.Cancel(); }
+
+        async Task<string?> AheadAsync()
+        {
+            var text = await flow.NextAsync(ahead.Token); if (text is not null) voice.Prepare(text, language, ahead.Token);
+            return text;
+        }
 
         async Task ShowAsync()
         {

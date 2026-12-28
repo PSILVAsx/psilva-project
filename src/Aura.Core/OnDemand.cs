@@ -12,6 +12,9 @@ public sealed class OnDemand<T>(Func<T> load, TimeSpan idle) : IDisposable where
     private T? _value;
     private long _uses;
 
+    /// <summary>Quanto esperar parado, decidido ao fim de cada uso. Sem isto, sempre o mesmo tempo.</summary>
+    public Func<TimeSpan>? Rest { get; init; }
+
     public bool IsLoaded => _value is not null;
 
     /// <summary>Carrega antes da hora, em segundo plano (ao ouvir o nome, por exemplo).</summary>
@@ -36,7 +39,7 @@ public sealed class OnDemand<T>(Func<T> load, TimeSpan idle) : IDisposable where
         lock (_timerGate)
         {
             _timer ??= new Timer(_ => ReleaseIfIdle());
-            _timer.Change(idle, Timeout.InfiniteTimeSpan);
+            _timer.Change(Rest?.Invoke() ?? idle, Timeout.InfiniteTimeSpan);
         }
     }
 

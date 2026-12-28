@@ -47,6 +47,8 @@ public interface IVoice
     /// <param name="started">Avisado quando o som começa, com a duração, para a legenda acompanhar.</param>
     Task SpeakAsync(string text, string language, Action<TimeSpan> started, CancellationToken cancellation);
     void Play(Cue cue);
+    /// <summary>Esta é a frase seguinte: o som dela já pode ser feito enquanto a atual é ouvida.</summary>
+    void Prepare(string text, string language, CancellationToken cancellation) { }
     /// <summary>A próxima fala traz e-mail, conversa ou agenda: o texto não deve sair do computador para virar som.</summary>
     bool Private { get => false; set { } }
 }

@@ -9,8 +9,8 @@ public sealed record Settings
 {
     /// <summary>Minutos sem uso até descarregar os modelos de fala da memória.</summary>
     public double UnloadAfterMinutes { get; init; } = 3;
-    /// <summary>Minutos sem conversa até o cérebro sair da memória. Abrir de novo leva poucos segundos.</summary>
-    public double BrainRestMinutes { get; init; } = 1;
+    /// <summary>Minutos sem conversa até o cérebro sair da memória. Era 1, e cada retomada esperava ele abrir de novo; um jogo em tela cheia continua tirando-o na hora.</summary>
+    public double BrainStayMinutes { get; init; } = 5;
     /// <summary>Camadas do cérebro na placa de vídeo. -1: decide sozinho, pela memória livre e se há jogo aberto; 0: só o processador; 16: dividido; 99: tudo na placa.</summary>
     public int BrainLayers { get; init; } = Aura.Brain.Graphics.Automatic;
     /// <summary>Ao ser desativada, guarda se iniciava com o Windows, para voltar igual quando for aberta de novo.</summary>

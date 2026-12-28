@@ -8,6 +8,8 @@ public sealed record EarsOptions
 {
     /// <summary>Silêncio que marca o fim do pedido.</summary>
     public double EndOfSpeech { get; init; } = 0.8;
+    /// <summary>Silêncio em que ela já começa a transcrever, apostando que acabou. Se a pessoa continua, o trabalho é jogado fora.</summary>
+    public double LikelyEnd { get; init; } = 0.3;
     public double LongestRequest { get; init; } = 15;
     /// <summary>Áudio de antes da detecção incluído na escuta, para quem emenda "AURA, que horas são".</summary>
     public double PreRoll { get; init; } = 0.4;
@@ -69,7 +71,7 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
         _vad ??= CreateVad();
         _vad.Reset();
         var audio = new List<float>();
-        double waited = 0, silence = 0; var speaking = false;
+        double waited = 0, silence = 0; var speaking = false; Task<(string Text, string Language)>? early = null; using var bet = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         if (_justWoken) { var before = _loudener.Apply(_recent.Last((int)(_options.PreRoll * AudioFormat.Rate))); audio.AddRange(before); }
         else if (!all) microphone.Discard();                       // não ouvir o eco da própria resposta
         _justWoken = false;
@@ -83,8 +85,12 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
                 _vad.AcceptWaveform(frame);
                 while (!_vad.IsEmpty()) _vad.Pop();        // só interessa o "está falando?"; o áudio fica conosco
                 audio.AddRange(frame);
-                if (_vad.IsSpeechDetected()) { speaking = true; silence = 0; }
-                else if (speaking) silence += AudioFormat.FrameSeconds;
+                if (_vad.IsSpeechDetected()) { speaking = true; silence = 0; early = null; }
+                else if (speaking)
+                {
+                    silence += AudioFormat.FrameSeconds;
+                    if (!all && early is null && silence >= _options.LikelyEnd) early = recognizers.TranscribeAnyAsync([.. audio], _language, understands, bet.Token);
+                }
                 else
                 {
                     waited += AudioFormat.FrameSeconds;
@@ -95,13 +101,13 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
                 var tooLong = audio.Count >= _options.LongestRequest * AudioFormat.Rate;
                 if (!speaking || (silence < _options.EndOfSpeech && !tooLong)) continue;
 
-                var (text, language) = await recognizers.TranscribeAnyAsync([.. audio], _language, understands, cancellation);
+                var (text, language) = await (early ?? recognizers.TranscribeAnyAsync([.. audio], _language, understands, cancellation)); early = null;
                 if (text.Any(char.IsLetterOrDigit)) { _language = language; return new(text, language); }
                 // Só ruído: segue esperando o pedido.
                 audio.Clear(); speaking = false; silence = 0; _vad.Reset();
             }
         }
-        finally { level(0); if (_given is null) _called = false; }          // "Falar" enquanto já ouvia: nada a fazer depois
+        finally { bet.Cancel(); level(0); if (_given is null) _called = false; }          // "Falar" enquanto já ouvia: nada a fazer depois
     }
 
     private VoiceActivityDetector CreateVad()

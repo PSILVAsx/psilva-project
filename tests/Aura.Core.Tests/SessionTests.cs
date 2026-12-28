@@ -27,7 +27,8 @@ public class SessionTests
     {
         public List<string> Said { get; } = []; public List<string> Finished { get; } = []; public Action? Speaking;
         public async Task SpeakAsync(string text, string lang, Action<TimeSpan> started, CancellationToken c) { Said.Add(text); Sealed.Add(Private); started(length); Speaking?.Invoke(); await Task.Delay(length, c); Finished.Add(text); }
-        public List<Cue> Played { get; } = [];
+        public List<Cue> Played { get; } = []; public List<string> Prepared { get; } = [];
+        public void Prepare(string text, string lang, CancellationToken c) => Prepared.Add($"{text} ({Finished.Count} ditas)");
         public bool Private { get; set; } public List<bool> Sealed { get; } = [];
         public void Play(Cue cue) => Played.Add(cue);
     }
@@ -215,6 +216,14 @@ public class SessionTests
         await Thinking(ears, voice, mind).ConverseAsync(true, default);
         Assert.Equal(["É a menor versão útil.", "Serve para aprender cedo."], voice.Finished); Assert.Equal(["o que é um MVP > É a menor versão útil. Serve para aprender cedo."], mind.Kept);
         Assert.Equal("mind", _screen.Sent.OfType<PanelMessage>().Single().Panel.Id); Assert.Equal(0, ears.Waiting);
+    }
+
+    [Fact]
+    public async Task TheNextSentenceBecomesSoundWhileThisOneIsHeard()
+    {
+        var voice = new FakeVoice(TimeSpan.FromMilliseconds(80)); var flow = new FakeFlow(null, "Primeira frase.", "Segunda frase.");
+        await Thinking(new("o que é um MVP", null), voice, new FakeMind((_, _) => Task.FromResult(Thought.Say(new(true, "") { Flow = flow })))).ConverseAsync(true, default);
+        Assert.Equal(["Primeira frase.", "Segunda frase."], voice.Finished); Assert.Equal(["Segunda frase. (0 ditas)"], voice.Prepared);
     }
 
     [Fact]

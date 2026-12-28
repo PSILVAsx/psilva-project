@@ -50,7 +50,7 @@ Você pediu respostas quase instantâneas, sem pesar e sem atrapalhar os jogos e
 | Dividido: 15 das 32 camadas e a saída na placa | cerca de 3,2 GB (calculado) | cerca de 2,8 GB (calculado), mais a área de trabalho |
 | Em espera | nada | nada |
 
-- Sai da memória após 1 minuto sem conversa. Podia ser antes: abrir de novo custa poucos segundos.
+- Sai da memória após 5 minutos sem conversa (era 1, e cada retomada esperava ele abrir de novo). Se abriu só porque ouviu o nome e não foi usado, sai em 1 minuto.
 - Usa metade das linhas de processamento, no máximo 8, com prioridade abaixo do normal: o jogo ou o trabalho aberto passa na frente.
 - Se não houver espaço na placa, por causa de um jogo, abre só no processador.
 
@@ -114,11 +114,11 @@ No **modo automático**, o padrão, ela decide a cada abertura:
 | Placa livre (6,1 GB ou mais) | Tudo na placa | cerca de 1 GB (estimado) | cerca de 5,4 GB (estimado), só na conversa |
 | Placa em parte ocupada (3,7 GB ou mais) | Dividido | cerca de 3,2 GB | cerca de 3 GB |
 | Jogo em tela cheia, ou placa cheia | Só processador, com prioridade baixa | 6,0 GB (medido) | nada |
-| 1 minuto sem conversa | Não roda | nada | nada |
+| 5 minutos sem conversa | Não roda | nada | nada |
 
 - Se um jogo abrir em tela cheia com o cérebro na memória, ele sai em até 3 segundos.
 - Jogo em janela sem borda conta como tela cheia. Em janela comum, o Windows não avisa: ela só olha quanto da placa sobra.
-- Se ela pensou nos últimos 10 minutos, já reabre ao ouvir "Aura", enquanto você fala. Comandos conhecidos, como o volume, não abrem o cérebro.
+- Ao ouvir "Aura", já abre o cérebro, enquanto você fala. Com algo em tela cheia, só se ela pensou nos últimos 10 minutos: um comando como o volume não atrapalha o jogo.
 
 "Liga o modo rápido" força tudo na placa, "modo leve" força a divisão e "modo automático" volta ao padrão. Cada troca mede e diz a velocidade. A escolha fica em `BrainLayers`, no `config.json`.
 

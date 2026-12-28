@@ -23,7 +23,7 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
     {
         (_outside, _manage) = (outside, manage);
         (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge, onScreen, outside);
-        _server = new(() => { var watch = Stopwatch.StartNew(); var now = screen?.Invoke() ?? FullScreen.None; var free = _layers < 0 && now != FullScreen.Game ? Graphics.FreeMegabytes(store.ProgramPath) : null; var plan = Graphics.Plan(_layers, now, free); var s = WithOrWithoutGpu(plan, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s, {s.Layers} camadas na placa{(free is null ? "" : $", {free} MB livres antes")}"); return s; }, idle);
+        _server = new(() => { var watch = Stopwatch.StartNew(); var now = screen?.Invoke() ?? FullScreen.None; var free = _layers < 0 && now != FullScreen.Game ? Graphics.FreeMegabytes(store.ProgramPath) : null; var plan = Graphics.Plan(_layers, now, free); var s = WithOrWithoutGpu(plan, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s, {s.Layers} camadas na placa{(free is null ? "" : $", {free} MB livres antes")}"); return s; }, idle) { Rest = () => Stays(idle, _clock.GetUtcNow() - _lastUse) }; _screen = screen;
         if (screen is not null) _watch = new(_ => StepAside(screen()), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
     }
 
@@ -47,15 +47,17 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
         _mind.Hush(); _ = _server.ReleaseAsync(CancellationToken.None); _log("Tela cheia: cérebro fora da memória.");
     }
 
-    /// <summary>
-    /// Se ela pensou há pouco, já abre o cérebro ao ouvir o nome, enquanto a pessoa ainda fala.
-    /// Senão espera: "Aura, volume em quarenta" não precisa ocupar a placa.
-    /// </summary>
+    /// <summary>Aberto só porque ouviu o nome, e não usado, sai em até um minuto; no meio de uma conversa, fica o tempo combinado.</summary>
+    internal static TimeSpan Stays(TimeSpan idle, TimeSpan sinceUse) => sinceUse <= Recent || idle < Unused ? idle : Unused;
+    /// <summary>Ao ouvir o nome, já abre o cérebro, enquanto a pessoa ainda fala. Com algo em tela cheia, só se ela pensou há pouco: "volume em quarenta" não atrapalha o jogo.</summary>
+    internal static bool Opens(FullScreen now, TimeSpan sinceUse) => now == FullScreen.None || sinceUse <= Recent;
+    private static readonly TimeSpan Recent = TimeSpan.FromMinutes(10), Unused = TimeSpan.FromMinutes(1); private readonly Func<FullScreen>? _screen;
+
     bool IMind.Ready => _store.Installed && _store.Progress is null;
 
     public void Woken()
     {
-        if (_clock.GetUtcNow() - _lastUse > TimeSpan.FromMinutes(10) || Loaded || !_store.Installed || _store.Progress is not null) return;
+        if (Loaded || !_store.Installed || _store.Progress is not null || !Opens(_screen?.Invoke() ?? FullScreen.None, _clock.GetUtcNow() - _lastUse)) return;
         _ = Task.Run(async () => { try { await Ready(); } catch (Exception e) { _log("Cérebro não abriu antes da hora: " + e.Message); } });
     }
 

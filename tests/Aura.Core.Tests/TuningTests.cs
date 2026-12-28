@@ -38,7 +38,7 @@ public sealed class TuningTests
     [Fact]
     public async Task NewRateGoesBackAloneWithoutAnAnswer()
     {
-        var t = Tools(0.1); await Run(t, "pc.number", ("item", "refresh"), ("number", 999d)); Assert.Equal("144", _pc.Now["refresh"]);
+        var t = Tools(0.6); await Run(t, "pc.number", ("item", "refresh"), ("number", 999d)); Assert.Equal("144", _pc.Now["refresh"]);
         for (var i = 0; i < 100 && _told.Count == 0; i++) await Task.Delay(20); Assert.Equal(("60", 60), (_pc.Now["refresh"], _pc.Kept)); Assert.Single(_told); Assert.False((await Run(t, "pc.keep")).Ok);
     }
 

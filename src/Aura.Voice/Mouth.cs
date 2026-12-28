@@ -18,11 +18,22 @@ public sealed class Mouth(ISpeaker speaker, ModelStore store, string soundFolder
 
     public async Task SpeakAsync(string text, string language, Action<TimeSpan> started, CancellationToken cancellation)
     {
-        var (samples, rate) = await SynthesizeAsync(text, language, cancellation);
+        var (samples, rate) = await ReadyAsync(text, language, cancellation) ?? await SynthesizeAsync(text, language, cancellation);
         if (samples.Length == 0) return;
         started(TimeSpan.FromSeconds((double)samples.Length / rate));
         try { await speaker.PlayAsync(samples, rate, level, cancellation); }
         finally { level(0); }
+    }
+
+    private (string Text, string Language, int Style, bool Private, Task<(float[] Samples, int Rate)> Sound)? _next;
+    public void Prepare(string text, string language, CancellationToken cancellation) => _next = (text, language, _style, Private, SynthesizeAsync(text, language, cancellation));
+
+    /// <summary>O som feito antes da hora, se ainda for este texto, com a mesma voz e o mesmo cuidado com o que é particular.</summary>
+    private async Task<(float[] Samples, int Rate)?> ReadyAsync(string text, string language, CancellationToken cancellation)
+    {
+        if (_next is not { } n) return null;
+        _next = null; if ((n.Text, n.Language, n.Style, n.Private) != (text, language, _style, Private)) return null;
+        try { return await n.Sound.WaitAsync(cancellation); } catch (Exception) when (!cancellation.IsCancellationRequested) { return null; }
     }
 
     internal async Task<(float[] Samples, int Rate)> SynthesizeAsync(string text, string language, CancellationToken cancellation)

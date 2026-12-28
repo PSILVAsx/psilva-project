@@ -59,6 +59,12 @@ public sealed class StoreTests : IDisposable
         brain.Woken(); Assert.False(brain.Loaded); Assert.Empty(server.Starts);
     }
 
+    [Theory, InlineData(FullScreen.None, 600, true, 1), InlineData(FullScreen.None, 2, true, 5), InlineData(FullScreen.Game, 600, false, 1), InlineData(FullScreen.Game, 2, true, 5)]
+    public void HearingTheNameOpensItAndUnusedItLeavesSoon(FullScreen screen, int minutesSinceUse, bool opens, int stays)
+    {
+        var since = TimeSpan.FromMinutes(minutesSinceUse); Assert.Equal(opens, LocalBrain.Opens(screen, since)); Assert.Equal(TimeSpan.FromMinutes(stays), LocalBrain.Stays(TimeSpan.FromMinutes(5), since));
+    }
+
     [Fact]
     public void WithoutRoomOnTheGraphicsCardItOpensOnTheProcessor()
     {
