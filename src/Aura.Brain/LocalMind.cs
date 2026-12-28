@@ -138,7 +138,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             {
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
                 var deep = Request(heard, usable, deep: true); var solved = ""; var numbers = Said.Reminder(heard.Text);
-                if (Able.Counts(heard.Text))
+                if (Able.Weighs(heard.Text))
                 {
                     async Task<string> Mount(string doubt) => await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = Sums.Schema, MaxTokens = 700 }, null, flow.Token);
                     var first = await Mount(""); solved = Sums.Solve(first);

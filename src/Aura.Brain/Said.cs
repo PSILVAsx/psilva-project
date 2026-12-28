@@ -37,6 +37,8 @@ internal static partial class Said
             {
                 var at = i + 2; if (Whole(words, ref at) is { } cents and > 0 and < 100 && (at >= words.Count || words[at].Value.StartsWith("centavo", StringComparison.OrdinalIgnoreCase) || Bond().IsMatch(words[at].Value) || text[(words[at - 1].Index + words[at - 1].Length)..words[at].Index].Trim().Length > 0)) { n += cents / 100; i = at; }
             }
+            // "Noventa centavos" é 0,90: sem isto, dividir pelo preço em reais dava cem vezes mais.
+            if (i < words.Count && words[i].Value.ToLowerInvariant() is "centavo" or "centavos" && n is > 0 and < 100 && n == Math.Floor(n) && i - start <= 3) { all.Add((text[words[start].Index..(words[i].Index + words[i].Length)], n / 100)); i++; continue; }
             var next = i < words.Count ? words[i].Value : ""; if (i == start + 1 && words[start].Value.ToLowerInvariant() is "um" or "uma" && next is not "por") continue;
             var end = words[i - 1]; all.Add((text[words[start].Index..(end.Index + end.Length)], n));
         }

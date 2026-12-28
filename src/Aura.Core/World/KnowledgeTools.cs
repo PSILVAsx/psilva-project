@@ -80,20 +80,23 @@ public static class Calculator
         at++; var e = Power(s, ref at, depth + 1); var r = Math.Pow((double)v, (double)e);
         return double.IsFinite(r) ? e == Math.Floor(e) && Math.Abs(e) <= 200 && Math.Abs(r) < 1e20 ? Whole(v, (int)e) : (decimal)r : throw new OverflowException();
     }
-    private static readonly (string Name, bool Two, Func<decimal, decimal, decimal> Does)[] Named =
+    private static decimal Root(IReadOnlyList<decimal> a) => a.Count == 1 && a[0] >= 0 ? (decimal)Math.Sqrt((double)a[0]) : throw new FormatException();
+    /// <summary>Com uma lista depois do valor, "ceil" é o primeiro da lista que serve: o disjuntor que existe para vender, e não 34,1.</summary>
+    private static readonly (string Name, Func<IReadOnlyList<decimal>, decimal> Does)[] Named =
     [
-        ("sqrt", false, (a, _) => a < 0 ? throw new FormatException() : (decimal)Math.Sqrt((double)a)), ("raiz", false, (a, _) => a < 0 ? throw new FormatException() : (decimal)Math.Sqrt((double)a)), ("ceil", false, (a, _) => Math.Ceiling(a)), ("max", true, Math.Max), ("min", true, Math.Min),
+        ("sqrt", Root), ("raiz", Root), ("ceil", a => a.Count == 1 ? Math.Ceiling(a[0]) : a.Skip(1).Where(v => v >= a[0]) is var fits && fits.Any() ? fits.Min() : throw new FormatException()),
+        ("max", a => a.Count > 1 ? a.Max() : throw new FormatException()), ("min", a => a.Count > 1 ? a.Min() : throw new FormatException()),
     ];
     private static decimal Whole(decimal v, int e) { var r = 1m; for (var i = 0; i < Math.Abs(e); i++) r *= v; return e < 0 ? 1 / r : r; }
     private static decimal Atom(string s, ref int at, int depth)
     {
         if (at < s.Length && s[at] == '(') { at++; var v = Sum(s, ref at, depth + 1); if (at >= s.Length || s[at++] != ')') throw new FormatException(); return v; }
         // O cérebro às vezes escreve a raiz e o maior de dois por nome.
-        foreach (var (name, two, does) in Named)
+        foreach (var (name, does) in Named)
             if (string.CompareOrdinal(s, at, name + "(", 0, name.Length + 1) == 0)
             {
-                at += name.Length + 1; var a = Sum(s, ref at, depth + 1); var b = 0m; if (two) { if (at >= s.Length || s[at++] != ';') throw new FormatException(); b = Sum(s, ref at, depth + 1); }
-                if (at >= s.Length || s[at++] != ')') throw new FormatException(); return does(a, b);
+                at += name.Length + 1; var all = new List<decimal> { Sum(s, ref at, depth + 1) }; while (at < s.Length && s[at] == ';') { at++; all.Add(Sum(s, ref at, depth + 1)); }
+                if (at >= s.Length || s[at++] != ')') throw new FormatException(); return does(all);
             }
         var from = at; while (at < s.Length && (char.IsAsciiDigit(s[at]) || s[at] == '.')) at++;
         return decimal.Parse(s[from..at], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);

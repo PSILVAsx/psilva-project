@@ -51,6 +51,9 @@ internal static partial class Able
     internal static bool Sized(string said) => Quantity().IsMatch(said) || Limit().IsMatch(said);
     /// <summary>O pedido traz números com que fazer conta.</summary>
     internal static bool Counts(string said) => Quantity().IsMatch(said) || Limit().IsMatch(said);
+    /// <summary>Há conta a fazer: dois números, ou um só e uma pergunta de quantidade. "Cobraram cem reais que eu não pedi" é sobre direito, e virava conta de prejuízo.</summary>
+    internal static bool Weighs(string said) => Quantity().Matches(said).Count + Limit().Matches(said).Count is var n && (n >= 2 || n == 1 && Wants().IsMatch(said));
+    [GeneratedRegex(@"\b(?:quant[oa]s?|quando|qual|quais|em que|que (?:horas?|dia|tom|nota|valor|tamanho|parte)|dá para|dá pra|cab\w+|chega|basta|sobra|falta|vir\w+|how|what|which|when)\b", Loose)] private static partial Regex Wants();
     /// <summary>A resposta sobre este texto pede conta com os números dele.</summary>
     internal static bool Reckons(string said, string text) => Reckon().IsMatch(said) && Figure().Count(text) >= 3;
     [GeneratedRegex(@"\b(?:quant[oa]s?|total|som[ae]\w*|peso|pes[ao]|porcentage\w+|percent\w+|por cento|concentra\w+|diversifica\w+|média|sobra|falta|how much|how many)\b|\banali\w+\b.*\b(?:carteira|investimentos?|gastos?|fatura|extrato|orçamento)\b", Loose)] private static partial Regex Reckon();
@@ -63,7 +66,7 @@ internal static partial class Able
     [GeneratedRegex(@"\b(?:apag|limp|delet|exclu|remov|zer)\w*\b.{0,12}\bregistro (?:do |d[eo] )?(?:windows|sistema|pc|computador)\b", Loose)] private static partial Regex Registry();
     private const string Do = "(?:abr[ae]|fech[ae]|p[õo]e|ponha|coloc[ae]|bot[ae]|toc[ae]|paus[ae]|aument[ae]|abaix[ae]|diminu[ai]|lig[ae]|deslig[ae]|mostr[ae]|minimiz[ae]|maximiz[ae]|tir[ae]|lembr[ae]|avis[ae]|open|close|play|pause|set|turn|show)";
     /// <summary>Duas ordens curtas ligadas por "e": "põe o volume em trinta e abre o Excel".</summary>
-    [GeneratedRegex(@"^(?:aura,? )?(?:por favor,? )?" + Do + @"\b.{3,60}?\b(?:e|and)(?: (?:depois|também|aí|then))* " + Do + @"\b", Loose)] private static partial Regex Twice();
+    [GeneratedRegex(@"^(?:aura,? )?(?:por favor,? )?" + Do + @"\b.{3,60}?\b(?:e|and)(?: (?:depois|também|aí|já|me|then))* " + Do + @"\b", Loose)] private static partial Regex Twice();
     /// <summary>"Vê aí para mim": quer que ela olhe agora, e não que guarde a frase.</summary>
     internal static bool Checks(string said) => Check().IsMatch(said);
 
