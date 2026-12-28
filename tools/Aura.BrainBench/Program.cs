@@ -104,7 +104,8 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 // OBS e gravação, do jeito que se fala. As três últimas não são com o OBS.
 (string Said, string Want)[] studio =
 [
-    ("deixa meu OBS pronto pra eu fazer live na Twitch", "obs.setup:twitch"), ("quero gravar gameplay em alta qualidade, arruma o OBS pra mim", "obs.setup:best"), ("configura o OBS bem leve porque meu jogo está engasgando", "obs.setup:light"), ("não gostei, deixa o OBS como estava antes", "obs.restore"),
+    ("deixa meu OBS pronto pra eu fazer live na Twitch", "obs.setup:live.*twitch"), ("quero gravar gameplay em alta qualidade, arruma o OBS pra mim", "obs.setup:record.*best"), ("configura o OBS bem leve porque meu jogo está engasgando", "obs.setup:light"), ("não gostei, deixa o OBS como estava antes", "obs.restore"),
+    ("quero fazer live no YouTube sem perder FPS no jogo", "obs.setup:live.*youtube.*light"), ("vou gravar uns vídeos pro meu canal, deixa o OBS com a melhor imagem que der", "obs.setup:record.*best"), ("minha internet manda dez mega, prepara o OBS pra transmitir", "obs.setup:live.* 10"), ("abri o jogo, vê se o OBS aguenta gravar sem travar", "obs.test"),
     ("começa a gravar minha tela aí", "obs.record:start"), ("dá uma pausa na gravação", "obs.record:pause"), ("nossa que jogada, guarda esse lance", "obs.record:clip"), ("bora entrar ao vivo", "obs.live:start"), ("acabou a live, pode desligar a transmissão", "obs.live:stop"),
     ("muda pra cena da tela no OBS", "obs.scene:[Tt]ela"), ("meu microfone está com muito chiado na gravação", "obs.sound:clean"), ("corta meu microfone na live um instante", "obs.sound:mute"), ("minha live está travando, descobre o motivo", "obs.check|look"),
     ("o que é bitrate", "answer|web.lookup"), ("abre o OBS", "programs.open"), ("aumenta o volume do computador", "volume.change|volume.set"),

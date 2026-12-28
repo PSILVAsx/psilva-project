@@ -11,6 +11,10 @@ Diga "conecta o OBS". A janela mostra os passos: no OBS, menu **Ferramentas → 
 | Você diz | Ela faz |
 |---|---|
 | "Configura o meu OBS", "deixa o OBS pronto pra live na Twitch", "configura bem leve" | Escolhe imagem, quadros, codificador e bitrate para a sua placa; cria as cenas Jogo e Tela; põe som e microfone com três filtros de voz |
+| "Configura o OBS para live" | Nunca abaixo de 1080p a 60 quadros. Twitch em 6000 kbps, YouTube em 12000 |
+| "Configura o OBS para gravar vídeos" | Qualidade máxima; em "a melhor imagem", no tamanho da sua tela, até 1440p |
+| "Configura o OBS sem perder FPS" | Continua em 1080p a 60, com o codificador da placa no ajuste rápido e sem trabalho extra |
+| "Testa o OBS" (com o jogo aberto) | Grava 8 segundos, mede os quadros perdidos e ajusta um degrau por vez. Apaga o vídeo do teste |
 | "Volta o meu OBS como era" | Retorna ao perfil e às cenas que você tinha |
 | "Grava a tela", "pausa a gravação", "para a gravação da tela" | Controla a gravação e diz onde o arquivo ficou |
 | "Salva o clipe" | Guarda os últimos 30 segundos |
@@ -25,8 +29,11 @@ Diga "conecta o OBS". A janela mostra os passos: no OBS, menu **Ferramentas → 
 | Como ela mexe | Controle remoto oficial do OBS (obs-websocket 5, já vem no OBS 28 ou mais novo), só neste computador | Não usa cursor nem teclado, e o OBS responde se deu certo |
 | Onde ela mexe | Em um perfil e uma coleção de cenas novos, chamados AURA | O que você já tinha não é alterado |
 | Quem escolhe os números | Regras no código, e não o cérebro | Um número inventado estraga uma gravação inteira |
-| Codificador | O da placa de vídeo (NVENC na NVIDIA); sem placa, processador em 720p a 30 quadros | Quase não tira desempenho do jogo |
-| Bitrate | Twitch: até 6000 kbps. YouTube em 1080p60: 9000 kbps | A Twitch recomenda até 6 Mbps; o resto depende da sua internet de envio |
+| Live | Piso de 1080p a 60 quadros, pedido em 28/12/2026 | Se o jogo ou a internet não aguentam, ela avisa o que mudar em vez de piorar a imagem |
+| Codificador | O da placa de vídeo (NVENC na NVIDIA); sem placa, gravação pelo processador em 720p a 30 | Quase não tira desempenho do jogo |
+| Ajuste automático | Na gravação: ajuste rápido, depois 720p, depois 30 quadros. Na live: só o ajuste rápido. Se nada ajuda, volta ao que era | Nenhuma tabela sabe quanto o seu jogo pesa; a medição sabe |
+| Falta de placa de vídeo | Limitar os FPS do jogo, baixar um pouco o gráfico, abrir o OBS como administrador | É o que o guia do próprio OBS recomenda |
+| Bitrate | Twitch: 6000 kbps. YouTube em 1080p60: 12000 kbps. Se você disser a sua internet de envio, um quarto dela fica de folga | A Twitch recomenda até 6 Mbps; o YouTube, 12 em H.264 |
 | Conta da Twitch ou do YouTube | Ela não vê nem mexe. Você entra pelo próprio OBS | A chave de transmissão é como uma senha |
 | Durante gravação ou live | Recusa mudar a configuração | Cortaria a gravação |
 

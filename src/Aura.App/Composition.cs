@@ -88,7 +88,11 @@ public sealed class Composition : IDisposable
         var studio = new ObsTools(WorkKeys.Obs, (k, ct) => ObsLink.OpenAsync(k.Password, k.Port, ct), () => shell.Connect("obs"), async ct =>
         {
             var found = NameMatcher.Rank("obs studio", await programs.ListAsync(ct), p => p.Name); if (found.Count == 0) return false; programs.Open(found[0].Item); return true;
-        }, async ct => (await probe.SnapshotAsync(ct)).GpuName);
+        }, async ct => (await probe.SnapshotAsync(ct)).GpuName, discard: file =>
+        {
+            // Só o vídeo que o teste acabou de criar.
+            try { var f = new FileInfo(file); if (f.Exists && f.Extension is ".mp4" or ".mkv" && DateTime.UtcNow - f.CreationTimeUtc < TimeSpan.FromMinutes(1)) f.Delete(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write("O vídeo de teste ficou na pasta: " + e.Message); }
+        });
         var agenda = new CalendarTools(calendars, () => [.. WorkKeys.Calendars().Select(calendars.Of), .. company.Connected ? new ICalendarSource[] { company } : []], new Explorer(), () => shell.Connect("calendar"), WorkKeys.Delete, clock);
         var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions.Where(d => WorkTools.Offered(d, work!.Connected) && CalendarTools.Offered(d, agenda.Connected) && mail.Offered(d) && studio.Offered(d)), clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now, () => board.Shown ? board.Current : null) { Notice = t => display.Send(new CaptionMessage("notice", t)) }); pen = brain;
         (Brain, Probe) = (brain, probe);

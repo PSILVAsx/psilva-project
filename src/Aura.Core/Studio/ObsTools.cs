@@ -15,7 +15,7 @@ public sealed record ObsKey(string Password, int Port)
 /// Configura e usa o OBS por voz, pelo controle remoto oficial dele: nada de mexer no cursor. A configuração vai para um perfil e uma coleção de cenas
 /// novos, chamados AURA; o que a pessoa já tinha fica intacto, e "volta o meu OBS" desfaz.
 /// </summary>
-public sealed class ObsTools(Func<ObsKey?> key, Func<ObsKey, CancellationToken, Task<IObs>> open, Action connect, Func<CancellationToken, Task<bool>> launch, Func<CancellationToken, Task<string?>> card, TimeSpan? patience = null)
+public sealed class ObsTools(Func<ObsKey?> key, Func<ObsKey, CancellationToken, Task<IObs>> open, Action connect, Func<CancellationToken, Task<bool>> launch, Func<CancellationToken, Task<string?>> card, TimeSpan? patience = null, Action<string>? discard = null)
 {
     internal const string Ours = "AURA"; private const string Game = "Jogo", Screen = "Tela", Mic = "AURA microfone", Desk = "AURA som do PC";
     /// <summary>Sem ligação, o cérebro só vê as duas que abrem a janela: menos opções, resposta mais rápida e certeira.</summary>
@@ -27,9 +27,10 @@ public sealed class ObsTools(Func<ObsKey?> key, Func<ObsKey, CancellationToken, 
         yield return new DelegateTool(new("obs.connect", "conectar a Aura ao OBS Studio, na primeira vez", Risk.Reversible), c => { connect(); return new(true, c.Say("Abri a janela para conectar o OBS. Os passos estão nela.", "I opened the window to connect OBS. The steps are there.")); });
         yield return new DelegateTool(new("obs.setup", "configurar o OBS Studio inteiro, para gravar ou transmitir: qualidade, resolução, codificador, cenas de jogo e tela, câmera e microfone limpo", Risk.Reversible)
         {
-            Parameters = [new("platform", "onde vai transmitir, só se a pessoa disser") { Allowed = ["twitch", "youtube", "other"] }, new("quality", "light para PC fraco ou para não pesar no jogo, best para a melhor imagem") { Allowed = ["light", "balanced", "best"] },
-                new("height", "resolução pedida: 720, 1080, 1440 ou 2160", ParameterKind.Number) { Min = 480, Max = 2160 }, new("fps", "quadros por segundo pedidos", ParameterKind.Number) { Min = 24, Max = 120 }, new("camera", "a pessoa quer aparecer com a câmera", ParameterKind.Flag)], Timeout = TimeSpan.FromSeconds(90),
+            Parameters = [new("purpose", "live é transmitir ao vivo; record é gravar vídeo; both quando ela não diz ou quer os dois") { Required = true, Allowed = ["live", "record", "both"] }, new("platform", "onde vai transmitir, só se a pessoa disser") { Allowed = ["twitch", "youtube", "other"] }, new("quality", "light quando o que importa é não perder FPS no jogo; best quando o que importa é a imagem; balanced quando quer os dois ou não diz") { Allowed = ["light", "balanced", "best"] },
+                new("height", "resolução pedida: 720, 1080, 1440 ou 2160", ParameterKind.Number) { Min = 480, Max = 2160 }, new("fps", "quadros por segundo pedidos", ParameterKind.Number) { Min = 24, Max = 120 }, new("upload", "internet de envio em mega, só se a pessoa disser", ParameterKind.Number) { Min = 1, Max = 1000 }, new("camera", "a pessoa quer aparecer com a câmera", ParameterKind.Flag)], Timeout = TimeSpan.FromSeconds(90),
         }, (c, ct) => With(c, ct, SetupAsync));
+        yield return new DelegateTool(new("obs.test", "testar o OBS com o jogo aberto: grava uns segundos, mede quadros perdidos e ajusta sozinha até parar de travar", Risk.Reversible) { Timeout = TimeSpan.FromSeconds(120) }, (c, ct) => With(c, ct, TestAsync));
         yield return new DelegateTool(new("obs.restore", "voltar o OBS para a configuração que a pessoa tinha antes da Aura", Risk.Reversible) { Timeout = TimeSpan.FromSeconds(40) }, (c, ct) => With(c, ct, RestoreAsync));
         yield return new DelegateTool(new("obs.record", "gravar a tela ou o jogo com o OBS: começar, parar, pausar, continuar, ou guardar a jogada que acabou de acontecer (clip: os últimos 30 segundos)", Risk.Reversible)
         { Parameters = [new("action", "o que fazer") { Required = true, Allowed = ["start", "stop", "pause", "resume", "clip"] }], Timeout = TimeSpan.FromSeconds(60) }, (c, ct) => With(c, ct, RecordAsync));
@@ -85,12 +86,11 @@ public sealed class ObsTools(Func<ObsKey?> key, Func<ObsKey, CancellationToken, 
         await Enter(o, "Profile", Names(profiles["profiles"]), was, ct);
         var v = await o.AskAsync("GetVideoSettings", null, ct); int W = (int)Number(v["baseWidth"]), H = (int)Number(v["baseHeight"]);
         var quality = c.Text("quality") switch { "light" => ObsQuality.Light, "best" => ObsQuality.Best, _ => ObsQuality.Balanced };
-        var plan = ObsPlan.For(W, H, await card(ct), quality, c.Text("platform") ?? "twitch", (int?)c.Number("height"), (int?)c.Number("fps"), o.Version);
-        foreach (var (category, name, value) in plan.Parameters()) await o.AskAsync("SetProfileParameter", new() { ["parameterCategory"] = category, ["parameterName"] = name, ["parameterValue"] = value }, ct);
-        await o.AskAsync("SetVideoSettings", new() { ["fpsNumerator"] = plan.Fps, ["fpsDenominator"] = 1, ["baseWidth"] = W, ["baseHeight"] = H, ["outputWidth"] = plan.Width, ["outputHeight"] = plan.Height }, ct);
+        var purpose = c.Text("purpose") ?? "both"; var plan = ObsPlan.For(W, H, await card(ct), quality, purpose, c.Text("platform") ?? "twitch", (int?)c.Number("height"), (int?)c.Number("fps"), c.Number("upload"), o.Version);
+        await Write(o, plan.Parameters(), ct); await Size(o, plan, W, H, ct);
         if (fresh && folder.Length > 0) await o.AskAsync("SetProfileParameter", new() { ["parameterCategory"] = "SimpleOutput", ["parameterName"] = "FilePath", ["parameterValue"] = folder }, ct);            // as gravações continuam indo para onde iam
         // O codificador só é trocado quando o perfil é carregado de novo.
-        if ((Names(profiles["profiles"]).FirstOrDefault(p => p != Ours) ?? was) is { Length: > 0 } other && other != Ours) { await o.AskAsync("SetCurrentProfile", new() { ["profileName"] = other }, ct); await o.AskAsync("SetCurrentProfile", new() { ["profileName"] = Ours }, ct); }
+        await Reload(o, Names(profiles["profiles"]).FirstOrDefault(p => p != Ours) ?? was, ct); _plan = plan;
 
         var collections = await o.AskAsync("GetSceneCollectionList", null, ct); var empty = !Names(collections["sceneCollections"]).Contains(Ours); await Enter(o, "SceneCollection", Names(collections["sceneCollections"]), Text(collections["currentSceneCollectionName"]), ct);
         var kinds = Names((await o.AskAsync("GetInputKindList", null, ct))["inputKinds"]); var missing = new List<string>();
@@ -106,18 +106,76 @@ public sealed class ObsTools(Func<ObsKey?> key, Func<ObsKey, CancellationToken, 
 
         var chip = plan.Encoder switch { "nvenc" => c.Say("na placa NVIDIA", "on the NVIDIA card"), "amd" => c.Say("na placa AMD", "on the AMD card"), "qsv" => c.Say("no vídeo Intel", "on Intel graphics"), _ => c.Say("no processador", "on the processor") };
         var speech = c.Say($"OBS configurado: {plan.Height}p a {plan.Fps} quadros, codificando {chip}, com as cenas Jogo e Tela{(clean ? " e o microfone sem ruído" : "")}. ", $"OBS is set: {plan.Height}p at {plan.Fps} frames, encoding {chip}, with the scenes Jogo and Tela{(clean ? " and a clean microphone" : "")}. ")
-            + (missing.Count > 0 ? c.Say($"Não consegui pôr {string.Join(" nem ", missing)}. ", $"I couldn't add {string.Join(" or ", missing)}. ") : "") + c.Say("O que você já tinha ficou guardado. Quer fazer uma gravação de teste?", "What you already had is kept. Want to do a test recording?");
+            + (missing.Count > 0 ? c.Say($"Não consegui pôr {string.Join(" nem ", missing)}. ", $"I couldn't add {string.Join(" or ", missing)}. ") : "") + (plan.Live && c.Number("upload") is { } up && up < plan.UploadMbps ? c.Say($"Para 1080p a 60 sem falhas, a internet de envio devia ter {plan.UploadMbps} mega, e você disse {up:0.#}: use cabo ou fale com o provedor. ", $"For steady 1080p60 your upload should be {plan.UploadMbps} megabits, and you said {up:0.#}: use a cable or talk to your provider. ") : "")
+            + (plan.Live && plan.Encoder == "x264" ? c.Say("Sem codificador na placa de vídeo, 1080p a 60 vai pesar no processador. ", "Without a hardware encoder, 1080p60 will be heavy on the processor. ") : "") + c.Say("O que você já tinha ficou guardado. Com o jogo aberto, diga: testa o OBS. Eu meço e ajusto se perder quadros.", "What you already had is kept. With the game open, say: test OBS. I'll measure and adjust if frames drop.");
         Row R(string pt, string en, string value, string? detail = null) => new(c.Say(pt, en), value, detail);
         return new(true, speech)
         {
             Panel = new("obs", "OBS", [new RowsBlock([
                 R("Imagem", "Picture", $"{plan.Width}×{plan.Height}, {plan.Fps} fps"), R("Codificador", "Encoder", plan.Encoder switch { "nvenc" => "NVIDIA NVENC", "amd" => "AMD", "qsv" => "Intel", _ => "x264" }, plan.Encoder == "x264" ? c.Say("pesa no processador", "heavy on the processor") : c.Say("quase não pesa no jogo", "barely affects the game")),
-                R("Gravação", "Recording", plan.RecQuality switch { "HQ" => c.Say("qualidade máxima", "top quality"), "Small" => c.Say("alta qualidade", "high quality"), _ => c.Say("leve", "light") }, plan.RecFormat == "mkv" ? "MKV" : c.Say("MP4 que não se perde se cair a luz", "MP4 that survives a crash")),
-                R("Transmissão", "Streaming", $"{plan.StreamKbps} kbps", c.Say($"pede {plan.UploadMbps} Mbps de envio", $"needs {plan.UploadMbps} Mbps upload")),
-                .. plan.RecQuality == "Stream" ? [] : new[] { R("Últimos 30 segundos", "Last 30 seconds", c.Say("pronto", "ready"), c.Say("diga: salva o clipe", "say: save the clip")) }])]),
+                R("Gravação", "Recording", plan.RecQuality switch { "HQ" => c.Say("qualidade máxima", "top quality"), "Small" => c.Say("alta qualidade", "high quality"), _ => c.Say("a mesma da live", "same as the stream") }, plan.RecFormat == "mkv" ? "MKV" : c.Say("MP4 que não se perde se cair a luz", "MP4 that survives a crash")),
+                .. purpose == "record" ? [] : new[] { R("Transmissão", "Streaming", $"{plan.StreamKbps} kbps", c.Say($"pede {plan.UploadMbps} Mbps de envio", $"needs {plan.UploadMbps} Mbps upload")) },
+                .. plan.Swift ? [] : new[] { R("Últimos 30 segundos", "Last 30 seconds", c.Say("pronto", "ready"), c.Say("diga: salva o clipe", "say: save the clip")) }])]),
             Recall = speech + $" Bitrate {plan.StreamKbps} kbps, gravação {plan.RecQuality} em {plan.RecFormat}, pasta {folder}.",
         };
     }
+
+    /// <summary>O último plano, para o teste saber de onde partir.</summary>
+    private ObsPlan? _plan;
+    private static async Task Write(IObs o, IEnumerable<(string Category, string Name, string Value)> all, CancellationToken ct) { foreach (var (category, name, value) in all) await o.AskAsync("SetProfileParameter", new() { ["parameterCategory"] = category, ["parameterName"] = name, ["parameterValue"] = value }, ct); }
+    private static Task Size(IObs o, ObsPlan p, int w, int h, CancellationToken ct) => o.AskAsync("SetVideoSettings", new() { ["fpsNumerator"] = p.Fps, ["fpsDenominator"] = 1, ["baseWidth"] = w, ["baseHeight"] = h, ["outputWidth"] = p.Width, ["outputHeight"] = p.Height }, ct);
+    private static async Task Reload(IObs o, string? other, CancellationToken ct) { if (other is not { Length: > 0 } || other == Ours) return; await o.AskAsync("SetCurrentProfile", new() { ["profileName"] = other }, ct); await o.AskAsync("SetCurrentProfile", new() { ["profileName"] = Ours }, ct); }
+
+    /// <summary>Lê do perfil da Aura o que está valendo, se ela foi reaberta depois de configurar.</summary>
+    private static async Task<ObsPlan> Current(IObs o, JsonObject v, CancellationToken ct)
+    {
+        async Task<string> P(string name, string category = "SimpleOutput") => Text((await o.AskAsync("GetProfileParameter", new() { ["parameterCategory"] = category, ["parameterName"] = name }, ct))["parameterValue"]);
+        return new((int)Number(v["outputWidth"]), (int)Number(v["outputHeight"]), (int)Math.Round(Number(v["fpsNumerator"]) / Math.Max(1, Number(v["fpsDenominator"]))), await P("RecEncoder"), int.TryParse(await P("VBitrate"), out var k) ? k : 6000, await P("RecQuality"), await P("RecFormat2"), "twitch", await P("NVENCPreset2") == "p3", await P("Purpose", ObsPlan.Own) != "record");
+    }
+
+    /// <summary>
+    /// Nenhuma tabela sabe quanto o jogo da pessoa pesa: aqui ela mede. Grava alguns segundos, compara os contadores do OBS, e baixa um degrau
+    /// de cada vez enquanto se perde quadro. Só mexe no perfil da Aura; no da pessoa, mede e aconselha.
+    /// </summary>
+    private async Task<ToolResult> TestAsync(IObs o, ToolContext c, CancellationToken ct)
+    {
+        await Idle(o, c, ct); var profiles = await o.AskAsync("GetProfileList", null, ct); var ours = Text(profiles["currentProfileName"]) == Ours; var other = Names(profiles["profiles"]).FirstOrDefault(p => p != Ours);
+        var v = await o.AskAsync("GetVideoSettings", null, ct); int W = (int)Number(v["baseWidth"]), H = (int)Number(v["baseHeight"]); var plan = ours ? _plan is { } known && known.Height == (int)Number(v["outputHeight"]) ? known : await Current(o, v, ct) : null; var first = plan; var steps = new List<string>();
+        while (true)
+        {
+            var (render, encode) = await MeasureAsync(o, c, ct); var bad = render > 1 || encode > 1; var h = new ObsHealth(render, encode, 0, 0, double.MaxValue, false, true);
+            var lighter = bad && steps.Count < 4 ? plan?.Lighter(encode > 1) : null;
+            if (lighter is null)
+            {
+                // Baixou tudo e não adiantou: imagem pior sem ganho nenhum não fica.
+                var back = bad && steps.Count > 0; if (back) { plan = first; await Write(o, plan!.Weight(), ct); await Size(o, plan, W, H, ct); await Reload(o, other, ct); }
+                if (plan is not null) _plan = plan; var now = plan is null ? "" : c.Say($"{plan.Height}p a {plan.Fps} quadros", $"{plan.Height}p at {plan.Fps} frames");
+                var speech = !bad ? steps.Count == 0 ? c.Say("Testei: nenhum quadro perdido na gravação.", "Tested: no frames lost in the recording.") + (now.Length > 0 ? c.Say($" Fica em {now}.", $" Staying at {now}.") : "") : c.Say($"Estava perdendo quadros. Ajustei até parar: {now}.", $"It was dropping frames. I adjusted until it stopped: {now}.") : (back ? c.Say($"Tentei deixar mais leve e não resolveu, então voltei para {now}. ", $"I tried lighter settings and it didn't help, so I went back to {now}. ") : "") + (plan is { Live: true } ? c.Say("A live fica em 1080p a 60, como você quer; o que muda agora é o jogo. ", "The stream stays at 1080p60, as you want; what has to change is the game. ") : "") + h.Verdict(c.Language);
+                Row R(string pt, string en, double share) => new(c.Say(pt, en), $"{share:0.#}%", null, share > 1 ? "warn" : null);
+                return new(!bad, speech) { Recall = speech + " " + string.Join("; ", steps), Panel = new("obs", "OBS", [new RowsBlock([R("Atraso na placa de vídeo", "Late on the graphics card", render), R("Pulados pelo codificador", "Skipped by the encoder", encode), .. plan is null ? [] : new[] { new Row(c.Say("Imagem", "Picture"), now, first != plan ? c.Say($"antes: {first!.Height}p a {first.Fps}", $"before: {first!.Height}p at {first.Fps}") : null) }])]) };
+            }
+            steps.Add($"{lighter.Height}p{lighter.Fps}{(lighter.Swift ? " rápido" : "")}: placa {render:0.#}%, codificador {encode:0.#}%"); plan = lighter; await Write(o, plan.Weight(), ct); await Size(o, plan, W, H, ct); await Reload(o, other, ct);
+        }
+    }
+
+    private async Task<(double Render, double Encode)> MeasureAsync(IObs o, ToolContext c, CancellationToken ct)
+    {
+        await o.AskAsync("StartRecord", null, ct); await Task.Delay(Pace(2), ct); var file = ""; JsonObject a, b;            // o começo de toda gravação perde alguns quadros
+        try
+        {
+            if (!Flag((await o.AskAsync("GetRecordStatus", null, ct))["outputActive"])) throw new HaltException(new(false, c.Say("O OBS não começou a gravar o teste. Costuma ser a pasta de gravação ou o codificador; diga: configura o meu OBS.", "OBS didn't start the test recording. It's usually the recording folder or the encoder; say: set up my OBS.")));
+            a = await o.AskAsync("GetStats", null, ct); await Task.Delay(Pace(8), ct); b = await o.AskAsync("GetStats", null, ct);
+        }
+        finally
+        {
+            // Mesmo interrompido, o teste não pode ficar gravando.
+            using var end = new CancellationTokenSource(TimeSpan.FromSeconds(8)); try { file = Text((await o.AskAsync("StopRecord", null, end.Token))["outputPath"]); for (var i = 0; i < 25 && Flag((await o.AskAsync("GetRecordStatus", null, end.Token))["outputActive"]); i++) await Task.Delay(Pace(0.2), end.Token); } catch (Exception e) when (e is ObsException or OperationCanceledException) { }
+        }
+        if (file.Length > 0) discard?.Invoke(file);
+        double Share(string part, string whole) => Number(b[whole]) - Number(a[whole]) is > 0 and var all ? Math.Max(0, (Number(b[part]) - Number(a[part])) / all * 100) : 0;
+        return (Share("renderSkippedFrames", "renderTotalFrames"), Share("outputSkippedFrames", "outputTotalFrames"));
+    }
+    private TimeSpan Pace(double seconds) => patience is { } p && p < TimeSpan.FromSeconds(1) ? p : TimeSpan.FromSeconds(seconds);
 
     private static string? First(string[] kinds, params string[] wanted) => wanted.FirstOrDefault(kinds.Contains);
 
