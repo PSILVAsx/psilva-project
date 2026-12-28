@@ -14,13 +14,14 @@ namespace Aura.Brain;
 public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWriter, IDrafter, ILanguageModel, IDisposable
 {
     private readonly BrainStore _store; private readonly OnDemand<LlamaServer> _server; private readonly LocalMind _mind; private readonly Action<string> _log;
-    private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full;
+    private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full; private readonly Action? _connectGroq;
     /// <summary>Avisa na tela o andamento do download. Vazio limpa.</summary>
     public Action<string>? Notice { get; set; }
 
-    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null, Func<FullScreen>? screen = null, Func<Diagram?>? onScreen = null)
+    public LocalBrain(BrainStore store, Func<IEnumerable<ToolDefinition>> tools, TimeProvider clock, TimeSpan idle, int threads, int gpuLayers, Action<string> log, Action<Process>? adopt = null, Func<string, string>? knowledge = null, Action<int>? keepLayers = null, Func<FullScreen>? screen = null, Func<Diagram?>? onScreen = null, Groq? groq = null, Action? connectGroq = null)
     {
-        (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge, onScreen);
+        _connectGroq = connectGroq;
+        (_store, _log, _layers, _keepLayers, _clock) = (store, log, gpuLayers, keepLayers, clock); _mind = new(this, tools, clock, knowledge, onScreen, groq);
         _server = new(() => { var watch = Stopwatch.StartNew(); var now = screen?.Invoke() ?? FullScreen.None; var free = _layers < 0 && now != FullScreen.Game ? Graphics.FreeMegabytes(store.ProgramPath) : null; var plan = Graphics.Plan(_layers, now, free); var s = WithOrWithoutGpu(plan, layers => LlamaServer.Start(store.ProgramPath, store.ModelPath, threads, layers, TimeSpan.FromMinutes(2), adopt), log); log($"Cérebro aberto em {watch.Elapsed.TotalSeconds:0.0} s, {s.Layers} camadas na placa{(free is null ? "" : $", {free} MB livres antes")}"); return s; }, idle);
         if (screen is not null) _watch = new(_ => StepAside(screen()), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
     }
@@ -152,6 +153,7 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
                 return Task.FromResult(new ToolResult(true, c.Say("Baixando. Pode continuar usando o computador; o andamento aparece na tela.", "Downloading. You can keep using the computer; progress is on screen.")));
             })));
         });
+        if (_connectGroq is { } connect) yield return new DelegateTool(new("groq.connect", "ligar ou desligar a ajuda do Groq pela internet", Risk.Reversible), c => { connect(); return new(true, c.Say("Abri a janela do Groq. É só colar a chave.", "I opened the Groq window. Just paste the key.")); });
         yield return new DelegateTool(new("brain.mode", "trocar entre o modo automático, o rápido e o leve do cérebro", Risk.Reversible)
         { Parameters = [new("mode", "o modo") { Required = true, Allowed = ["auto", "fast", "light"] }], Timeout = TimeSpan.FromMinutes(4) }, async (c, ct) =>
         {

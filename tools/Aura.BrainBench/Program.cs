@@ -140,7 +140,9 @@ using var store = new AuraDatabase(":memory:"); if (args.ElementAtOrDefault(2) =
 }
 var part = args.ElementAtOrDefault(2) ?? "rota"; var watch = Stopwatch.StartNew();
 using var server = LlamaServer.Start(args[0], args[1], 4, 0, TimeSpan.FromMinutes(2)); Console.WriteLine($"{Path.GetFileName(args[1])}: abriu em {watch.Elapsed.TotalSeconds:0.0} s");
-var probe = new Probe(server); var mind = new LocalMind(probe, () => tools, TimeProvider.System, part == "memoria" ? store.Brief : null); var hits = 0;
+var probe = new Probe(server); var mind = new LocalMind(probe, () => tools, TimeProvider.System, part == "memoria" ? store.Brief : null,
+    // AURA_GROQ=chave: as perguntas difíceis vão ao Groq, para comparar com o cérebro local. Um intervalo entre elas respeita o limite por minuto.
+    groq: Environment.GetEnvironmentVariable("AURA_GROQ") is { Length: > 0 } secret ? new(new HttpClient(new Heard(probe)), () => secret, TimeProvider.System, t => Console.WriteLine("   (" + t + ")")) : null); var hits = 0;
 // Mede o que a pessoa sente: quando sai a primeira frase, e quando tudo termina.
 var first = 0d;
 async Task<Thought> Ask(string said)
@@ -335,6 +337,19 @@ else foreach (var said in part == "pensar" ? [.. deep, "resume isso em uma frase
 /// <summary>Repassa ao motor e guarda o texto cru. Em "rota" não segue para a segunda etapa.</summary>
 // Resposta cortada pelo limite de tamanho não derruba a prova: vale como quem parou para pensar.
 static string Entire(string text) { try { using var _ = System.Text.Json.JsonDocument.Parse(text); return text; } catch (System.Text.Json.JsonException) { Console.WriteLine("      cortada: " + text.ReplaceLineEndings(" ")); return """{"tool":"think"}"""; } }
+
+/// <summary>Anota a resposta do Groq junto com as do cérebro local, para o mesmo corretor.</summary>
+sealed class Heard(Probe probe) : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false })
+{
+    private DateTime _last;
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+    {
+        var watch = Stopwatch.StartNew(); var answer = await base.SendAsync(request, cancellation); var body = await answer.Content.ReadAsStringAsync(cancellation);
+        Console.WriteLine($"   (Groq {(int)answer.StatusCode} em {watch.Elapsed.TotalSeconds:0.0}s, {(_last == default ? 0 : (DateTime.UtcNow - _last).TotalSeconds):0}s depois do anterior{(answer.IsSuccessStatusCode ? "" : ": " + body)})"); _last = DateTime.UtcNow;
+        if (answer.IsSuccessStatusCode && System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() is { } text) probe.All.Add(text);
+        return answer;
+    }
+}
 
 sealed class Probe(LlamaServer server) : ILanguageModel
 {

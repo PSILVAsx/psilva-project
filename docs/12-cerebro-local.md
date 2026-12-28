@@ -141,6 +141,17 @@ O que mudou:
 - **Não relê as instruções.** A lista de ações e as regras são sempre as mesmas. Depois da primeira leitura, ficam prontas em um arquivo de cerca de 200 MB na pasta do motor. Ele só contém as instruções, nada do que você disse, e é apagado por "apaga o cérebro".
 - **Escreve sem enfeite.** Quebras de linha e recuos do formato custavam tempo. O espaço depois dos dois-pontos ficou: sem ele, o modelo errou 3 de 10.
 
+## Ajuda do Groq, opcional
+
+Desligada até você colar uma chave (ícone perto do relógio, **Ajuda do Groq...**, ou diga "conecta o Groq"). O cérebro local continua ouvindo, decidindo e agindo; só a pergunta difícil vai para um modelo maior, na internet, no plano gratuito.
+
+- **O que vai:** o texto da pergunta e a ficha do assunto. **O que nunca vai:** som do microfone, conversa anterior, memória, arquivos, tela, e-mails, agenda e a lista de ações.
+- **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: com o Groq ligado, não diga segredo em uma pergunta.
+- **Só fala:** a resposta de fora não consegue pedir ação nenhuma.
+- **Volta sozinha:** limite do plano, falta de internet, chave recusada ou 20 segundos sem resposta, e quem responde é o cérebro local.
+- **Uma chave só, de uma conta só.** O limite é da conta, e a [política de uso](https://console.groq.com/docs/legal/ai-policy) proíbe registrar várias contas para passar dele. Por isso não há rodízio de contas.
+- A chave fica no cofre do Windows, só vai a `api.groq.com` e nunca aparece no registro.
+
 ## Segurança
 
 - O modelo não executa nada. Ele devolve uma escolha, em formato imposto pelo motor e conferido de novo pela AURA.

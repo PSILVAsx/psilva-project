@@ -44,11 +44,12 @@ jobs:
         with:
           name: prova
           path: prova
+          retention-days: 5
       - uses: actions/upload-artifact@v4
         with:
           name: AURA
           path: AURA
-          retention-days: 30
+          retention-days: 5   # repositório privado tem só 500 MB para isto
       # Abre como uma pessoa abriria, a partir do D:, sem placa de som. Depois do envio, para não levar os dados junto.
       - name: Abrir de verdade
         run: |
