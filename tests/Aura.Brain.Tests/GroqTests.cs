@@ -42,9 +42,24 @@ public class GroqTests
     {
         var clock = new Clock(); var log = ""; var web = new Web(() => { var r = new HttpResponseMessage((HttpStatusCode)429); r.Headers.RetryAfter = new(TimeSpan.FromMinutes(5)); return r; });
         var groq = new Groq(new(web), () => Key, clock, t => log += t); var mind = new LocalMind(new Local(Own, Own, Own), () => Tools, clock, groq: groq);
-        Assert.Equal("Resposta daqui.", await Speech(mind, "o que é um épico")); Assert.False(groq.Ready); Assert.Contains("429", log); Assert.DoesNotContain("gsk_", log);
-        Assert.Equal("Resposta daqui.", await Speech(mind, "o que é um épico")); Assert.Single(web.Sent);
+        Assert.Equal("Resposta daqui.", await Speech(mind, "o que é um épico")); Assert.False(groq.Ready); Assert.Contains("limite", log); Assert.DoesNotContain("gsk_", log);
+        Assert.Equal("Resposta daqui.", await Speech(mind, "o que é um épico")); Assert.Equal(Groq.Minds.Length, web.Sent.Count);
         clock.Now += TimeSpan.FromMinutes(6); Assert.True(groq.Ready);
+    }
+
+    [Fact]
+    public async Task AnotherModelOfTheSameAccountTakesOver()
+    {
+        var first = true; var web = new Web(() => { if (!first) return Said("Do segundo."); first = false; return new((HttpStatusCode)429); }); var groq = new Groq(new(web), () => Key, new Clock(), _ => { });
+        Assert.Equal("Do segundo.", await Speech(new(new Local(Think), () => Tools, new Clock(), groq: groq), "o que é um épico")); Assert.True(groq.Ready);
+        Assert.Contains(Groq.Minds[0], web.Sent[0].Body); Assert.Contains(Groq.Minds[1], web.Sent[1].Body); Assert.Equal(web.Sent[0].Auth, web.Sent[1].Auth);
+    }
+
+    [Fact]
+    public async Task ARefusedKeyIsNotInsistedOn()
+    {
+        var web = new Web(() => new(HttpStatusCode.Unauthorized)); var groq = new Groq(new(web), () => Key, new Clock(), _ => { });
+        Assert.Equal("Resposta daqui.", await Speech(new(new Local(Own), () => Tools, new Clock(), groq: groq), "o que é um épico")); Assert.Single(web.Sent); Assert.False(groq.Ready); groq.Retry(); Assert.True(groq.Ready);
     }
 
     [Fact]

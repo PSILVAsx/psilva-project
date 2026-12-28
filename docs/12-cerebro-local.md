@@ -149,7 +149,8 @@ Desligada até você colar uma chave (ícone perto do relógio, **Ajuda do Groq.
 - **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: com o Groq ligado, não diga segredo em uma pergunta.
 - **Só fala:** a resposta de fora não consegue pedir ação nenhuma.
 - **Volta sozinha:** limite do plano, falta de internet, chave recusada ou 20 segundos sem resposta, e quem responde é o cérebro local.
-- **Uma chave só, de uma conta só.** O limite é da conta, e a [política de uso](https://console.groq.com/docs/legal/ai-policy) proíbe registrar várias contas para passar dele. Por isso não há rodízio de contas.
+- **Uma chave só, de uma conta só.** O limite é da conta, e a [política de uso](https://console.groq.com/docs/legal/ai-policy) proíbe registrar várias contas para passar dele. Por isso não há rodízio de contas, e sim de **modelos**: o plano gratuito dá [100 perguntas por dia e 10 por minuto a cada modelo](https://console.groq.com/docs/rate-limits), e ela usa três, do mais forte para o mais leve. São até 300 perguntas difíceis por dia; as demais ela responde sozinha.
+- O Groq diz que [não guarda as perguntas por padrão](https://console.groq.com/docs/your-data), mas pode registrar por até 30 dias para investigar abuso ou falha. Dá para recusar isso nos controles de dados da conta (Zero Data Retention).
 - A chave fica no cofre do Windows, só vai a `api.groq.com` e nunca aparece no registro.
 
 ## Segurança

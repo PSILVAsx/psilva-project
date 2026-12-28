@@ -15,14 +15,15 @@ namespace Aura.Brain;
 public sealed partial class Groq(HttpClient http, Func<string?> key, TimeProvider clock, Action<string> log)
 {
     public const string Host = "api.groq.com", Source = "Groq, na internet";
-    internal const string Model = "openai/gpt-oss-120b";
+    // O limite gratuito é por modelo (100 perguntas por dia em cada um): esgotou o primeiro, vale o seguinte. Os três garantem o formato pedido.
+    internal static readonly string[] Minds = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
     private static readonly Uri Chat = new($"https://{Host}/openai/v1/chat/completions"), Models = new($"https://{Host}/openai/v1/models");
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20), Longest = TimeSpan.FromHours(6);
-    private DateTimeOffset _rest;
+    private DateTimeOffset _rest; private readonly DateTimeOffset[] _tired = new DateTimeOffset[Minds.Length];
 
     /// <summary>Há chave, e o serviço não pediu para esperar.</summary>
-    public bool Ready => key() is { Length: > 0 } && clock.GetUtcNow() >= _rest;
-    public void Retry() => _rest = default;
+    public bool Ready => key() is { Length: > 0 } && clock.GetUtcNow() is var now && now >= _rest && _tired.Any(t => now >= t);
+    public void Retry() { _rest = default; Array.Clear(_tired); }
     /// <summary>O formato da chave: evita guardar um texto colado por engano.</summary>
     public static bool Valid(string text) => Shape().IsMatch(text);
     [GeneratedRegex("^gsk_[A-Za-z0-9]{20,120}$", RegexOptions.CultureInvariant)] private static partial Regex Shape();
@@ -38,13 +39,19 @@ public sealed partial class Groq(HttpClient http, Func<string?> key, TimeProvide
     /// <returns>A resposta no formato pedido, ou nulo quando é melhor o cérebro local responder.</returns>
     internal async Task<string?> AskAsync(string persona, string question, JsonNode schema, CancellationToken cancellation)
     {
-        if (!Ready || key() is not { } secret) return null;
+        for (var i = 0; i < Minds.Length; i++)
+            if (Ready && key() is { } secret && clock.GetUtcNow() >= _tired[i] && await TryAsync(i, secret, persona, question, schema, cancellation) is { } text) return text;
+        return null;
+    }
+
+    private async Task<string?> TryAsync(int mind, string secret, string persona, string question, JsonNode schema, CancellationToken cancellation)
+    {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellation); limit.CancelAfter(Patience);
         try
         {
             var body = new JsonObject
             {
-                ["model"] = Model, ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = persona }, new JsonObject { ["role"] = "user", ["content"] = question }),
+                ["model"] = Minds[mind], ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = persona }, new JsonObject { ["role"] = "user", ["content"] = question }),
                 ["reasoning_effort"] = "medium", ["include_reasoning"] = false, ["temperature"] = .2, ["max_completion_tokens"] = 2500,
                 ["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "aura", ["strict"] = true, ["schema"] = Plain(schema) } },
             };
@@ -53,7 +60,12 @@ public sealed partial class Groq(HttpClient http, Func<string?> key, TimeProvide
             if (!answer.IsSuccessStatusCode)
             {
                 // Só o código vai para o registro: o corpo do erro repete pedaços do pedido.
-                var wait = answer.StatusCode switch { HttpStatusCode.TooManyRequests => answer.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1), HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => Longest, _ => TimeSpan.FromMinutes(1) };
+                if (answer.StatusCode is HttpStatusCode.TooManyRequests)
+                {
+                    var pause = answer.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1); _tired[mind] = clock.GetUtcNow() + (pause < Longest ? pause : Longest);
+                    log($"Groq: limite de {Minds[mind]} por {pause.TotalSeconds:0} s."); return null;
+                }
+                var wait = answer.StatusCode switch { HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => Longest, _ => TimeSpan.FromMinutes(1) };
                 Rest(wait < Longest ? wait : Longest, $"respondeu {(int)answer.StatusCode}"); return null;
             }
             using var json = JsonDocument.Parse(await answer.Content.ReadAsStringAsync(limit.Token));
