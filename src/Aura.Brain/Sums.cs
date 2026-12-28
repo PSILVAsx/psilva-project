@@ -17,19 +17,20 @@ internal static partial class Sums
     public const string Ask = """
 
         [Não responda ainda. Primeiro monte a conta deste pedido:
+        - "asked": o que exatamente a pessoa quer saber, e em que unidade a resposta serve para ela;
         - "relation": em poucas palavras, o que foi pedido e a regra ou fórmula que vale nesse caso, com tudo o que o pedido manda tirar ou somar. Desconfie da primeira ideia. Não diga o resultado: você ainda não o tem;
         - "sums": os passos da conta, na ordem. Em "what", o que o passo descobre, com a unidade. Em "expression", só números, ponto decimal, + - * / ^ e parênteses. Cada passo tem em "name" um nome curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão.
-        Não gaste passo para repetir um número do pedido: use-o direto. O último passo dá exatamente o que foi pedido, na unidade pedida; o que se compra ou se conta inteiro se arredonda para cima só na fala.
+        Não gaste passo para repetir um número do pedido: use-o direto. O último passo dá exatamente o que está em "asked", já somado, descontado e convertido: confira que nenhum pedaço ficou de fora e que as unidades combinam (giga são mil mega; um byte são 8 bits; uma hora são 3600 segundos); o que se compra ou se conta inteiro se arredonda para cima só na fala.
         Por cento é dividir por 100: 5% é 0.05. Taxa e tempo na mesma unidade.
         Não calcule de cabeça: escreva a expressão e ela será resolvida exatamente. Se o pedido é um conselho, uma escolha ou uma explicação, sem conta que ajude, deixe "sums" vazio.]
         """;
 
     public static JsonObject Schema => new()
     {
-        ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("tool", "relation", "sums"),
+        ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("tool", "asked", "relation", "sums"),
         ["properties"] = new JsonObject
         {
-            ["tool"] = new JsonObject { ["const"] = "sums" }, ["relation"] = new JsonObject { ["type"] = "string", ["maxLength"] = 600 },
+            ["tool"] = new JsonObject { ["const"] = "sums" }, ["asked"] = new JsonObject { ["type"] = "string", ["maxLength"] = 160 }, ["relation"] = new JsonObject { ["type"] = "string", ["maxLength"] = 600 },
             ["sums"] = new JsonObject
             {
                 ["type"] = "array", ["maxItems"] = Most,
