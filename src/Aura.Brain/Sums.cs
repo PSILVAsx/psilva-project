@@ -74,6 +74,7 @@ internal static partial class Sums
             if (steps.FirstOrDefault(s => Lasting().IsMatch(s.What) && s.Expression.TrimStart().StartsWith("ceil", StringComparison.OrdinalIgnoreCase)) is { Name: not null } whole) wrong.Add($"o passo \"{whole.What}\" arredondou o tempo para cima e perdeu os minutos: deixe em minutos, sem ceil");
             var joined = string.Join(" ; ", steps.Select(s => s.Expression)); if ((Up().IsMatch(joined) && Down().IsMatch(joined) || steps.Any(s => Up().Count(s.Expression) > 1)) && Bits().IsMatch(text)) wrong.Add("a conversão por 8 entrou duas vezes: um byte são 8 bits, e só um dos lados se converte");
             if (steps.Select(s => Uneven().Match(Word().Replace(s.Expression, m => steps.FirstOrDefault(o => o.Name.Equals(m.Value, StringComparison.OrdinalIgnoreCase)) is { Name: not null } o ? o.Value.ToString("0.######", CultureInfo.InvariantCulture) : m.Value))).FirstOrDefault(m => m.Success) is { } apart) wrong.Add($"\"{apart.Value}\" junta números de tamanhos muito diferentes: um \"mil\" dito uma vez costuma valer para os outros valores da frase");
+            if (steps.Any(s => Bare().IsMatch(Word().Replace(s.Expression, m => steps.FirstOrDefault(o => o.Name.Equals(m.Value, StringComparison.OrdinalIgnoreCase)) is { Name: not null } o ? o.Value.ToString("0.######", CultureInfo.InvariantCulture) : m.Value)))) wrong.Add("\"1 + taxa ^ n\" eleva só a taxa: em juros sobre juros o parêntese abraça a soma, (1 + taxa) ^ n");
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
             {
                 if (!Operator().IsMatch(s.Expression)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
@@ -87,6 +88,8 @@ internal static partial class Sums
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    [GeneratedRegex(@"(?<![\d.])1 *\+ *(?:0?\.\d+|\( *\d+(?:\.\d+)? */ *100 *\)|\( *0?\.\d+ *\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Bare();
+    [GeneratedRegex(@"%|\b(?:por cento|percentual|porcentagem|percent)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Rated();
     [GeneratedRegex("\"sums\"\\s*:\\s*\\[", RegexOptions.CultureInvariant)] private static partial Regex Listed();
     [GeneratedRegex(@"\* *8(?:000)*(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Up();
     [GeneratedRegex(@"/ *8(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Down();
@@ -161,9 +164,18 @@ internal static partial class Sums
             var name = s.GetProperty("name").GetString() ?? ""; var expression = s.GetProperty("expression").GetString() ?? "";
             if (time && Rest().IsMatch(expression)) continue; if (time && Hours().Match(expression) is { Success: true } hours) expression = hours.Groups[1].Value;
             var lost = false;
-            var ready = Word().Replace(Comma().Replace(expression, ";"), m => m.Value.ToLowerInvariant() is "sqrt" or "raiz" or "ceil" or "max" or "min" ? m.Value.ToLowerInvariant() : results.TryGetValue(m.Value, out var r) ? $"({r.ToString(CultureInfo.InvariantCulture)})" : Lost());
+            var ready = Word().Replace(Comma().Replace(expression, ";"), m => m.Value.ToLowerInvariant() is "sqrt" or "raiz" or "ceil" or "floor" or "max" or "min" ? m.Value.ToLowerInvariant() : results.TryGetValue(m.Value, out var r) ? $"({r.ToString(CultureInfo.InvariantCulture)})" : Fact(m.Value) is { } f ? $"({f.ToString(CultureInfo.InvariantCulture)})" : Lost());
             if ((lost ? null : Calculator.Solve(ready)) is not { } done) { failed?.Add(expression); continue; } results[name] = done; steps.Add(new(name, LocalMind.Clean(s.GetProperty("what").GetString()), expression, done));
             string Lost() { lost = true; return "?"; }
+            // "mil_reais * fator": o número foi citado pelo nome que tem nos dados. Por cento fica de fora: não dá para saber se já foi dividido por cem.
+            decimal? Fact(string word)
+            {
+                if (!root.TryGetProperty("facts", out var facts) || facts.ValueKind != JsonValueKind.Array) return null;
+                var found = facts.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object).Select(f => (Number: Cell(f, "number"), Means: Cell(f, "means"))).Where(f => Slug(f.Number) == Slug(word) || Slug(f.Means) == Slug(word)).ToArray();
+                return found is [var one] && !Rated().IsMatch(one.Number + " " + one.Means) && Figures(one.Number) is { Count: 1 } value ? value.First() : null;
+            }
+            static string Cell(JsonElement f, string n) => f.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
+            static string Slug(string text) => string.Join('_', Regex.Matches(string.Concat(text.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToLowerInvariant(), "[a-z0-9]+").Select(m => m.Value));
         }
         return steps;
     }

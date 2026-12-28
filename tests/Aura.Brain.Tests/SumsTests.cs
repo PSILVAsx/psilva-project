@@ -109,4 +109,12 @@ public sealed class SumsTests
 
     [Theory] [InlineData("valor da hora em reais", "31/2")] [InlineData("tempo em horas", "3")] [InlineData("caixas", "7.5")]
     public void LeavesOtherNumbersAlone(string what, string expression) => Assert.DoesNotContain(" min)", Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+
+    private static string Money(string expression) => $$"""{"tool":"sums","asked":"quanto vira","facts":[{"number":"mil reais","means":"valor inicial"},{"number":"1 por cento","means":"taxa mensal"}],"relation":"juros compostos","sums":[{"name":"total","what":"total em reais","expression":"{{expression}}"}]}""";
+    [Theory, InlineData("mil_reais * 1.01 ^ 12"), InlineData("valor_inicial * 1.01 ^ 12")]
+    public void ANumberCanBeCalledByItsName(string expression) { Assert.Contains("1126.825", Sums.Solve(Money(expression))); Assert.Equal("", Sums.Doubt(Money(expression))); }
+    [Fact] public void APercentIsNotGuessedByName() => Assert.Contains("não pôde ser calculado", Sums.Doubt(Money("1000 * taxa_mensal")));
+    [Theory, InlineData("1000 * (1 + (1/100)^12)", true), InlineData("1 + 0.01 ^ 12", true), InlineData("1000 * (1 + 1/100) ^ 12", false), InlineData("1000 * (1 + 0.01) ^ 12", false)]
+    public void TheParenthesisHoldsTheWholeRate(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Money(expression)).Contains("eleva só a taxa", StringComparison.Ordinal));
+    [Fact] public void RoundsDownToo() => Assert.Contains("= 62", Sums.Solve(Money("floor(2^(32-26)-1.5)")));
 }

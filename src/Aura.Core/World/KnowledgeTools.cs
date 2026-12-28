@@ -85,7 +85,7 @@ public static class Calculator
     private static readonly (string Name, Func<IReadOnlyList<decimal>, decimal> Does)[] Named =
     [
         ("sqrt", Root), ("raiz", Root), ("ceil", a => a.Count == 1 ? Math.Ceiling(a[0]) : a.Skip(1).Where(v => v >= a[0]) is var fits && fits.Any() ? fits.Min() : throw new FormatException()),
-        ("max", a => a.Count > 1 ? a.Max() : throw new FormatException()), ("min", a => a.Count > 1 ? a.Min() : throw new FormatException()),
+        ("floor", a => a.Count == 1 ? Math.Floor(a[0]) : throw new FormatException()), ("max", a => a.Count > 1 ? a.Max() : throw new FormatException()), ("min", a => a.Count > 1 ? a.Min() : throw new FormatException()),
     ];
     private static decimal Whole(decimal v, int e) { var r = 1m; for (var i = 0; i < Math.Abs(e); i++) r *= v; return e < 0 ? 1 / r : r; }
     private static decimal Atom(string s, ref int at, int depth)
