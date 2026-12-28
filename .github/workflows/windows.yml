@@ -39,17 +39,34 @@ jobs:
           $mb = [math]::Round((Get-ChildItem AURA -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           "Tamanho do aplicativo: $mb MB" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           exit $p.ExitCode
-      # As janelas novas como aviso da verificação, para dar para olhar sem baixar o arquivo. São telas de exemplo, sem dado de ninguém.
-      - name: Telas dos provedores
+      # As janelas novas como avisos da verificação, para dar para olhar sem baixar o arquivo. São telas de exemplo, sem dado de ninguém. Cada passo aceita 10 avisos de 4 mil letras.
+      - name: Tela provedores
         if: always()
+        env: { TELA: provedores }
         run: |
-          foreach ($t in 'provedores','credenciais','historico') {
-            $f = "$PWD/prova/tela-$t.png"; if (-not (Test-Path $f)) { "sem $t"; continue }
-            Add-Type -AssemblyName System.Drawing; $img = [Drawing.Image]::FromFile($f); $m = New-Object IO.MemoryStream
-            $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'; $q = New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), ([long]45)
-            $img.Save($m, $jpg, $q); $img.Dispose(); $b = [Convert]::ToBase64String($m.ToArray()); "$t $($b.Length)"
-            for ($i = 0; $i * 60000 -lt $b.Length -and $i -lt 3; $i++) { Write-Output "::notice title=tela-$t-$i::$($b.Substring($i * 60000, [Math]::Min(60000, $b.Length - $i * 60000)))" }
-          }
+          $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
+          Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format4bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
+          for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+      - name: Tela credenciais
+        if: always()
+        env: { TELA: credenciais }
+        run: |
+          $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
+          Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format4bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
+          for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+      - name: Tela historico
+        if: always()
+        env: { TELA: historico }
+        run: |
+          $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
+          Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format4bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
+          for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
