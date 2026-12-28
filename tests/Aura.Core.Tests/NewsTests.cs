@@ -48,6 +48,7 @@ public sealed class NewsTests
         await Run("news.open"); await Run("news.open", "primeira"); Assert.Equal(["https://news.google.com/rss/articles/CBM", "https://agenciabrasil.ebc.com.br/juros"], _opener.Pages);
         // "Abre a segunda" e "abre essa", sem dizer notícia.
         await Run("news.more", "segunda"); Assert.Equal(1, _choices.Focus); _choices.Current[1].Open(new("pt", new Dictionary<string, object>())); Assert.Equal("https://g1.globo.com/a.ghtml", _opener.Pages[^1]);
+        Assert.Contains("alagou", (await Run("news.more", "alaga ruas")).Speech);
         _clock.Now += TimeSpan.FromHours(1); Assert.True((await Run("news.more", "segunda")).AskMind);
     }
 

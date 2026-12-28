@@ -45,6 +45,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Modo foco por 25 minutos", "me avisa se a placa passar de 80 graus" | Avisa por voz ([detalhes](docs/22-atas-e-foco.md)) |
 | "Bom dia, Aura", "o que eu tenho amanhã?" | Lembretes, tempo, quadro e notícias em poucas frases ([o que entra](docs/20-resumo-do-dia.md)) |
 | "Notícias do dia", "fala mais da segunda" | Lê as manchetes com a fonte ([o que dizer](docs/17-noticias.md)) |
+| "Acha vagas de gerente de projetos em Toronto", "conta mais da primeira" | Procura no site oficial de empregos do Canadá, em empresas que aceitam gente de fora; a candidatura é sua ([como funciona](docs/27-vagas-no-canada.md)) |
 | "Otimiza o computador", "desinstala o Discord", "tem algum programa suspeito?" | Mostra e só apaga com o seu "sim" ([regras](docs/18-cuidar-do-computador.md)) |
 | "Conecta a minha agenda", "qual é a próxima reunião?", "entra na reunião" | Lê a agenda do Google e do Outlook, com as reuniões do Teams, e abre a sala ([como conectar](docs/24-agenda-email-teams.md)) |
 | "Conecta o Gmail", "conecta a conta da empresa", "tenho e-mail novo?", "resume o segundo e-mail", "tem mensagem no Teams?", "responde pra Ana que mando na sexta" | Lê os e-mails do Gmail e do Outlook e as conversas do Teams. Escreve o e-mail e deixa aberto para você conferir; não envia nem apaga nada ([como conectar](docs/24-agenda-email-teams.md)) |
@@ -111,6 +112,7 @@ dotnet publish src/Aura.App -c Release -r win-x64 --self-contained -o publicar
 | [Mapa e mundo](docs/14-mapa-e-mundo.md) | |
 | [Diagramas por voz](docs/15-diagramas.md) | [Lembretes com hora](docs/16-lembretes.md) |
 | [Notícias do dia](docs/17-noticias.md) | [Cuidar do computador](docs/18-cuidar-do-computador.md) |
+| [Vagas no Canadá](docs/27-vagas-no-canada.md) | |
 | [Trello e Jira](docs/19-trello-e-jira.md) | [Resumo do dia](docs/20-resumo-do-dia.md) |
 | [Atas, foco e avisos](docs/22-atas-e-foco.md) | [Documentos, aprendizado e espaço](docs/23-documentos-e-aprendizado.md) |
 | [Agenda, e-mail e Teams](docs/24-agenda-email-teams.md) | [OBS por voz](docs/25-obs.md) |

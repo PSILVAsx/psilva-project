@@ -87,6 +87,9 @@ internal static class SelfTest
             var news = new NewsTools(web, new Explorer(), new(TimeProvider.System), TimeProvider.System).Create().ToArray();
             foreach (var (tool, given) in new (string, Dictionary<string, object>)[] { ("news.today", []), ("news.more", new() { ["which"] = "segunda" }), ("news.today", new() { ["topic"] = "economia" }), ("news.today", new() { ["topic"] = "inteligência artificial" }) })
                 Step($"Notícias, {tool} {string.Join(" ", given.Values)}", () => { var w = Stopwatch.StartNew(); var r = news.First(t => t.Definition.Name == tool).ExecuteAsync(new("pt", given), default).GetAwaiter().GetResult(); return r.Ok ? $"[{w.ElapsedMilliseconds} ms] {r.Speech}" : throw new InvalidOperationException(r.Speech); }, required: false);
+            var jobs = new Aura.Core.Career.JobTools(web, new Explorer(), new(TimeProvider.System), TimeProvider.System).Create().ToArray();
+            foreach (var (tool, given) in new (string, Dictionary<string, object>)[] { ("jobs.search", new() { ["role"] = "project manager", ["province"] = "ON" }), ("jobs.more", new() { ["which"] = "primeira" }), ("jobs.search", new() { ["role"] = "product owner", ["also"] = "product manager" }) })
+                Step($"Vagas, {tool} {string.Join(" ", given.Values)}", () => { var w = Stopwatch.StartNew(); var r = jobs.First(t => t.Definition.Name == tool).ExecuteAsync(new("pt", given), default).GetAwaiter().GetResult(); return r.Ok ? $"[{w.ElapsedMilliseconds} ms] {r.Speech}" : throw new InvalidOperationException(r.Speech); }, required: false);
             Maps.Seen = maps.Sent; WorkTest.Run(Step);
         }
         if (args.Contains("--controle")) new ControlTest(Step, args.Contains("--instalar")).Run();

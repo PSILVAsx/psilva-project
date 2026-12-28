@@ -163,6 +163,7 @@ public sealed partial class NewsTools(IFeeds web, IOpener opener, Choices choice
     /// <returns>Nulo se é um assunto só; vazio se pediu os dela e ainda não há nenhum.</returns>
     private IReadOnlyList<string>? Several(string topic) => Mine().IsMatch(IntentRouter.Normalize(topic)) ? followed?.Invoke() ?? [] : topic.Contains(',', StringComparison.Ordinal) && Split(topic) is { Length: > 1 } many ? [.. many.Take(MostTopics)] : null;
     internal static string[] Split(string text) => [.. Between().Split(text).Select(t => Rss.Plain(Article().Replace(t.Trim().TrimEnd('.', '!', '?'), ""), 40)).Where(t => t.Length > 1).DistinctBy(Key).Take(MostTopics)];
+    [GeneratedRegex(@"^\s*(?:trabalho|empregos?|jobs?|work)\s*$", RegexOptions.IgnoreCase)] private static partial Regex Labour();
     [GeneratedRegex(@"^\s*(?:vistos?|visas?)\s*$", RegexOptions.IgnoreCase)] private static partial Regex Visa();
     private static string Key(string t) => IntentRouter.Normalize(t);
     private static string Lead(string t) => char.ToUpper(t[0], CultureInfo.InvariantCulture) + t[1..];
@@ -188,7 +189,7 @@ public sealed partial class NewsTools(IFeeds web, IOpener opener, Choices choice
 
     private int? Find(string? which)
     {
-        var s = which is null ? "" : Regex.Replace(IntentRouter.Normalize(which), "^(?:(?:a|o|as|os|da|do|de|sobre|essa|esse|numero|noticia|materia|manchete|que|fala|the|about|story|number) ?)+|(?: ?(?:noticia|materia|manchete|story|one))+$", "").Trim(); var page = Math.Min(Shown, _all.Count - _from);
+        var s = which is null ? "" : Regex.Replace(IntentRouter.Normalize(which), "^(?:(?:a|o|as|os|da|do|de|sobre|essa|esse|numero|noticia|materia|manchete|que|fala|the|about|story|number)(?: |$))+|(?:(?:^| )(?:noticia|materia|manchete|story|one))+$", "").Trim(); var page = Math.Min(Shown, _all.Count - _from);
         if (s.Length == 0) return _focus; if (SpokenNumber.Ordinal(s) is { } n) return n == -1 ? _from + page - 1 : n >= 1 && n <= page ? _from + n - 1 : null;
         var asked = Rss.Words(s); if (asked.Count == 0) return null; var best = _all.Select((x, i) => (At: i, Hits: Rss.Words(x.Title + " " + x.Text) is var has ? asked.Count(a => has.Any(h => h == a || a.Length > 4 && h.StartsWith(a[..^1], StringComparison.Ordinal))) : 0)).MaxBy(x => x.Hits);
         return best.Hits * 2 >= asked.Count && best.Hits > 0 ? best.At : null;
@@ -206,6 +207,7 @@ public sealed partial class NewsTools(IFeeds web, IOpener opener, Choices choice
     {
         var english = language == Lang.English; var region = english ? "hl=en-US&gl=US&ceid=US:en" : "hl=pt-BR&gl=BR&ceid=BR:pt-419";
         if (section is null && Visa().IsMatch(topic!)) topic = english ? "visa immigration" : "visto imigração"; // "vistos" sozinho traz também o verbo ver
+        if (section is null && Labour().IsMatch(topic!)) topic = english ? "job market" : "mercado de trabalho"; // "trabalho" sozinho traz qualquer frase com a palavra
         if (section is null) return [new("Google Notícias", Sites.Search, $"/rss/search?q={Uri.EscapeDataString(topic!.Trim() + " when:7d")}&{region}")];
         if (english) return [new("BBC News", Sites.Bbc, "/news" + section switch { "politica" => "/politics", "economia" => "/business", "mundo" => "/world", "tecnologia" => "/technology", "ciencia" => "/science_and_environment", "saude" => "/health", _ => "" } + "/rss.xml"), new("Google News", Sites.Search, Top())];
         Feed google = new("Google Notícias", Sites.Search, Top());

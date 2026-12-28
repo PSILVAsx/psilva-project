@@ -311,11 +311,13 @@ public class MindTests
         ToolDefinition[] tools = [new("system.processes", "programas", Risk.ReadOnly), new("system.security", "segurança", Risk.ReadOnly)]; Assert.Equal(looks, LocalMind.MustLook(said, tools));
     }
 
+    [Fact] public void TornIsNotBlind() { Assert.False(LocalMind.Blind("fecha o contrato ou espero mais um pouco", "Não tenho acesso ao contrato.")); Assert.True(LocalMind.Blind("lê o contrato pra mim", "Não tenho acesso ao contrato.")); }
+
     [Theory]
-    [InlineData("fecha o contrato ou espero mais um pouco", "document.read", false)] [InlineData("lê o contrato e me diz se assino ou não", "document.read", true)] [InlineData("some com o navegador", "programs.review", false)] [InlineData("tira os programas que eu não uso", "programs.review", true)]
+    [InlineData("fecha o contrato ou espero mais um pouco", "document.read", false)] [InlineData("lê o contrato e me diz se assino ou não", "document.read", true)] [InlineData("some com o navegador", "programs.review", false)] [InlineData("some com o navegador", "programs.uninstall", false)] [InlineData("some com o Discord do meu computador", "programs.uninstall", true)] [InlineData("tira o Discord daqui", "programs.uninstall", true)] [InlineData("tira os programas que eu não uso", "programs.review", true)]
     public async Task OffersOnlyWhatTheSentenceCanMean(string said, string tool, bool offered)
     {
-        ToolDefinition[] tools = [new("document.read", "ler", Risk.ReadOnly), new("programs.review", "programas", Risk.ReadOnly), new("windows.close", "fechar", Risk.Sensitive)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said);
+        ToolDefinition[] tools = [new("document.read", "ler", Risk.ReadOnly), new("programs.review", "programas", Risk.ReadOnly), new("programs.uninstall", "desinstalar", Risk.Sensitive), new("windows.close", "fechar", Risk.Sensitive)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said);
         Assert.Equal(offered, m.Seen[0].Schema["anyOf"]!.AsArray().Any(w => (string?)w!["properties"]!["tool"]!["const"] == tool));
     }
 
