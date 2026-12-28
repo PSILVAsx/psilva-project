@@ -68,6 +68,8 @@ public sealed class SumsTests
     public void FilesComeInTheUnitOfTheInternet(string text, string want) => Assert.Contains(want, Said.Reminder(text));
     [Theory] [InlineData("tenho dezesseis giga de memória, chega para jogar")] [InlineData("minha internet é de trezentos mega e cai toda hora")]
     public void OnlyFilesAreConverted(string text) => Assert.DoesNotContain("megabits", Said.Reminder(text));
+    [Theory] [InlineData("Use uma rede diferente.}", "Use uma rede diferente.")] [InlineData("Escreva {nome}", "Escreva {nome}")] [InlineData("Tudo certo.", "Tudo certo.")]
+    public void AStrayBraceIsNotSpoken(string said, string want) => Assert.Equal(want, LocalMind.Clean(said));
     [Theory] [InlineData("2 ^ 8", true)] [InlineData("2 ^ bits", false)] [InlineData("2 ^ 6", false)]
     public void ANumberFromNowhereIsSuspect(string total, bool want) => Assert.Equal(want, Sums.Doubt($$"""{"tool": "sums","asked": "quantos computadores cabem numa rede barra vinte e seis","facts": [{"number": "/26","means": "prefixo da rede"}],"relation": "2 elevado a (32 menos 26), menos 2","sums": [{"name": "bits","what": "quantos bits sobram","expression": "32 - 26"},{"name": "total","what": "quantos endereços existem","expression": "{{total}}"},{"name": "livres","what": "quantos ficam para os computadores","expression": "total - 2"}]}""").Contains("nenhum passo seguinte", StringComparison.Ordinal));
     [Fact] public void TimeIsNotRoundedUp() { Assert.Contains("perdeu os minutos", Sums.Doubt(Sum(("horas", "ceil(1638 / 3600)")))); Assert.DoesNotContain("perdeu os minutos", Sums.Doubt(Sum(("sprints", "ceil(130 / 24)")))); }

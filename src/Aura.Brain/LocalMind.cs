@@ -487,7 +487,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     }
 
     // Marcas de formatação lidas em voz alta viram ruído.
-    internal static string Clean(string? s) => (s ?? "").Replace("**", "").Replace("`", "").ReplaceLineEndings("\n") is var text ? Sharp().Replace(Heading().Replace(text, ""), "$1 sustenido").ReplaceLineEndings(" ").Trim() : "";
+    internal static string Clean(string? s) => (s ?? "").Replace("**", "").Replace("`", "").ReplaceLineEndings("\n") is var text ? Sharp().Replace(Heading().Replace(text, ""), "$1 sustenido").ReplaceLineEndings(" ").Trim() is var done && !done.Contains('{') ? done.TrimEnd('}', ' ') : done : "";   // o cérebro às vezes fecha o formato dentro da fala, e o "}" seria lido em voz alta
     /// <summary>Só o "#" de título sai. Tirar todos transformava "fá#" em "fá" e "C#" em "C".</summary>
     [GeneratedRegex(@"^\s*#{1,6}\s+", RegexOptions.Multiline | RegexOptions.CultureInvariant)] private static partial Regex Heading();
     [GeneratedRegex(@"\b(dó|ré|mi|fá|sol|lá|si) ?#", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Sharp();
