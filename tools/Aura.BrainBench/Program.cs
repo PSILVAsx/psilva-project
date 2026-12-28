@@ -280,10 +280,10 @@ if (part == "ata")
     return;
 }
 Skills.Off = Environment.GetEnvironmentVariable("AURA_SEM_FICHAS") == "1";
-if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferencia" or "novas")
+if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferencia" or "ineditas2" or "ineditas3")
 {
     var good = 0; var total = 0; var number = 0; const System.Text.RegularExpressions.RegexOptions loose = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
-    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, "transferencia" => Hard.Transfer, "novas" => Hard.Fresh, _ => Hard.Practice })
+    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, "transferencia" => Hard.Transfer, "ineditas2" => Hard.Fresh, "ineditas3" => Hard.Fresh3, _ => Hard.Practice })
     {
         number++; if (args.ElementAtOrDefault(3) is { } only_ && !only_.Split('|').Contains(number.ToString())) continue; mind.ForgetTalk();
         foreach (var turn in turns)

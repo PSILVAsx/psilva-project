@@ -13,14 +13,15 @@ namespace Aura.Brain;
 /// </summary>
 internal static partial class Sums
 {
-    private const int Most = 6;
+    private const int Most = 8;
     public const string Ask = """
 
         [Não responda ainda. Primeiro monte a conta deste pedido:
-        - "relation": em poucas palavras, o que foi pedido, a regra ou fórmula que vale nesse caso e o que ela dá quando os números são extremos; desconfie da primeira ideia;
+        - "relation": em poucas palavras, o que foi pedido e a regra ou fórmula que vale nesse caso, com tudo o que o pedido manda tirar ou somar. Desconfie da primeira ideia. Não diga o resultado: você ainda não o tem;
         - "sums": os passos da conta, na ordem. Em "what", o que o passo descobre, com a unidade. Em "expression", só números, ponto decimal, + - * / ^ e parênteses. Cada passo tem em "name" um nome curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão.
+        Não gaste passo para repetir um número do pedido: use-o direto. O último passo dá exatamente o que foi pedido, na unidade pedida; o que se compra ou se conta inteiro se arredonda para cima só na fala.
         Por cento é dividir por 100: 5% é 0.05. Taxa e tempo na mesma unidade.
-        Não calcule de cabeça: escreva a expressão e ela será resolvida exatamente. Se não há conta nenhuma a fazer, deixe "sums" vazio.]
+        Não calcule de cabeça: escreva a expressão e ela será resolvida exatamente. Se o pedido é um conselho, uma escolha ou uma explicação, sem conta que ajude, deixe "sums" vazio.]
         """;
 
     public static JsonObject Schema => new()
@@ -51,7 +52,7 @@ internal static partial class Sums
                 string Lost() { lost = true; return "?"; }
             }
             if (lines.Length == 0) return "";
-            return $"\n[Você já montou este problema assim: {LocalMind.Clean(json.RootElement.GetProperty("relation").GetString())}\nContas resolvidas pela calculadora, exatas:\n{lines}Use estes resultados sem refazer nenhuma conta de cabeça; arredonde só na fala. Se algum deles contradiz o enunciado, diga o que vale. Comece pela resposta, com o número e a unidade.]";
+            return $"\n[Contas resolvidas pela calculadora, exatas:\n{lines}Copie estes resultados, sem refazer nenhuma conta de cabeça; arredonde só na fala. Se algum deles contradiz o enunciado, diga o que vale. Comece pela resposta ao que foi pedido, com o número e a unidade.]";
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }

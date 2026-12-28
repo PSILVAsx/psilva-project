@@ -18,17 +18,17 @@ internal static partial class Skills
     public static readonly IReadOnlyList<Skill> All = Load();
 
     /// <returns>As fichas do assunto, da mais para a menos próxima.</returns>
-    public static IReadOnlyList<Skill> Find(string said)
+    public static IReadOnlyList<Skill> Find(string said, int most = Most)
     {
         var text = " " + IntentRouter.Normalize(said) + " "; if (Off || Order().IsMatch(text)) return [];
-        var scored = All.Select(s => (Skill: s, Score: s.When.Sum(w => Weight(text, w)))).Where(x => x.Score > 0).OrderByDescending(x => x.Score).Take(Most).ToList();
+        var scored = All.Select(s => (Skill: s, Score: s.When.Sum(w => Weight(text, w)))).Where(x => x.Score > 0).OrderByDescending(x => x.Score).Take(most).ToList();
         // A segunda só entra quando toca no assunto quase tanto quanto a primeira: texto a mais distrai um cérebro pequeno.
         return [.. scored.Where(x => x.Score * 2 >= scored[0].Score).Select(x => x.Skill)];
     }
 
     /// <returns>Texto para juntar ao pedido, ou vazio.</returns>
-    public static string For(string said) => Find(said) is { Count: > 0 } all
-        ? $"\n[Ficha de especialista para este assunto. Raciocine com estas regras no caso concreto da pessoa e responda na sua voz; não recite a ficha nem diga que ela existe. Pedido para agir continua sendo ação.\n{string.Join("\n", all.Select(s => s.Body))}]" : "";
+    public static string For(string said, int most = Most) => Find(said, most) is { Count: > 0 } all
+        ? $"[Ficha de especialista para este assunto. Raciocine com estas regras no caso concreto da pessoa e responda na sua voz; não recite a ficha nem diga que ela existe. Pedido para agir continua sendo ação.\n{string.Join("\n", all.Select(s => s.Body))}]\n" : "";
 
     /// <summary>Assunto em que a primeira resposta costuma errar: conta com regra, ou regra com exceção.</summary>
     public static bool Careful(string said) => Find(said) is { Count: > 0 } all && all[0].Careful;

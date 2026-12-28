@@ -17,6 +17,7 @@ internal static partial class Able
         (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Resumir, explicar ou dizer o que consta é ler. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
         (Item(), "work.move", "Item com código é do quadro de trabalho. Se ela conta que começou, terminou ou travou nele, use work.move; se pergunta, use work.show."),
         (Reply(), "mail.write", "Responder ou escrever um e-mail para alguém é mail.write: você escreve, deixa aberto na tela e a pessoa envia. Resposta a um e-mail recebido leva reply."),
+        (Obs(), "obs.setup", "O OBS é com as ações obs: configurar, preparar ou deixar pronto é obs.setup; gravar é obs.record; transmitir é obs.live; ver se está bom é obs.check ou obs.test. Ajuste do Windows é outra coisa."),
         (Moment(), "obs.record", "Guardar a jogada, o lance ou o que acabou de acontecer na tela é obs.record com action clip, e não memória."),
         (Mine(), "document.read", "Números da empresa dela não estão na internet nem na sua cabeça. Se não estão no que você guardou, diga que não tem esse dado e ofereça ler uma planilha ou documento."),
         (Board(), "work.advise", "Mostrar cartões é work.show. Riscos, prazo, prioridade ou o que dizer sobre o quadro é análise: work.advise."),
@@ -53,12 +54,16 @@ internal static partial class Able
     [GeneratedRegex(@"\b(?:quant[oa]s?|total|som[ae]\w*|peso|pes[ao]|porcentage\w+|percent\w+|por cento|concentra\w+|diversifica\w+|média|sobra|falta|how much|how many)\b|\banali\w+\b.*\b(?:carteira|investimentos?|gastos?|fatura|extrato|orçamento)\b", Loose)] private static partial Regex Reckon();
     [GeneratedRegex(@"\d+(?:[.,]\d+)*", RegexOptions.CultureInvariant)] private static partial Regex Figure();
     [GeneratedRegex(@"\binvestidor (?:10|dez)\b|\b(?:analis\w+|avali\w+|olh\w+|vê|revis\w+|confer\w+|como (?:está|tá|anda))\b.{0,20}\bminha carteira\b|\b(?:dess|ness|ess|est|dest|nest)[ea] (?:página|site|formulário|vaga|carteira|campo|gráfico|tabela|anúncio|cadastro|form|page)\b|\b(?:this|that) (?:page|form|job|chart|site)\b", Loose)] private static partial Regex Page();
+    /// <summary>Quer ajuda com os campos de um formulário.</summary>
+    internal static bool Fills(string said) => Fill().IsMatch(said);
+    [GeneratedRegex(@"\b(?:preench\w+|formulário|cadastro|(?:marc|assinal)\w+ (?:que|a opção|o campo)|fill)\b", Loose)] private static partial Regex Fill();
+    [GeneratedRegex(@"\bobs\b", Loose)] private static partial Regex Obs();
     /// <summary>"Vê aí para mim": quer que ela olhe agora, e não que guarde a frase.</summary>
     internal static bool Checks(string said) => Check().IsMatch(said);
 
     [GeneratedRegex(@"\b(?:guard|salv|registr|grav|captur|save|clip)\w*\b.*\b(?:lance|jogada|momento|clipe?|replay|gol|kill|play|moment)\b", Loose)] private static partial Regex Moment();
     [GeneratedRegex(@"\be\b|\band\b|\bdepois\b", Loose)] private static partial Regex Also();
-    [GeneratedRegex(@"\b(?:quais|qual|quant[oa]s?|que|vira|viram|dá|posso|what|which|how)\b|\?", Loose)] private static partial Regex Asked();
+    [GeneratedRegex(@"\b(?:quais|qual|quant[oa]s?|que|vira|viram|dá|posso|corrig\w+|diz|diga|what|which|how)\b|\?", Loose)] private static partial Regex Asked();
     [GeneratedRegex(@"\b(?:máximo|mínimo|tudo|todo|talo|zero|em uma?|no uma?|quinto|quarto|max|min|full|half|percent|por cento)\b|%", Loose)] private static partial Regex Limit();
     [GeneratedRegex(@"\b(?:vê|veja|olha|confere|confira|checa|cheque|verifica|dá uma olhada|check|look)\b(?: (?:aí|lá|isso|já|it))*(?: (?:pra|para|for) (?:mim|me))?[.!?]*$", Loose)] private static partial Regex Check();
     [GeneratedRegex(@"\bcritérios? de aceit\w+|\bacceptance criteria\b", Loose)] private static partial Regex Acceptance();

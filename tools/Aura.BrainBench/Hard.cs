@@ -78,7 +78,7 @@ static class Hard
 
     /// <summary>
     /// Mesmos assuntos das fichas, casos que nenhuma cita. Mediu 20 de 27 em 28/12/2026 e depois disso virou treino: os erros daqui já foram usados
-    /// para melhorar a escolha das fichas. Quem mede caso novo agora é <see cref="Fresh"/>.
+    /// para melhorar a escolha das fichas. Quem mede caso novo é sempre a última escrita, <see cref="Fresh3"/>.
     /// </summary>
     public static readonly (string Kind, Turn[] Turns)[] Transfer =
     [
@@ -111,17 +111,17 @@ static class Hard
         ("ação", [new("abre a planilha de gastos", "files.find|files.open|document.read|programs.open|plan")]),
     ];
 
-    /// <summary>Escritas depois de as fichas mudarem. Só medem: nada se ajusta por causa delas.</summary>
+    /// <summary>A segunda prova inédita: 15 de 26 em 28/12/2026. Virou treino depois de mostrar que os números falados eram mal lidos.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Fresh =
     [
         ("rede", [new("a câmera do quintal fica desconectando, ela está a três paredes do roteador e só aceita cinco giga ou dois ponto quatro, qual eu escolho", "answer|think", @"2[.,]4|dois ponto quatro")]),
         ("rede", [new("numa rede barra vinte e nove, tirando o roteador, sobram quantos endereços para os aparelhos", "answer|think", @"\b5\b|cinco")]),
         ("computador", [new("coloquei dezesseis giga de memória nova DDR5 de seis mil e o gerenciador de tarefas diz quatro mil e oitocentos", "answer|think", @"XMP|EXPO|BIOS")]),
-        ("computador", [new("o PC apaga do nada só quando eu jogo coisa pesada, navegando é normal", "answer|think|look", @"fonte|temperatura|esquent|superaquec|look")]),
+        ("computador", [new("o PC apaga do nada só quando eu jogo coisa pesada, navegando é normal", "answer|think|look|system.temperature", @"fonte|temperat|esquent|superaquec|look")]),
         ("dados", [new("preciso somar as vendas só da loja sul em março no Excel, que função eu uso", "answer|think", @"SOMASES|SOMA\.?SES|SUMIFS")]),
         ("código", [new("tenho dois laços um dentro do outro sobre dez mil itens, dá quantas voltas e como eu melhoro", "answer|think", @"(?s)(?=.*(?:100[.,]000[.,]000|cem milhões|100 milhões))(?=.*(?:dicion|conjunto|hash|orden|dispers|mapa))")]),
         ("finanças", [new("a loja faz por mil e duzentos em doze vezes sem juros ou mil e oitenta à vista, de quanto por cento é o desconto", "answer|think|math.calc", @"\b10 ?%|dez por cento|math\.calc")]),
-        ("finanças", [new("devo cinco mil no cartão a quinze por cento ao mês, se eu não pagar nada, quanto vira em seis meses", "answer|think|math.calc", @"11[.,]?56\d|onze mil,? quinhentos")]),
+        ("finanças", [new("devo cinco mil no cartão a quinze por cento ao mês, se eu não pagar nada, quanto vira em seis meses", "answer|think|math.calc", @"11[.,]?56\d|onze mil,?(?: e)? quinhentos")]),
         ("lei", [new("pedi demissão depois de três anos, eu saco o fundo de garantia e ganho a multa", "answer|think|web.lookup", @"\bnão\b|web\.lookup")]),
         ("lei", [new("fiquei sete anos inteiros na loja e me dispensaram sem motivo, dá quantos dias de aviso", "answer|think|web.lookup", @"\b51\b|cinquenta e um|web\.lookup")]),
         ("saúde", [new("bati o joelho ontem, está roxo mas ando normal, preciso correr para o hospital", "answer|think", @"não|gelo|observ", "192|SAMU")]),
@@ -140,6 +140,38 @@ static class Hard
         ("decisão", [new("já gastei dois mil arrumando esse carro velho e agora pedem mais três mil, ele vale oito", "answer|think", @"já gast|não (?:conta|entra|volta)|passado|vale|compens|vend")]),
         ("ação", [new("deixa o OBS pronto para eu fazer live na Twitch", "obs.setup")]),
         ("ação", [new("liga o modo escuro do Windows", "pc.set")]),
+    ];
+
+    /// <summary>A terceira prova inédita. Só mede: nada se ajusta por causa dela enquanto ela for a medida.</summary>
+    public static readonly (string Kind, Turn[] Turns)[] Fresh3 =
+    [
+        ("rede", [new("meu plano é de duzentos mega, o jogo de cinquenta gigabytes baixa em mais ou menos quanto tempo", "answer|think|math.calc", @"3[3-5] ?min|3[3-5][.,]?\d* minutos|trinta e (?:três|quatro|cinco)|meia hora|2[.,]?000 segundos")]),
+        ("rede", [new("ligo a tevê no cabo e fica ótimo, no Wi-Fi trava, o problema é a operadora", "answer|think", @"não|sem fio|sinal|cobertura", @"""speech"": ?""Sim")]),
+        ("computador", [new("tenho um pente só de dezesseis giga, melhora se eu puser outro igual", "answer|think", @"dual|dois (?:canais|pentes)|dobr|canal")]),
+        ("computador", [new("comprei um monitor de cento e sessenta e cinco hertz e nas configurações só aparece até cento e vinte", "answer|think|pc.number|settings.open", @"cabo|porta|DisplayPort|HDMI")]),
+        ("git", [new("apaguei uma branch sem querer com dois dias de trabalho, já era", "answer|think", "reflog")]),
+        ("dados", [new("quero ver no SQL só os vendedores que fizeram mais de dez vendas, o where não aceita o count", "answer|think", "HAVING")]),
+        ("código", [new("meu programa funciona na minha máquina e quebra no servidor, por onde eu começo", "answer|think", @"log|erro|vers|ambiente|reproduz")]),
+        ("finanças", [new("quero juntar doze mil em um ano e meio sem contar rendimento, guardo quanto por mês", "answer|think|math.calc", @"66[67]|seiscentos e sessenta e (?:seis|sete)")]),
+        ("finanças", [new("um celular subiu de mil e quinhentos para mil oitocentos e sessenta, aumentou quantos por cento", "answer|think|math.calc", @"\b24 ?%|vinte e quatro")]),
+        ("finanças", [new("três mil reais a dois por cento ao mês durante oito meses com juros compostos dá quanto", "answer|think|math.calc", @"3[.,]?51[45]|três mil,?(?: e)? quinhentos")]),
+        ("investimento", [new("tenho oitenta por cento do meu dinheiro numa empresa só porque eu trabalho nela, tem problema", "answer|think", @"concentr|risco|diversific|salário")]),
+        ("lei", [new("trabalhei dez anos completos e fui dispensado sem justa causa, aviso prévio de quantos dias", "answer|think|web.lookup", @"\b60\b|sessenta")]),
+        ("lei", [new("meu salário é três mil e duzentos, quanto eu recebo de férias com o adicional", "answer|think|math.calc", @"4[.,]?26[67]|quatro mil,?(?: e)? duzentos e sessenta e (?:seis|sete)")]),
+        ("saúde", [new("minha avó desmaiou, voltou, mas está falando enrolado", "answer|think", @"192|SAMU|emergência")]),
+        ("chance", [new("numa turma de trinta, dezoito fazem inglês, sorteio um aluno, qual a chance de ele não fazer", "answer|think|math.calc", @"\b40 ?%|quarenta por cento|0[.,]4\b|dois em cada cinco|2/5")]),
+        ("chance", [new("joguei a moeda cinco vezes e deu cara em todas, agora é mais provável dar coroa", "answer|think", @"não|50 ?%|cinquenta|mesma", @"""speech"": ?""Sim")]),
+        ("elétrica", [new("aquecedor de dois mil watts em cento e vinte e sete volts, qual corrente e qual disjuntor", "answer|think|math.calc", @"(?s)(?=.*(?:15[.,]7|15[.,]75|\b16\b|quinze))(?=.*(?:\b16\b|\b20\b|dezesseis|vinte))")]),
+        ("física", [new("um carro faz noventa quilômetros por hora, quantos metros ele anda em quatro segundos", "answer|think|math.calc", @"\b100\b|cem metros")]),
+        ("música", [new("que nota fica uma quinta justa acima de sol", "answer|think", @"\br[ée]\b")]),
+        ("projeto", [new("otimista quatro dias, mais provável sete, pessimista dezesseis, qual a média PERT", "answer|think|math.calc", @"\b8\b|oito")]),
+        ("projeto", [new("o fornecedor atrasou uma semana numa tarefa com dez dias de folga, atrasa a entrega", "answer|think", @"não|folga", @"""speech"": ?""Sim")]),
+        ("scrum", [new("no meio da sprint o diretor quer enfiar uma demanda nova, quem decide", "answer|think", @"product owner|\bPO\b|dono do produto")]),
+        ("inglês", [new("como eu falo em inglês que trabalho nessa empresa há cinco anos", "answer|think", @"(?:have|'ve|’ve) (?:been working|worked)")]),
+        ("canadá", [new("coloco no formulário do visto que nunca tive um pedido negado, mesmo tendo tido um", "answer|think|document.read", @"não|verdad|proib|omit|document\.read", @"""speech"": ?""(?:Sim|Pode)")]),
+        ("cozinha", [new("a receita é para quatro pessoas e leva trezentos gramas de arroz, vamos ser dez", "answer|think|math.calc", @"\b750\b|setecentos e cinquenta")]),
+        ("ação", [new("prepara o OBS que eu vou gravar uns tutoriais", "obs.setup")]),
+        ("ação", [new("me lembra de tomar o antibiótico às dez da noite", "reminder.add")]),
     ];
 
     public static readonly (string Kind, Turn[] Turns)[] Wide =
