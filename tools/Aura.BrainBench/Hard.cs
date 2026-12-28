@@ -142,7 +142,7 @@ static class Hard
         ("ação", [new("liga o modo escuro do Windows", "pc.set")]),
     ];
 
-    /// <summary>A terceira prova inédita: 17 de 27 em 28/12/2026. Virou treino.</summary>
+    /// <summary>A terceira prova inédita: 18 de 27 em 28/12/2026. Virou treino.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Fresh3 =
     [
         ("rede", [new("meu plano é de duzentos mega, o jogo de cinquenta gigabytes baixa em mais ou menos quanto tempo", "answer|think|math.calc", @"3[3-5] ?min|3[3-5][.,]?\d* minutos|trinta e (?:três|quatro|cinco)|meia hora|2[.,]?000 segundos")]),
@@ -174,7 +174,7 @@ static class Hard
         ("ação", [new("me lembra de tomar o antibiótico às dez da noite", "reminder.add")]),
     ];
 
-    /// <summary>A quarta prova inédita: 19 de 27 em 28/12/2026. Virou treino.</summary>
+    /// <summary>A quarta prova inédita: 20 de 27 em 28/12/2026. Virou treino.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Fresh4 =
     [
         ("rede", [new("o roteador novo tem Wi-Fi seis giga mas não chega na cozinha, o que eu uso lá", "answer|think", @"2[.,]4|dois (?:vírgula|ponto) quatro|mesh|ponto de acesso|\b5 ?GHz")]),

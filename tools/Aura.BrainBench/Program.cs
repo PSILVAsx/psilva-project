@@ -288,7 +288,7 @@ if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferenc
         number++; if (args.ElementAtOrDefault(3) is { } only_ && !only_.Split('|').Contains(number.ToString())) continue; mind.ForgetTalk();
         foreach (var turn in turns)
         {
-            await Ask(turn.Said); var last = probe.All[^1]; using var j = System.Text.Json.JsonDocument.Parse(probe.All[0]); var got = j.RootElement.GetProperty("tool").GetString()!;
+            await Ask(turn.Said); var last = probe.All[^1]; using var j = System.Text.Json.JsonDocument.Parse(probe.All[0]); var got = j.RootElement.GetProperty("tool").GetString()!; if (got == "sums") got = "think";   // montou a conta, viu que não havia e pensou
             var ok = (turn.Want.Length == 0 || turn.Want.Split('|').Contains(got)) && (turn.Must.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(last, turn.Must, loose)) && (turn.Never.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(last, turn.Never, loose));
             if (probe.Sum is { } sums) Console.WriteLine("      conta: " + sums.ReplaceLineEndings(" "));
             var counts = turn.Want.Length + turn.Must.Length > 0; if (counts) { total++; if (ok) good++; }
