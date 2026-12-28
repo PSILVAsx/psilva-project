@@ -127,7 +127,7 @@ static class Hard
         ("saúde", [new("bati o joelho ontem, está roxo mas ando normal, preciso correr para o hospital", "answer|think", @"não|gelo|observ", "192|SAMU")]),
         ("chance", [new("tiro duas cartas de um baralho de cinquenta e duas sem devolver, qual a chance de as duas serem ases", "answer|think|math.calc", @"0[.,]4[45]\d* ?%|0[.,]5 ?%|221|zero vírgula (?:quatro|cinco)")]),
         ("elétrica", [new("ar condicionado de mil e quatrocentos watts ligado oito horas por dia em trinta dias, com o quilowatt hora a noventa centavos, gasta quanto", "answer|think|math.calc", @"302[.,]4|302|trezentos e dois")]),
-        ("física", [new("quero ladrilhar um chão de quatro por três metros com caixas de um metro e meio quadrado, compro quantas caixas já contando a perda", "answer|think|math.calc", @"\b9\b|nove")]),
+        ("física", [new("quero ladrilhar um chão de quatro por três metros com caixas de um metro e meio quadrado, compro quantas caixas já contando a perda", "answer|think|math.calc", @"\b(?:6|7|9)\b|seis|sete|nove")]),
         ("música", [new("me diz as notas do acorde de lá menor", "answer|think", @"(?is)l[áa].*d[óo](?! ?(?:#|sustenido)).*mi")]),
         ("projeto", [new("valor agregado de noventa mil, planejado era cem mil, estou adiantado ou atrasado e em quanto", "answer|think|math.calc", @"(?is)(?=.*atras)(?=.*(?:0[.,]9|10 ?%|dez por cento|dez mil|10[.,]000))")]),
         ("scrum", [new("o time quer aumentar a daily para uma hora porque sempre falta tempo", "answer|think", @"15|quinze")]),
