@@ -31,6 +31,12 @@ public sealed partial class IntentRouter
         R("pc.alert", @"^(?:me )?(?:avis|alert|warn|tell|let)\w*(?: me)?(?: know)? (?:se|quando|caso|if|when) (?:a |o |the )?(?:temperatura d[ao] |uso d[ao] )?(?<w>processador|cpu|processor|placa(?: de video)?|gpu|graphics card|memoria|ram|memory)(?: temperature)? (?:(?:estiver|ficar|for|chegar|pass|subir|ultrapass|bater|goes?|gets?|is|hits?)\w* )(?:(?:de|dos|a|em|acima|mais|above|over|past|to) )*(?<n>.+?)(?: (?:graus|por cento|percent|degrees|celsius))?$",
             m => SpokenNumber.In(m.Groups["n"].Value) is { } n and >= 30 ? new() { ["what"] = m.Groups["w"].Value[..2] switch { "me" or "ra" => "memory", "pr" or "cp" => "cpu", _ => "gpu" }, ["limit"] = (double)n } : null),
 
+        R("pc.guard", @"^(?:(?<off>par[ae]|pode parar|desl?ig\w*|desativ\w*|stop)(?: de)? (?:vigi\w+|cuidar d\w+|ficar de olho n\w+|a vigia d\w+|o vigia d\w+|watching|guarding)|(?<on>vigi[ae]|fi(?:ca|que) de olho n[oa]|watch|guard|keep an eye on)) ?(?:(?:o|a|no|na|meu|my|the) )*(?:pc|computador|maquina|computer)$",
+            m => new() { ["mode"] = m.Groups["off"].Success ? "off" : "on" }),
+        R("pc.guard", @"^(?:silenci\w*|cal[ae]|paus\w*|ignor\w*|snooze|mute|silence) (?:(?:o|os|esse|esses|the) )?(?:avis(?:o|os)|alertas?|vigia|alerts?|warnings?)(?: (?:do|da|of the) (?:pc|computador|maquina|computer))?(?: (?:por|durante|for) (?<n>.+?) ?(?<u>horas?|minutos?|hours?|minutes?))?$",
+            m => { var a = new Dictionary<string, object> { ["mode"] = "quiet" }; if (m.Groups["n"].Success) { if (SpokenNumber.In(m.Groups["n"].Value) is not { } n || n < 1) return null; var minutes = m.Groups["u"].Value.StartsWith('h') ? n * 60 : n; if (minutes is < 5 or > 1440) return null; a["minutes"] = (double)minutes; } return a; }),
+        R("pc.guard", @"^(?:(?:me )?(?:da|de|mostr\w*|quais (?:sao )?|quero|give me|show)(?: me)? )?(?:(?:os|mais|the|more) )*(?:detalhes?|details?)(?: (?:do|desse|deste|sobre o|of the|about the) (?:ultimo )?(?:aviso|alerta|warning|alert))?$", _ => new() { ["mode"] = "details" }),
+
         R("world.time", @"^(?:(?:e |agora )?que horas? (?:sao|e|sera que sao|sera|deu)(?: agora)?|what time is it(?: now)?|what s the time) (?:la )?(?:em|no|na|nos|nas|in) (?<p>.+?)(?: agora| now)?$", Where),
     ];
 }

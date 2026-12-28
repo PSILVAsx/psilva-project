@@ -1,6 +1,21 @@
 # 6. Estratégia de monitoramento
 
-**Nada vigia o PC em segundo plano nesta versão.** A leitura acontece na pergunta e os sensores são soltos após dois minutos. É o que mantém o consumo em espera baixo.
+Fora da vigia abaixo, a leitura acontece na pergunta e os sensores são soltos após dois minutos.
+
+## A vigia: ela avisa sozinha
+
+Decidido em 28/12/2026, a partir dos vídeos que você separou. Uma leitura por minuto, só leitura, ligada de fábrica. `Sentry` fala apenas no limite **crítico** da tabela mais abaixo: uma placa a 80 °C num jogo é normal, e aviso à toa vira ruído.
+
+| Situação | O que ela faz |
+|---|---|
+| Processador, placa, memória ou disco no crítico por 3 leituras seguidas | Avisa uma vez |
+| Voltou abaixo do limite de atenção por 2 leituras | Diz que normalizou |
+| Tela azul, desligamento inesperado, erro de disco, de hardware ou do driver de vídeo, novo | Avisa em até 15 minutos |
+| O mesmo problema de novo | Só depois de 30 minutos; disco, uma vez por dia |
+
+"Detalhes" mostra a medida de agora, quem mais pesa e o conselho. "Silencia os avisos por uma hora" cala. "Para de vigiar o computador" desliga de vez, e aí não há relógio nem leitura.
+
+**Falta medir no seu PC:** com a vigia ligada, a biblioteca de sensores fica aberta. O custo em memória ainda não foi medido.
 
 | Dado | Fonte | Observação |
 |---|---|---|
@@ -31,6 +46,6 @@ Um sensor que não responde aparece como "sem leitura" e é falado no diagnósti
 
 Nenhum conselho é executado automaticamente.
 
-## Avisos ligados por você
+## Avisos com limite escolhido por você
 
 "Me avisa se passar de 85 graus" lê os sensores a cada 30 segundos, só enquanto houver aviso ligado, e nunca age sozinho. Detalhes em [22](22-atas-e-foco.md).

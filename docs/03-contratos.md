@@ -66,6 +66,7 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `minutes.start`, `minutes.stop`, `minutes.open` | Ata por voz ([22](22-atas-e-foco.md)) | Reversível |
 | `focus.start`, `focus.left`, `focus.stop` | Modo foco | Reversível |
 | `pc.alert`, `pc.alertOff` | Aviso de temperatura e memória | Reversível |
+| `pc.guard` | Vigia do computador: ligar, desligar, silenciar, detalhes | Reversível |
 | `world.time` | Hora em outro lugar | Rede |
 | `session.repeat` | Repete a última resposta | Só leitura |
 | `mic.off` | Desliga o microfone; só o botão religa | Reversível |

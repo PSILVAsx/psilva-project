@@ -20,6 +20,7 @@ public sealed class CompanionTests : IDisposable
     [Theory]
     [InlineData("começa a ata", "minutes.start")] [InlineData("Aura, faz a ata da reunião de planejamento", "minutes.start title=planejamento")] [InlineData("anota essa reunião", "minutes.start")] [InlineData("abre a última ata", "minutes.open")] [InlineData("encerra a ata", "minutes.stop")]
     [InlineData("modo foco", "focus.start")] [InlineData("modo foco por cinquenta minutos", "focus.start minutes=50")] [InlineData("quero focar por quarenta minutos no relatório", "focus.start minutes=40 on=relatório")] [InlineData("quanto falta do foco", "focus.left")] [InlineData("quantos minutos ainda tenho de foco", "focus.left")] [InlineData("quanto tempo ainda tenho concentrado", "focus.left")] [InlineData("sai do modo foco", "focus.stop")]
+    [InlineData("fica de olho no computador", "pc.guard mode=on")] [InlineData("para de vigiar o pc", "pc.guard mode=off")] [InlineData("silencia os avisos por duas horas", "pc.guard mode=quiet minutes=120")] [InlineData("silencia os alertas", "pc.guard mode=quiet")] [InlineData("me dá mais detalhes", "pc.guard mode=details")]
     [InlineData("me avisa se a placa de vídeo passar de oitenta graus", "pc.alert what=gpu limit=80")] [InlineData("me avisa quando a memória passar de 90 por cento", "pc.alert what=memory limit=90")] [InlineData("avisa se o processador chegar a oitenta e cinco graus", "pc.alert what=cpu limit=85")] [InlineData("desliga os avisos de temperatura", "pc.alertOff")]
     [InlineData("que horas são em Tóquio", "world.time place=Tóquio")] [InlineData("que horas são", "clock.now")] [InlineData("que horas são agora", "clock.now")]
     [InlineData("repete", "session.repeat")] [InlineData("o que você disse?", "session.repeat")] [InlineData("para de falar", "session.end")] [InlineData("desliga o microfone", "mic.off")] [InlineData("desliga o som", "volume.mute on=True")]
@@ -121,5 +122,39 @@ public sealed class CompanionTests : IDisposable
         Assert.Contains("Agora está em 60 graus", (await tools["pc.alert"].ExecuteAsync(With(("what", "gpu"), ("limit", 80d)), default)).Speech); Assert.Single(clock.On);
         probe.Gpu = 90; await watch.LookAsync(); probe.Gpu = 70; await watch.LookAsync(); Assert.Empty(said);                                     // pico de um instante
         probe.Gpu = 86; await watch.LookAsync(); await watch.LookAsync(); await watch.LookAsync(); Assert.Equal("Atenção: a temperatura da placa de vídeo está em 86 graus. Você pediu aviso acima de 80 graus.", Assert.Single(said)); Assert.Empty(clock.On);
+    }
+
+    private sealed class Pc : ISystemProbe
+    {
+        public double Gpu = 60, Free = 500; public List<Incident> Errors = [];
+        public Task<SystemSnapshot> SnapshotAsync(CancellationToken c) => Task.FromResult(new SystemSnapshot(DateTimeOffset.Now) { GpuTemperature = Gpu, RamUsedGb = 16, RamTotalGb = 32, Volumes = [new("D:", Free, 1000)] });
+        public Task<IReadOnlyList<ProcessUsage>> ProcessesAsync(CancellationToken c) => Task.FromResult<IReadOnlyList<ProcessUsage>>([new("Jogo", 1, 8000, 70, true)]);
+        public Task<IReadOnlyList<DiskHealth>> DisksAsync(CancellationToken c) => throw new NotSupportedException(); public Task<IReadOnlyList<Incident>> IncidentsAsync(TimeSpan w, CancellationToken c) => Task.FromResult<IReadOnlyList<Incident>>(Errors);
+    }
+    private static async Task<List<string>> Minutes(Sentry sentry, Ticks clock, List<string> said, int minutes) { said.Clear(); for (var i = 0; i < minutes; i++) { clock.Now += TimeSpan.FromMinutes(1); await sentry.LookAsync(); } return said; }
+
+    [Fact]
+    public async Task TheSentryWarnsAloneAndSaysWhenItIsOver()
+    {
+        var said = new List<string>(); var clock = new Ticks(); var pc = new Pc(); bool? kept = null; using var sentry = new Sentry(pc, (s, _) => said.Add(s), clock, true, v => kept = v); sentry.Start(); Assert.Single(clock.On);
+        var guard = sentry.Create().Single(); Task<ToolResult> Do(string mode) => guard.ExecuteAsync(With(("mode", mode)), default);
+        Assert.False((await Do("details")).Ok);
+        pc.Gpu = 84; Assert.Empty(await Minutes(sentry, clock, said, 5));                              // quente de jogo não é perigo
+        pc.Gpu = 91; Assert.Empty(await Minutes(sentry, clock, said, 2)); Assert.Equal("Atenção: a placa de vídeo está em 91 graus há alguns minutos.", Assert.Single(await Minutes(sentry, clock, said, 6)));
+        var more = await Do("details"); Assert.Contains("Placa de vídeo quente", more.Speech); Assert.NotNull(more.Panel);
+        pc.Gpu = 85; Assert.Empty(await Minutes(sentry, clock, said, 3)); pc.Gpu = 70; Assert.Equal("A placa de vídeo voltou ao normal, em 70 graus.", Assert.Single(await Minutes(sentry, clock, said, 4)));
+        pc.Gpu = 91; Assert.Empty(await Minutes(sentry, clock, said, 5));                              // de novo, cedo demais para repetir
+        Assert.Contains("uma hora", (await Do("quiet")).Speech); Assert.Empty(await Minutes(sentry, clock, said, 55)); Assert.Single(await Minutes(sentry, clock, said, 10));
+        await Do("off"); Assert.False(kept); Assert.Empty(clock.On); Assert.Empty(await Minutes(sentry, clock, said, 40)); await Do("on"); Assert.True(kept); Assert.Single(clock.On);
+    }
+
+    [Fact]
+    public async Task TheSentryTellsOnlyNewSeriousErrorsAndAFullDisk()
+    {
+        var said = new List<string>(); var clock = new Ticks(); var pc = new Pc { Free = 20 }; using var sentry = new Sentry(pc, (s, _) => said.Add(s), clock, true, _ => { });
+        pc.Errors = [new(IncidentKind.DiskError, "disk", 7, "", 1, clock.Now.AddHours(-3)), new(IncidentKind.AppCrash, "app", 1000, "x", 1, clock.Now.AddMinutes(5))];
+        Assert.Equal("Atenção: restam só 20 gigabytes no disco D.", Assert.Single(await Minutes(sentry, clock, said, 40)));
+        pc.Errors.Add(new(IncidentKind.DisplayDriverReset, "Display", 4101, "", 1, clock.Now)); Assert.Equal("O Windows registrou um erro grave: driver de vídeo reiniciou.", Assert.Single(await Minutes(sentry, clock, said, 16)));
+        Assert.Contains("Driver de vídeo", (await sentry.Create().Single().ExecuteAsync(With(("mode", "details")), default)).Panel is { } p ? string.Join(" ", ((RowsBlock)p.Blocks[0]).Items.Select(r => r.Label)) : "");
     }
 }

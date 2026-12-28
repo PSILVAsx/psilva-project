@@ -19,6 +19,8 @@ public sealed record Settings
     public Aura.Core.World.Place? Home { get; init; }
     /// <summary>O último quadro usado, para não precisar repetir o nome.</summary>
     public Aura.Core.Work.WorkPlace? Board { get; init; }
+    /// <summary>Avisar sozinha de calor, memória, disco ou erro grave. "Para de vigiar o computador" desliga e guarda aqui.</summary>
+    public bool GuardPc { get; init; } = true;
     public int VoiceThreads { get; init; } = 4;
     /// <summary>Como ela chama você na saudação. Vazio: não usa nome.</summary>
     public string UserName { get; init; } = "";
