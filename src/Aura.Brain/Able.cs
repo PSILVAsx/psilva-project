@@ -52,8 +52,8 @@ internal static partial class Able
     /// <summary>O pedido traz números com que fazer conta.</summary>
     internal static bool Counts(string said) => Quantity().IsMatch(said) || Limit().IsMatch(said);
     /// <summary>Há conta a fazer: dois números, ou um só e uma pergunta de quantidade. "Cobraram cem reais que eu não pedi" é sobre direito, e virava conta de prejuízo.</summary>
-    internal static bool Weighs(string said) => Quantity().Matches(said).Count + Limit().Matches(said).Count is var n && (n >= 2 || n == 1 && Wants().IsMatch(said));
-    [GeneratedRegex(@"\b(?:quant[oa]s?|quando|qual|quais|em que|que (?:horas?|dia|tom|nota|valor|tamanho|parte)|dá para|dá pra|cab\w+|chega|basta|sobra|falta|vir\w+|how|what|which|when)\b", Loose)] private static partial Regex Wants();
+    internal static bool Weighs(string said) => Quantity().Matches(said).Count + Limit().Matches(said).Count is var n && (n >= 2 || (n == 1 || Skills.Reckoned(said)) && Wants().IsMatch(said));
+    [GeneratedRegex(@"\b(?:quant[oa]s?|quando|qual|quais|em que|que (?:horas?|dia|tom|acorde|nota|valor|tamanho|parte)|dá para|dá pra|cab\w+|chega|basta|sobra|falta|vir\w+|how|what|which|when)\b", Loose)] private static partial Regex Wants();
     /// <summary>A resposta sobre este texto pede conta com os números dele.</summary>
     internal static bool Reckons(string said, string text) => Reckon().IsMatch(said) && Figure().Count(text) >= 3;
     [GeneratedRegex(@"\b(?:quant[oa]s?|total|som[ae]\w*|peso|pes[ao]|porcentage\w+|percent\w+|por cento|concentra\w+|diversifica\w+|média|sobra|falta|how much|how many)\b|\banali\w+\b.*\b(?:carteira|investimentos?|gastos?|fatura|extrato|orçamento)\b", Loose)] private static partial Regex Reckon();
@@ -72,7 +72,7 @@ internal static partial class Able
 
     [GeneratedRegex(@"\b(?:guard|salv|registr|grav|captur|save|clip)\w*\b.*\b(?:lance|jogada|momento|clipe?|replay|gol|kill|play|moment)\b", Loose)] private static partial Regex Moment();
     [GeneratedRegex(@"\be\b|\band\b|\bdepois\b", Loose)] private static partial Regex Also();
-    [GeneratedRegex(@"\b(?:quais|qual|quant[oa]s?|que|vira|viram|dá|posso|corrig\w+|diz|diga|what|which|how)\b|\?", Loose)] private static partial Regex Asked();
+    [GeneratedRegex(@"\b(?:quais|qual|quant[oa]s?|que|pode|podem|vira|viram|dá|posso|corrig\w+|diz|diga|what|which|how)\b|\?", Loose)] private static partial Regex Asked();
     [GeneratedRegex(@"\b(?:máximo|mínimo|tudo|todo|talo|zero|em uma?|no uma?|quinto|quarto|max|min|full|half|percent|por cento)\b|%", Loose)] private static partial Regex Limit();
     [GeneratedRegex(@"\b(?:vê|veja|olha|confere|confira|checa|cheque|verifica|dá uma olhada|check|look)\b(?: (?:aí|lá|isso|já|it))*(?: (?:pra|para|for) (?:mim|me))?[.!?]*$", Loose)] private static partial Regex Check();
     [GeneratedRegex(@"\bcritérios? de aceit\w+|\bacceptance criteria\b", Loose)] private static partial Regex Acceptance();

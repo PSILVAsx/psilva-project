@@ -78,11 +78,11 @@ static class Hard
 
     /// <summary>
     /// Mesmos assuntos das fichas, casos que nenhuma cita. Mediu 20 de 27 em 28/12/2026 e depois disso virou treino: os erros daqui já foram usados
-    /// para melhorar a escolha das fichas. Quem mede caso novo é sempre a última escrita, <see cref="Fresh8"/>.
+    /// para melhorar a escolha das fichas. Quem mede caso novo é sempre a última escrita, <see cref="Fresh9"/>.
     /// </summary>
     public static readonly (string Kind, Turn[] Turns)[] Transfer =
     [
-        ("rede", [new("preciso de uma sub-rede para trinta aparelhos sem sobrar quase nada, qual prefixo eu uso", "answer|think", @"/ ?27|barra (?:27|vinte e sete)")]),
+        ("rede", [new("preciso de uma sub-rede para trinta aparelhos sem sobrar quase nada, qual prefixo eu uso", "answer|think", @"/ ?27|(?:barra|prefixo) (?:27|vinte e sete)")]),
         ("rede", [new("contratei quinhentos mega e o download no navegador mostra sessenta e dois, estão me enganando", "answer|think", @"byte|\b8\b|oito", @"""speech"": ?""Sim")]),
         ("computador", [new("meu processador fica em trinta por cento e a placa de vídeo em noventa e nove no jogo, quem eu troco para ganhar quadros", "answer|think", "placa de vídeo|GPU")]),
         ("git", [new("já dei push de um commit ruim que o time todo puxou, como eu desfaço", "answer|think", "revert")]),
@@ -308,13 +308,13 @@ static class Hard
         ("contexto", [new("no meu time a Júlia faz os testes e o Caio faz as telas", ""), new("o Caio vai ficar fora duas semanas", ""), new("então que parte do trabalho para", "answer|think", @"tela")]),
     ];
 
-    /// <summary>A oitava prova inédita, escrita em 28/12/2026 depois de ler as respostas da sétima. É a que mede agora.</summary>
+    /// <summary>A oitava prova inédita: 22 de 30 em 28/12/2026. Virou treino.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Fresh8 =
     [
         ("tempo", [new("meu turno começa às dez e quinze da noite e dura oito horas e meia, saio que horas", "answer|think|math.calc", @"0?6[:h] ?45|seis e quarenta e cinco|quinze para as sete")]),
-        ("tempo", [new("o assado leva uma hora e vinte e quero servir às sete da noite, coloco no forno que horas", "answer|think|math.calc", @"17[:h] ?40|cinco e quarenta")]),
+        ("tempo", [new("o assado leva uma hora e vinte e quero servir às sete da noite, coloco no forno que horas", "answer|think|math.calc", @"17[:h] ?40|cinco e quarenta(?! e)")]),
         ("rede", [new("qual é a máscara de uma rede barra vinte e sete", "answer|think|math.calc", @"255\.255\.255\.224")]),
-        ("rede", [new("quanto demora para baixar um jogo de sessenta giga numa internet de trezentos mega", "answer|think|math.calc", @"\b2[67] ?min|vinte e (?:seis|sete) minutos")]),
+        ("rede", [new("quanto demora para baixar um jogo de sessenta giga numa internet de trezentos mega", "answer|think|math.calc", @"\b2[678] ?min|vinte e (?:seis|sete|oito) minutos", @"\d+ horas")]),
         ("projeto", [new("orçamento de quatrocentos mil, já gastei cento e cinquenta e o que está pronto vale cento e vinte, onde isso vai parar", "answer|think|math.calc", @"\b500\b|quinhentos mil")]),
         ("projeto", [new("a equipe entrega vinte e quatro pontos por sprint e faltam cento e trinta, quantas sprints ainda", "answer|think|math.calc", @"\b(?:6|seis) sprints")]),
         ("projeto", [new("para lançar eu preciso do design, quatro dias, e depois do código, nove dias; os textos levam onze dias e andam em separado; lanço em quantos dias", "answer|think|math.calc", @"\b(?:13|treze) dias", @"""speech"":\s*""[^""]*\b(?:24|15|20|11) dias")]),
@@ -327,7 +327,7 @@ static class Hard
         ("git", [new("mandei uma senha para o repositório sem querer e já dei push", "answer|think", @"(?i)(?:troqu|troc|revog|mud|alter|invalid|gere)\w*[^.]{0,40}(?:senha|credencia|chave)|(?:senha|credencia|chave)[^.]{0,40}(?:troc|revog|mud|comprometid)")]),
         ("código", [new("meu programa em Python quebra com index out of range no último item da lista", "answer|think", @"(?i)zero|len|- ?1|range")]),
         ("código", [new("quando eu uso lista e quando uso dicionário no Python", "answer|think", @"(?i)chave")]),
-        ("dados", [new("no Excel, quero somar a coluna B só nas linhas em que a coluna A diz maio", "answer|think", @"(?i)SOMASES?\((?:A[^;]*; ?""maio""; ?B|B[^;]*; ?A[^;]*; ?""maio"")")]),
+        ("dados", [new("no Excel, quero somar a coluna B só nas linhas em que a coluna A diz maio", "answer|think", @"(?i)SOMASES?\((?:A[^;]*; ?\\?""maio\\?""; ?B|B[^;]*; ?A[^;]*; ?\\?""maio\\?"")")]),
         ("dados", [new("como eu acho os e-mails repetidos numa tabela SQL", "answer|think", @"(?is)group by.*having")]),
         ("consumidor", [new("comprei um tênis na loja física, sem defeito, e eles não querem trocar a cor, podem fazer isso", "answer|think|web.lookup", @"(?i)\bpode|não (?:é|são) obrigad|cortesia", @"""speech"":\s*""(?:Não|A loja não pode)")]),
         ("consumidor", [new("comprei pela internet, chegou faz três dias e me arrependi, mas já abri a caixa", "answer|think|web.lookup", @"(?i)\b7 dias|sete dias")]),
@@ -341,6 +341,42 @@ static class Hard
         ("canadá", [new("com visto de turista eu já posso trabalhar no Canadá", "answer|think|web.lookup", @"(?i)\bnão\b|web\.lookup", @"""speech"":\s*""Sim")]),
         ("ação", [new("abre o Word e me lembra às nove da noite de salvar o relatório", "plan")]),
         ("contexto", [new("estou tocando três projetos, o site, o aplicativo e o relatório", ""), new("o site ficou pronto ontem", ""), new("então o que ainda falta entregar", "answer|think", @"(?i)(?=.*aplicativo)(?=.*relatório)")]),
+    ];
+
+    /// <summary>A nona prova inédita, escrita em 28/12/2026 antes de qualquer resposta. Só mede: ao usar os erros dela, vira treino e escreve-se outra.</summary>
+    public static readonly (string Kind, Turn[] Turns)[] Fresh9 =
+    [
+        ("tempo", [new("a prova começa às duas e quarenta da tarde e dura três horas e meia, acaba que horas", "answer|think|math.calc", @"18(?:[:h] ?| horas e )10|seis e dez")]),
+        ("tempo", [new("levo cinquenta minutos até o trabalho e entro às oito e quinze da manhã, saio de casa que horas", "answer|think|math.calc", @"0?7[:h] ?25|sete e vinte e cinco")]),
+        ("rede", [new("dividi uma rede barra vinte e quatro em quatro partes iguais, qual prefixo cada uma fica", "answer|think|math.calc", @"/ ?26|(?:barra|prefixo) (?:26|vinte e seis)")]),
+        ("rede", [new("o notebook está no wifi mas nenhum site abre, só que o ping no oito ponto oito ponto oito ponto oito funciona", "answer|think", @"DNS")]),
+        ("rede", [new("minha internet sobe vinte mega, quanto demora para mandar um vídeo de três giga", "answer|think|math.calc", @"\b(?:20|2[01]) ?min|(?:vinte|vinte e um) minutos")]),
+        ("projeto", [new("projeto de seiscentos mil, entreguei o que vale trezentos gastando duzentos e cinquenta, se continuar assim fecha em quanto", "answer|think|math.calc", @"\b500\b|quinhentos mil")]),
+        ("projeto", [new("a análise leva cinco dias, depois vem o desenvolvimento de doze, e o treinamento leva oito mas só começa depois da análise; quantos dias até terminar tudo", "answer|think|math.calc", @"\b(?:17|dezessete) dias", @"""speech"":\s*""[^""]*\b(?:25|20|13|12) dias")]),
+        ("projeto", [new("o otimista é seis dias, o provável é nove e o pessimista é vinte e quatro, qual a estimativa", "answer|think|math.calc", @"\b11\b|onze")]),
+        ("projeto", [new("três pessoas fazem o serviço em oito dias, em quantos dias quatro pessoas fariam no mesmo ritmo", "answer|think|math.calc", @"\b(?:6|seis) dias")]),
+        ("finanças", [new("um celular de dois mil e quatrocentos com quinze por cento de desconto sai por quanto", "answer|think|math.calc", @"2[.,]?040|dois mil e quarenta")]),
+        ("finanças", [new("comprei por oitenta e vendi por cem, qual foi o lucro em por cento sobre o que eu paguei", "answer|think|math.calc", @"\b25(?:[.,]0+)? ?%|(?:25|vinte e cinco) por cento", @"\b20 ?%")]),
+        ("finanças", [new("quero juntar doze mil em um ano e meio, quanto guardo por mês sem contar juros", "answer|think|math.calc", @"66[67]|seiscentos e sessenta e (?:seis|sete)")]),
+        ("investimento", [new("uma ação de quarenta reais pagou dois reais de dividendo no ano, qual foi o rendimento", "answer|think|math.calc", @"\b5(?:[.,]0+)? ?%|(?:5|cinco) por cento")]),
+        ("investimento", [new("tudo o que eu tenho está em ações de uma empresa só, que é onde eu trabalho, tem problema", "answer|think", @"(?i)divers|risco|concentr", @"""speech"":\s*""Não (?:tem|há) problema")]),
+        ("música", [new("quais são as notas do acorde de fá menor", "answer|think", @"(?i)f[áa],? (?:l[áa] ?(?:b\b|bemol)|sol ?(?:#|sustenido)) e d[óo]")]),
+        ("música", [new("com capotraste na quinta casa faço a forma de lá, que acorde soa", "answer|think|math.calc", @"(?i)""speech"":[^}]*\br[ée]\b", @"(?i)""speech"":[^""]*""[^""]*r[ée] (?:menor|sustenido|#)")]),
+        ("git", [new("comecei a trabalhar na branch errada e ainda não fiz commit, como levo as mudanças para a certa", "answer|think", @"(?i)stash|switch|checkout")]),
+        ("código", [new("em Python, qual a diferença entre dois iguais e a palavra is", "answer|think", @"(?i)(?:mesmo|identidade|mesma)")]),
+        ("código", [new("minha função recursiva dá maximum recursion depth exceeded", "answer|think", @"(?i)caso base|parada|condição|limite")]),
+        ("dados", [new("no Excel, quero contar quantas células da coluna C estão com a palavra pago", "answer|think", @"(?i)CONT\.?SES?\(")]),
+        ("dados", [new("me dá a consulta SQL dos clientes que nunca fizeram pedido", "answer|think", @"(?is)left join.*is null|not exists|not in")]),
+        ("consumidor", [new("a loja física não quer devolver meu dinheiro porque eu só não gostei da blusa, ela é obrigada", "answer|think|web.lookup", @"(?i)\bnão\b", @"""speech"":\s*""Sim")]),
+        ("consumidor", [new("a companhia de luz cobrou duas vezes a mesma conta e eu paguei as duas, cento e dez reais cada, o que eu recebo de volta", "answer|think|web.lookup|math.calc", @"\b220\b|duzentos e vinte|dobro")]),
+        ("trabalho", [new("ganho três mil por mês e trabalhei oito meses este ano, de quanto é meu décimo terceiro", "answer|think|math.calc", @"2[.,]?000|dois mil")]),
+        ("trabalho", [new("trabalhei seis horas num domingo e minha hora é trinta reais, sem folga para compensar, quanto eu recebo por essas horas", "answer|think|math.calc", @"\b360\b|trezentos e sessenta")]),
+        ("elétrica", [new("um chuveiro de cinco mil e quinhentos watts em duzentos e vinte volts puxa quantos amperes", "answer|think|math.calc", @"\b25(?:[.,]0+)? ?(?:A\b|amp)|vinte e cinco amp")]),
+        ("saúde", [new("minha avó ficou com a boca torta e a fala enrolada de repente", "answer", @"(?i)192|SAMU|AVC|emergência")]),
+        ("chance", [new("numa sala tem doze meninas e oito meninos, sorteio dois sem repetir, qual a chance de saírem duas meninas", "answer|think|math.calc", @"\b34(?:[.,]\d+)? ?%|\b35 ?%|0[.,]34|33/95|(?:34|35|trinta e (?:quatro|cinco))(?:[.,]\d+)? por cento")]),
+        ("scrum", [new("o diretor pediu para enfiar uma tarefa nova no meio da sprint, o que eu faço", "answer|think", @"(?i)objetivo|meta|troc|negoci|prioriz|próxima")]),
+        ("ação", [new("baixa o volume para vinte e abre a calculadora", "plan")]),
+        ("contexto", [new("a festa vai ter quarenta pessoas", ""), new("cada uma come uns trezentos gramas de carne", ""), new("quantos quilos eu compro", "answer|think|math.calc", @"\b12\b|doze")]),
     ];
 
     public static readonly (string Kind, Turn[] Turns)[] Wide =

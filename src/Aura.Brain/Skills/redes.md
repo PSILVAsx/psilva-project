@@ -2,11 +2,11 @@
 name: redes
 description: Rede de casa, Wi-Fi e endereços IP
 quando: wi-fi, wifi, roteador*, rede barra, sub-rede*, subrede*, endereco ip, mascara de rede, cidr, ping, internet lenta, internet cai*, sinal fraco, repetidor*, mesh, cabo de rede, hosts
-tambem: internet, megabit*, megabyte*, mega de, mega e, download, upload, sem sinal, modem, fibra, dns, porta do roteador, ipv4, ipv6
+tambem: internet, megabit*, megabyte*, mega, giga, baixar, enviar, download, upload, sem sinal, modem, fibra, dns, porta do roteador, ipv4, ipv6
 pensar: sim
 ---
 - 2,4 GHz alcança mais longe e atravessa melhor as paredes, mas é mais lento e sofre interferência; 5 e 6 GHz são rápidos e de alcance curto. Longe do roteador, trocar para 2,4 GHz costuma ajudar; perto, prefira 5.
 - Rápido perto e lento longe é cobertura: teste a outra faixa no lugar, suba e centralize o roteador, e só então pense em ponto de acesso ligado por cabo ou mesh. Repetidor sem fio perde velocidade.
 - Lento também no cabo: o problema é o plano, o provedor ou o aparelho. Jogo travando é mais ping e perda do que velocidade.
 - Prefixo /n ("rede barra n", "barra n"): n é a parte fixa, e sobram 32 - n bits, são 2^(32-n) endereços nessa rede, e para aparelhos ficam 2^(32-n) - 2 (saem rede e difusão). O roteador também ocupa um. Fale de uma rede só, a menos que peçam para dividir.
-- O plano é vendido em megabit por segundo; navegador e programas mostram megabyte por segundo, que é 8 vezes maior: divida o plano por 8 antes de comparar.
+- O plano é vendido em megabit por segundo; navegador e programas mostram megabyte por segundo, que é 8 vezes maior: divida o plano por 8 antes de comparar. Tempo para baixar ou enviar, em segundos = megabits do arquivo / mega da velocidade.

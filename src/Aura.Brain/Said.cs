@@ -49,9 +49,43 @@ internal static partial class Said
     public static string Reminder(string text)
     {
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
-        string[] all = [.. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite")];
-        return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.]";
+        var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
+        string[] all = [.. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos")];
+        return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
+
+    /// <summary>Arquivo se mede em byte e internet em bit: a conversão era feita duas vezes, ou nenhuma, e 27 minutos viravam 3 horas. Aqui o arquivo já vai na unidade da internet.</summary>
+    private static IEnumerable<string> Sizes(string text)
+    {
+        if (!Transfer().IsMatch(text)) yield break;
+        foreach (var (words, value) in Numbers(text).Concat(Digits().Matches(text).Select(m => (m.Value, decimal.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture)))))
+        {
+            var at = text.IndexOf(words, StringComparison.Ordinal); if (at < 0) continue;
+            if (Giga().Match(text[(at + words.Length)..]) is { Success: true } g) yield return $"{words} {g.Groups[1].Value} de arquivo = {(value * 8000).ToString("0.######", CultureInfo.InvariantCulture)} megabits, já convertidos: divida só pela velocidade em mega para ter os segundos";
+        }
+    }
+    [GeneratedRegex(@"\b(?:baix(?:ar|a|o|ando)|envi\w+|mand(?:ar|o)|sub(?:ir|o|e)|download|upload|transfer\w+)\b.*\b(?:internet|mega|mbps|fibra|velocidade)\b|\b(?:internet|mega|mbps|fibra)\b.*\b(?:baix(?:ar|a|o|ando)|envi\w+|mand(?:ar|o)|sub(?:ir|o|e)|download|upload|transfer\w+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Transfer();
+    [GeneratedRegex(@"^ ?(gigas?|gigabytes?|GB)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Giga();
+    [GeneratedRegex(@"\d+(?:[.,]\d+)?", RegexOptions.CultureInvariant)] private static partial Regex Digits();
+
+    /// <summary>"Orçamento de quatrocentos mil, já gastei cento e cinquenta": o "mil" dito uma vez vale para os dois, e a conta saía com 150 reais.</summary>
+    private static string Shared(string text)
+    {
+        var all = Numbers(text); if (!all.Any(n => n.Value >= 10_000 && n.Value % 1000 == 0 && n.Words.EndsWith("mil", StringComparison.OrdinalIgnoreCase))) return "";
+        var from = 0; var loose = new List<string>();
+        foreach (var (words, value) in all)
+        {
+            var at = text.IndexOf(words, from, StringComparison.Ordinal); if (at < 0) continue; from = at + words.Length;
+            if (value is >= 10 and < 1000 && Alone().IsMatch(text[from..])) loose.Add($"{words} = {(value * 1000).ToString("0.######", CultureInfo.InvariantCulture)}");
+        }
+        return loose.Count == 0 ? "" : $" O \"mil\" foi dito uma vez e vale também para os valores sem unidade: {string.Join("; ", loose)}. Use estes.";
+    }
+    /// <summary>O número acabou ali, sem dizer do que é: nada de "dias", "por cento" ou "reais" logo depois.</summary>
+    [GeneratedRegex(@"^\s*(?:$|[,.;:?!]|(?:e|que|mas|onde|se|já|nesse|neste|quanto|até|então)\b|\p{L}+ndo\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Alone();
+
+    /// <summary>"Uma hora e vinte" é uma demora só, de 80 minutos, e não os números um e vinte.</summary>
+    private static int Span(Match m) => (Numbers(m.Groups[1].Value + " por").Select(n => (int)n.Value).FirstOrDefault() * 60) + (m.Groups[2].Value.Equals("meia", StringComparison.OrdinalIgnoreCase) ? 30 : Numbers(m.Groups[2].Value).Select(n => (int)n.Value).FirstOrDefault(n => n < 60));
+    [GeneratedRegex(@"\b([\p{L}]+(?: e (?:uma|duas|três))?) horas? e (meia|(?:vinte|trinta|quarenta|cinquenta)(?: e (?:um|dois|três|quatro|cinco|seis|sete|oito|nove))?|cinco|dez|quinze|dezesseis|dezessete|dezoito|dezenove|onze|doze|treze|catorze|quatorze)(?: minutos|(?=$|[^\p{L} ]| (?:e|a|à|às|ao|até|para|pra|por|d[aeo]|em|n[ao]|que|mais|depois|antes|cada|quando|então|começo|saio|chego)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Spans();
 
     /// <summary>"Às onze e quarenta da noite" é 23:40, e o cérebro montava a conta com 11:40.</summary>
     /// <returns>Cada hora do relógio com os minutos desde a meia-noite, na ordem.</returns>

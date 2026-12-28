@@ -14,7 +14,8 @@ public sealed class SumsTests
     [Theory] [InlineData("""{"tool":"sums","relation":"x","sums":[]}""")] [InlineData("""{"tool":"sums","relation":"x","sums":[{"name":"a","what":"a","expression":"c+1"}]}""")] [InlineData("""{"tool":"sums","relation":"x","sums":[{"name":"a","what":"a","expression":"1/0"},{"name":"b","what":"b","expression":"a*2"}]}""")] [InlineData("nada")]
     public void NeverGuessesWhatCannotBeComputed(string text) => Assert.Equal("", Sums.Solve(text));
 
-    [Fact] public void FormatFitsTheEngine() => Assert.Contains("expression", Grammar.From(Sums.Schema));
+    [Fact] public void FormatFitsTheEngine() => Assert.Contains("means", Grammar.From(Sums.Schema));
+    [Fact] public void RefusesALimitItCannotKeep() => Assert.Throws<NotSupportedException>(() => Grammar.From(new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["pattern"] = "^a$" }));
 
     [Theory]
     [InlineData("mil e duzentos em doze vezes ou mil e oitenta à vista", "1200|12|1080")] [InlineData("chuveiro de sete mil e quinhentos watts em duzentos e vinte volts", "7500|220")] [InlineData("rendendo zero vírgula oito por cento", "0.8")] [InlineData("zero vírgula zero cinco", "0.05")]
@@ -27,6 +28,49 @@ public sealed class SumsTests
     [Theory] [InlineData("dormi às onze e quarenta da noite e acordei às seis e quinze", "1420|375")] [InlineData("das nove da manhã até as cinco e meia da tarde", "540|1050")] [InlineData("saio à meia-noite", "0")] [InlineData("cheguei ao meio-dia", "720")] [InlineData("às doze e dez da noite", "10")] [InlineData("a três quilômetros daqui", "")] [InlineData("o resto da dez vezes", "")]
     public void ReadsTheClock(string text, string want) => Assert.Equal(want, string.Join('|', Said.Clocks(text).Select(c => c.Minutes)));
 
+    [Theory] [InlineData("leva uma hora e vinte e quero às sete da noite, começo que horas", "uma hora e vinte = 80 minutos")] [InlineData("dura oito horas e meia", "oito horas e meia = 510 minutos")] [InlineData("trabalho duas horas e trinta pessoas ajudam", "trinta = 30")] [InlineData("o filme tem duas horas e dez minutos", "= 130 minutos")] [InlineData("chego às três horas e dez da tarde", "15:10")]
+    public void ReadsHowLongThingsTake(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+
+    [Theory] [InlineData("orçamento de quatrocentos mil, já gastei cento e cinquenta e o que está pronto vale cento e vinte, onde vai parar", "cento e cinquenta = 150000; cento e vinte = 120000")] [InlineData("projeto de seiscentos mil, entreguei trezentos gastando duzentos e cinquenta", "trezentos = 300000; duzentos e cinquenta = 250000")]
+    public void OneThousandServesThemAll(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Theory] [InlineData("ganho vinte mil e trabalho há quinze anos")] [InlineData("devo vinte mil a dez por cento, em trinta dias")] [InlineData("mil e quinhentos em doze vezes")] [InlineData("custa trinta mil e dou cem reais")]
+    public void ThousandStaysWhereItBelongs(string text) => Assert.DoesNotContain("dito uma vez", Said.Reminder(text));
+
+    [Theory] [InlineData("o assado leva uma hora e vinte e quero servir às sete da noite, coloco no forno que horas", "Coloque às cinco e quarenta e cinco.", true)] [InlineData("tenho dez caixas de doze, quantas latas", "São 120 latas.", true)] [InlineData("tenho dez caixas de doze, quantas latas", "Você tem dez caixas de doze.", false)]
+    [InlineData("comprei faz três dias e quero trocar os dez", "Você tem 7 dias.", false)] [InlineData("quantos anos tem o Brasil", "Tem 526 anos.", false)]
+    public void NoticesSumsDoneInTheHead(string said, string speech, bool want) => Assert.Equal(want, Sums.Guess(said, speech));
+
+    [Theory] [InlineData("1126.825", "Viram mil e doze reais.", true)] [InlineData("1126.825", "Viram 1.126,83 reais.", false)] [InlineData("1126.825", "Viram mil cento e vinte e seis reais.", false)] [InlineData("405 (no relógio, 06:45 do dia seguinte)", "Você sai às 06:45.", false)] [InlineData("0.51", "A chance é de 51%.", false)]
+    [InlineData("24600", "Dá 24,6 mil reais.", false)] [InlineData("5.417", "São 6 sprints.", false)] [InlineData("6", "São 5 sprints.", true)] [InlineData("30.75 (no relógio, 06:45 do dia seguinte)", "Você sai às 30,75 horas.", true)] [InlineData("6", "Depende do time.", false)] [InlineData("500000", "Vai parar em cincocentos mil.", true)] [InlineData("10 (nota: lá# ou si bemol)", "Sai si maior.", true)] [InlineData("10 (nota: lá# ou si bemol)", "A forma de sol vira lá sustenido.", false)] [InlineData("10 (nota: lá# ou si bemol)", "Sai si bemol maior.", false)]
+    public void TheSpokenNumberIsTheCalculatedOne(string result, string speech, bool off) => Assert.Equal(off, Sums.Off($"\n[Contas:\n- a: 1 + 1 = 2\n- b: 3 * 3 = {result}\nCopie = x.]", speech));
+
+    [Theory] [InlineData("500000", "500.000")] [InlineData("1126.825", "1.126,83")] [InlineData("405 (no relógio, 06:45 do dia seguinte)", "06:45 do dia seguinte")] [InlineData("0.125 (12.5%)", "12,5%")] [InlineData("10 (nota: lá# ou si bemol)", "lá#")] [InlineData("80 (1 h 20 min)", "1 h 20 min")]
+    public void SaysTheResultAsPeopleDo(string result, string want) => Assert.Equal(want, Sums.Figure($"\n- b: 3 * 3 = {result}\n"));
+    [Fact] public void TheResultCannotBeLeftOut() => Assert.Contains("\"R$ 500.000\" char{0,300}", Grammar.From(LocalMind.Told("R$ 500.000")));
+
+    [Theory] [InlineData("400000 - 150", true)] [InlineData("10000 + 1200", false)] [InlineData("400000 / 120 * 150", false)] [InlineData("1000 + 50", false)]
+    public void SuspectsALostThousand(string expression, bool want) => Assert.Equal(want, Sums.Doubt(Sum(("a", expression))).Contains("tamanhos muito diferentes", StringComparison.Ordinal));
+    [Theory] [InlineData("hora de saída em horas e minutos", "(1335 + 510) / 60", "06:45 do dia seguinte")] [InlineData("hora de saída em minutos totais", "1335 + 510", "06:45 do dia seguinte")] [InlineData("hora de saída no relógio", "1845 / 60", "06:45 do dia seguinte")] [InlineData("horário de começar, em minutos", "1140 - 80", "no relógio, 17:40)")]
+    public void AMomentIsAClock(string what, string expression, string want) => Assert.Contains(want, Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+    [Theory] [InlineData("valor da hora de trabalho", "60 * 2")] [InlineData("duração em horas", "61 / 2")]
+    public void AnAmountIsNotAClock(string what, string expression) => Assert.DoesNotContain("no relógio", Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+    [Fact] public void BitsAreConvertedOnce() { Assert.Contains("só um dos lados", Sums.Doubt(Sum(("megabits", "60000 * 8"), ("tempo", "megabits / (300 / 8)")))); Assert.Contains("só um dos lados", Sums.Doubt(Sum(("segundos dos bits", "60 * 8000 / (300 / 8)")))); Assert.DoesNotContain("só um dos lados", Sums.Doubt(Sum(("megabits", "60000 * 8"), ("tempo", "megabits / 300")))); }
+    [Fact]
+    public void KeepsTheMinutesOfAClock()
+    {
+        const string Night = """{"tool":"sums","asked":"a hora de saída do turno","facts":[],"relation":"x","sums":[{"name":"fim","what":"minutos totais desde a meia-noite","expression":"1335 + 510"},{"name":"horas","what":"horas completas da saída","expression":"ceil(fim / 60)"},{"name":"resto","what":"minutos restantes","expression":"fim % 60"}]}""";
+        Assert.Contains("06:45", Sums.Figure(Sums.Solve(Night))); Assert.Equal("", Sums.Doubt(Night));
+        Assert.Contains("= 2", Sums.Solve("""{"tool":"sums","asked":"preço do estacionamento em reais, por hora cheia","facts":[],"relation":"x","sums":[{"name":"h","what":"horas cobradas","expression":"ceil(95 / 60)"}]}"""));
+    }
+    [Theory] [InlineData("quanto demora para baixar sessenta giga em trezentos mega", "60*8000/300", true)] [InlineData("quanto é quinze por cento de oitenta", "80*15/100", false)] [InlineData("quanto é quinze por cento de oitenta", "80*0.15", false)] [InlineData("divide cento e quarenta e quatro por doze", "144/12", false)] [InlineData("com vinte por cento de desconto, cento e sessenta vira quanto", "160*0.8", false)]
+    public void AProblemIsNotJustASum(string said, string expression, bool want) => Assert.Equal(want, Sums.Modeled(said, expression));
+    [Theory] [InlineData("quanto demora para baixar sessenta giga numa internet de trezentos mega", "480000 megabits")] [InlineData("minha internet sobe 20 mega, quanto demora para mandar um vídeo de 1,5 GB", "12000 megabits")]
+    public void FilesComeInTheUnitOfTheInternet(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Theory] [InlineData("tenho dezesseis giga de memória, chega para jogar")] [InlineData("minha internet é de trezentos mega e cai toda hora")]
+    public void OnlyFilesAreConverted(string text) => Assert.DoesNotContain("megabits", Said.Reminder(text));
+    [Fact] public void TimeIsNotRoundedUp() { Assert.Contains("perdeu os minutos", Sums.Doubt(Sum(("horas", "ceil(1638 / 3600)")))); Assert.DoesNotContain("perdeu os minutos", Sums.Doubt(Sum(("sprints", "ceil(130 / 24)")))); }
+    [Fact] public void SuspectsALostThousandInsideAStep() => Assert.Contains("tamanhos muito diferentes", Sums.Doubt(Sum(("gasto", "150 + 120"), ("falta", "400000 - gasto"))));
+
     private static string Sum(params (string Name, string Expression)[] steps) => $$"""{"tool":"sums","asked":"x","facts":[],"relation":"x","sums":[{{string.Join(",", steps.Select(s => $$"""{"name":"{{s.Name}}","what":"{{s.Name}}","expression":"{{s.Expression}}"}"""))}}]}""";
     [Fact]
     public void PointsAtWhatDoesNotFit()
@@ -35,7 +79,7 @@ public sealed class SumsTests
         Assert.Equal("", Sums.Doubt(Sum(("bits", "32 - 26"), ("total", "2 ^ bits - 2")))); Assert.Equal("", Sums.Doubt(Sum(("a", "50000 / 10"), ("b", "30000 / 2")))); Assert.Equal("", Sums.Doubt(Sum(("idc", "100 / 120"), ("fim", "500 / (100 / 120)")))); Assert.Equal("", Sums.Doubt("nada"));
     }
 
-    [Theory] [InlineData("cobrou um serviço que eu nunca pedi e já paguei cem reais", false)] [InlineData("em que tom fica se eu subir dois tons", true)] [InlineData("projeto de duzentos mil, entreguei oitenta", true)] [InlineData("quantas câmeras cabem numa rede de vinte", true)]
+    [Theory] [InlineData("cobrou um serviço que eu nunca pedi e já paguei cem reais", false)] [InlineData("em que tom fica se eu subir dois tons", true)] [InlineData("projeto de duzentos mil, entreguei oitenta", true)] [InlineData("quantas câmeras cabem numa rede de vinte", true)] [InlineData("quais são as notas do acorde de mi maior", true)] [InlineData("como eu treino acorde no violão", false)]
     public void OnlyCountsWhenThereIsSomethingToCount(string said, bool want) => Assert.Equal(want, Able.Weighs(said));
 
     [Theory] [InlineData("(2 * 20 / 10) ** 0.5", "= 2")] [InlineData("sqrt(9)", "= 3")] [InlineData("ceil(5.2) * 2", "= 12")] [InlineData("min(30 + 3 * 25; 90)", "= 90")] [InlineData("max(3, 4)", "= 4")] [InlineData("ceil(12 / 1,5)", "= 8")] [InlineData("ceil(7500 / 220; 10, 16, 20, 25, 32, 40, 50)", "= 40")] [InlineData("max(3; 9; 4)", "= 9")]
@@ -44,8 +88,13 @@ public sealed class SumsTests
     [Theory] [InlineData("sqrt(0-1)")] [InlineData("max(1)")] [InlineData("ceil(60; 10; 20)")] [InlineData("max(10,16,20) where max > 3")] [InlineData("system(1)")]
     public void RefusesWhatIsNotASum(string expression) => Assert.Equal("", Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"x","expression":"{{expression}}"}]}"""));
 
-    [Theory] [InlineData("hora de chegada em minutos", "500+180", "11 h 20 min")] [InlineData("tempo em horas", "5/2", "2 h 30 min")] [InlineData("fim, em minutos desde a meia-noite", "1280+170", "00:10 do dia seguinte")] [InlineData("chance de sair", "1/8", "(12.5%)")] [InlineData("tempo em segundos", "2000", "cerca de 33 minutos")]
+    [Theory] [InlineData("hora de chegada em minutos", "500+180", "no relógio, 11:20")] [InlineData("tempo em horas", "5/2", "2 h 30 min")] [InlineData("fim, em minutos desde a meia-noite", "1280+170", "00:10 do dia seguinte")] [InlineData("chance de sair", "1/8", "(12.5%)")] [InlineData("tempo em segundos", "2000", "cerca de 33 minutos")]
     public void SaysTimeAsPeopleDo(string what, string expression, string want) => Assert.Contains(want, Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+    [Theory] [InlineData("quais são as notas do acorde de si menor", "terça do acorde", "11 + 3", "(nota: ré)")] [InlineData("que acorde sai com capotraste", "acorde que sai", "9 + 2", "(nota: si)")]
+    public void NamesTheNote(string asked, string what, string expression, string want) => Assert.Contains(want, Sums.Solve($$"""{"tool":"sums","asked":"{{asked}}","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+    [Theory] [InlineData("nota final na escola", "5 + 3")] [InlineData("intervalo do acorde em semitons", "4 + 3")]
+    public void OnlyMusicHasNotes(string what, string expression) => Assert.DoesNotContain("(nota:", Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+
     [Theory] [InlineData("valor da hora em reais", "31/2")] [InlineData("tempo em horas", "3")] [InlineData("caixas", "7.5")]
     public void LeavesOtherNumbersAlone(string what, string expression) => Assert.DoesNotContain(" min)", Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
 }

@@ -6,6 +6,7 @@ namespace Aura.Brain;
 /// <summary>
 /// Traduz o formato da resposta para a gramática do motor, sem lugar para quebras de linha nem recuos.
 /// A tradução do próprio motor os permite, e no processador cada símbolo a mais custa tempo.
+/// Além do formato comum, aceita em textos "has": a fala traz este trecho.
 /// O espaço depois dos dois-pontos fica: sem ele o modelo, que aprendeu a escrever assim, escolheu errado 3 de 10 vezes.
 /// </summary>
 internal static class Grammar
@@ -27,6 +28,9 @@ internal static class Grammar
         return (string?)s["type"] switch
         {
             "integer" => "integer", "boolean" => "boolean",
+            // Um limite que a tradução ignora em silêncio parece valer e não vale: aconteceu com "pattern".
+            "string" when s["pattern"] is not null => throw new NotSupportedException("Use \"has\" no lugar de \"pattern\"."),
+            "string" when (string?)s["has"] is { } inside => $"\"\\\"\" [^\"\\\\0-9\\x7F\\x00-\\x1F]{{4,140}} {Literal(JsonValue.Create(inside).ToJsonString(Plain)[1..^1])} char{{0,300}} \"\\\"\"",
             "string" => $"\"\\\"\" char{((int?)s["maxLength"] is { } most ? $"{{0,{most}}}" : "*")} \"\\\"\"",
             "array" when (int?)s["maxItems"] is { } most => List(s, most, named),
             "object" => Fields(s, named),
@@ -54,5 +58,6 @@ internal static class Grammar
         return text.Append(" \"}\"").ToString();
     }
 
+    private static readonly System.Text.Json.JsonSerializerOptions Plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static string Literal(string s) => "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 }

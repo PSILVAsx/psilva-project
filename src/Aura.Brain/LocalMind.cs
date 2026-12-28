@@ -120,11 +120,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         try
         {
             var usable = Usable();
-            var ask = Request(heard, usable, deep: false); var held = false;
+            var ask = Request(heard, usable, deep: false); var held = false; var guessed = false;
             // Sobre arquivo, tela ou texto copiado, espera a resposta inteira: a negação às vezes vinha só na segunda frase, já falada a primeira.
             var careful = Able.Reads(heard.Text) && usable.Any(t => t.Name == "document.read");
             // "Posso abrir para você, quer que eu abra?" no lugar de abrir: a fala é segurada e ele escolhe de novo, avisado de que a ação existe.
-            var read = Read(await model.CompleteAsync(ask, soFar => { held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held && !careful) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
+            var read = Read(await model.CompleteAsync(ask, soFar => { guessed = guessed || !flow.Started.IsCompleted && Sums.Guess(heard.Text, SpeechFlow.Ready(soFar)); held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held && !careful && !guessed) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
             // Negou ou só ofereceu ler: escolhe entre ler e procurar, sem poder responder outra vez que não consegue.
             if (!flow.Started.IsCompleted && read.Thought.Answer is { } blind && Blind(heard.Text, blind.Speech) && usable.Where(t => t.Name == "document.read" || t.Name == "files.find" && !Inside(heard.Text)).ToArray() is { Length: > 0 } reading)
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + ReadIt)], Schema = new JsonObject { ["anyOf"] = new JsonArray([.. reading.Select(Action)]) } }, null, flow.Token), heard.Language, usable);
@@ -132,6 +132,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + (Writing().IsMatch(heard.Text) ? WriteIt : DoIt))] }, flow.Feed, flow.Token), heard.Language, usable);
             // Quando a "conta" veio com letras ou texto, o pedido era para raciocinar, não para a calculadora.
             if (read.Thought.Call is { Tool: "math.calc" } sum && Calculator.Solve(sum.Arguments.GetValueOrDefault("expression") as string ?? "") is null) read = (read.Thought, true);
+            else if (read.Thought.Call is { Tool: "math.calc" } problem && Able.Weighs(heard.Text) && Sums.Modeled(heard.Text, problem.Arguments.GetValueOrDefault("expression") as string ?? "")) read = (read.Thought, true);
+            // Fez a conta de cabeça: nada foi falado ainda, e a conta é montada e resolvida de verdade.
+            if (guessed && !flow.Started.IsCompleted && read.Thought.Answer is not null) read = (read.Thought, true);
             // Fuso dado em número é conta, e não uma cidade para procurar.
             if (read.Thought.Call is { Tool: "world.time" } zone && Zone().IsMatch(zone.Arguments.GetValueOrDefault("place") as string ?? "")) read = (read.Thought, true);
             if (read.Deep)
@@ -140,13 +143,16 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 var deep = Request(heard, usable, deep: true); var solved = ""; var numbers = Said.Reminder(heard.Text);
                 if (Able.Weighs(heard.Text))
                 {
-                    async Task<string> Mount(string doubt) => await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = Sums.Schema, MaxTokens = 700 }, null, flow.Token);
+                    async Task<string> Mount(string doubt) => await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = Sums.Schema, MaxTokens = 1100 }, null, flow.Token);
                     var first = await Mount(""); solved = Sums.Solve(first);
                     if (Sums.Doubt(first) is { Length: > 0 } doubt && Sums.Solve(await Mount(doubt)) is { Length: > 0 } again) solved = again;
                 }
                 // Com a conta montada e resolvida, falta só dizer: pensar tudo de novo levaria o dobro do tempo.
                 if (solved.Length > 0) deep = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + solved)], Schema = new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) }, MaxTokens = 900 };
-                read = Read(await model.CompleteAsync(deep, flow.Feed, flow.Token), heard.Language, usable);
+                // O número falado tem de ser o calculado: "1126,83" chegou a sair como "mil e doze reais". Se não bate, diz de novo, uma vez.
+                var off = false; var told = await model.CompleteAsync(deep, soFar => { off = off || !flow.Started.IsCompleted && Sums.Off(solved, SpeechFlow.Ready(soFar)); if (!off) flow.Feed(soFar); }, flow.Token);
+                if (off && !flow.Started.IsCompleted) told = await model.CompleteAsync(deep with { Messages = [.. deep.Messages.Take(deep.Messages.Count - 1), new("user", deep.Messages[^1].Content + $"\n[O resultado é {Sums.Figure(solved)}. Diga exatamente isso.]")], Schema = new JsonObject { ["anyOf"] = new JsonArray(Told(Sums.Figure(solved))) } }, flow.Feed, flow.Token);
+                read = Read(told, heard.Language, usable);
             }
             read = (Ground(heard, read.Thought), false); if (read.Thought.Look.Count > 0) notice(Lang.Pick(heard.Language, "Vou verificar.", "Let me check."));
             var panel = read.Thought.Answer?.Panel;
@@ -274,7 +280,10 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     }
 
     /// <summary>A frase aponta para o que ela acabou de dizer: "resume isso", "explica melhor", "por que você acha isso".</summary>
-    internal static bool RefersBack(string said) => Back().IsMatch(said);
+    /// <remarks>Em "gastei cento e cinquenta e o pronto vale cento e vinte, onde isso vai parar", o "isso" é a própria história contada antes dele, e não a resposta anterior: tomado por continuação, o pedido ficava sem a ficha do assunto.</remarks>
+    internal static bool RefersBack(string said) => Back().Matches(said).Any(m => said[..m.Index].Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < Story);
+    /// <summary>Palavras antes do "isso" que já contam uma história inteira.</summary>
+    private const int Story = 8;
     [GeneratedRegex(@"\b(?:isso|isto|disso|disto|nisso|nisto|aquilo|(?:você|vc) (?:disse|falou|recomendou|sugeriu)|sua (?:última )?resposta|this|that|it|you (?:said|suggested|recommended))\b|^(?:agora |então |e |now )?(?:resum|expli|reescrev|traduz|detalh|continu|simplific|aprofund|summari|explain|rewrite|translate|continue|simplify)\w*(?: (?:mais|melhor|de novo|em uma frase|em (?:inglês|português)|pr[ao] (?:inglês|português)|para (?:o )?(?:inglês|português)|again|better|more))*[.!?]?$|^(?:(?:deix|faz|faç|coloc|bot)\w* )?(?:(?:um pouco|bem|muito|ainda) )?(?:mais|menos) (?:curt|simples|leve|formal|informal|direto|amig|longo|técnic|educad)\w*\b|^(?:mais detalhes|de outro jeito|shorter|simpler)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Back();
 
@@ -384,6 +393,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private static JsonObject Only(string value) => new() { ["const"] = value };
 
     // No processador cada palavra custa tempo: a resposta rápida tem poucos itens e tamanho limitado.
+    /// <summary>Uma resposta cuja fala traz, obrigatoriamente, este resultado: o cérebro escolhe as palavras em volta, e não o número.</summary>
+    internal static JsonObject Told(string figure)
+    {
+        var answer = Answer(6); answer["properties"]!["speech"] = new JsonObject { ["type"] = "string", ["has"] = figure }; return answer;
+    }
     private static JsonObject Answer(int points) => Object(("tool", Only("answer"), true), ("speech", Text(points > 3 ? 900 : 500), true), ("title", Text(60), true),
         ("points", new JsonObject { ["type"] = "array", ["maxItems"] = points, ["items"] = Object(("label", Text(60), true), ("detail", Text(points > 3 ? 200 : 160), true)) }, true));
 

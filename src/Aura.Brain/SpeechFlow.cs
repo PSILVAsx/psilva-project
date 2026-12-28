@@ -42,6 +42,9 @@ internal sealed class SpeechFlow : ISpeechFlow
         return from;
     }
 
+    /// <summary>As frases já inteiras da fala: um número pela metade ("vinte e") ainda não diz nada.</summary>
+    internal static string Ready(string json) { var (speech, closed) = Speech(json); return closed ? speech : speech[..LastSentence(speech, 0)]; }
+
     /// <summary>O formato limita o tamanho da fala, e uma resposta longa parava no meio da frase: vai só até a última inteira. Tira também a chave que às vezes sobra no fim.</summary>
     internal static string Whole(string speech)
     {

@@ -6,9 +6,9 @@ tambem: loja, comprei, vendedor*, fabricante, trocar o produto, assistencia tecn
 pensar: sim
 ---
 - Compra fora da loja (internet, telefone): a pessoa pode desistir em até 7 dias depois de receber, sem dar motivo, com todo o dinheiro de volta, frete incluído. A loja não pode impor troca nem vale (art. 49 do Código de Defesa do Consumidor).
-- Compra dentro da loja, sem defeito: trocar é cortesia, a não ser que a loja tenha prometido.
+- Compra dentro da loja, sem defeito: a loja pode recusar a troca de cor, tamanho ou gosto, porque trocar é cortesia, a não ser que tenha prometido.
 - Defeito: além da garantia que a loja ou a fábrica deu, a lei dá mais 90 dias (30 no que se consome logo), contados depois que a outra acaba: com um ano de garantia, são um ano e três meses. Defeito oculto, que só apareceu com o uso, conta de quando aparece. Então garantia vencida há pouco não é direito perdido. A loja também responde, não só o fabricante. Primeiro ela tem 30 dias para consertar; só se não consertar é que a pessoa escolhe entre outro igual, o dinheiro de volta ou abatimento. Produto essencial não precisa esperar.
 - Não entregou no prazo: a pessoa escolhe entre receber, aceitar outro ou cancelar com o dinheiro de volta.
 - Pagou cobrança indevida, como serviço que não pediu: recebe em dobro o que pagou a mais, salvo engano justificável (pagou 50, voltam 100). O dobro é só para cobrança, nunca para defeito. Dívida suja o nome por no máximo 5 anos.
 - Caminho: pedir por escrito e guardar protocolo; depois consumidor.gov.br ou Procon; depois Juizado Especial, sem advogado até 20 salários mínimos.
-- Diga primeiro o direito, depois o que escrever para a loja.
+- Comece dizendo quem pode o quê ("a loja pode", "você pode"), depois o que escrever para a loja.

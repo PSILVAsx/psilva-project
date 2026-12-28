@@ -166,6 +166,8 @@ public class MindTests
     public void KeepsTheSharp(string text, string want) => Assert.Equal(want, LocalMind.Clean(text));
     [Theory, InlineData("deixa mais leve, tá muito formal"), InlineData("um pouco mais curto")]
     public void AskingForAnotherToneIsAboutTheLastAnswer(string said) => Assert.True(LocalMind.RefersBack(said));
+    [Theory] [InlineData("orçamento de quatrocentos mil, já gastei cento e cinquenta e o pronto vale cento e vinte, onde isso vai parar", false)] [InlineData("comprei um tênis na loja e eles não querem trocar, podem fazer isso", false)] [InlineData("por que você acha isso", true)] [InlineData("e se a gente fizer isso em dois meses", true)] [InlineData("o que você recomendou antes de eu contar do prazo ainda vale para isso", true)]
+    public void AStoryExplainsItsOwnPronoun(string said, bool back) => Assert.Equal(back, LocalMind.RefersBack(said));
 
     [Fact]
     public async Task RemembersTheConversationForAWhile()

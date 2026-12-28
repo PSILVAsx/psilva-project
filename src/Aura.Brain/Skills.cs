@@ -10,7 +10,7 @@ namespace Aura.Brain;
 /// </summary>
 internal static partial class Skills
 {
-    public sealed record Skill(string Name, string Description, string[] When, string[] Also, string Body, bool Careful);
+    public sealed record Skill(string Name, string Description, string[] When, string[] Also, string Body, bool Careful, bool Sums = false);
 
     private const int Most = 2;
     /// <summary>Só para as provas medirem quanto as fichas ajudam.</summary>
@@ -35,6 +35,9 @@ internal static partial class Skills
     /// <summary>Assunto em que a primeira resposta costuma errar: conta com regra, ou regra com exceção.</summary>
     public static bool Careful(string said) => Find(said) is { Count: > 0 } all && all[0].Careful;
 
+    /// <summary>Assunto que se resolve com conta mesmo quando a frase não traz número: "quais são as notas de si menor".</summary>
+    public static bool Reckoned(string said) => Find(said) is { Count: > 0 } all && all[0].Sums;
+
     /// <summary>Palavra de "quando" é própria do assunto e pesa o dobro da de "tambem", que só costuma aparecer nele. Expressão de duas palavras diz mais sobre o assunto do que uma palavra só.</summary>
     private static int Weight(string text, string when) => text.Contains(when.EndsWith('*') ? " " + when[..^1] : " " + when + " ", StringComparison.Ordinal) ? when.Contains(' ') ? 2 : 1 : 0;
 
@@ -48,7 +51,7 @@ internal static partial class Skills
     {
         var parts = text.ReplaceLineEndings("\n").Split("---\n", 3); if (parts.Length != 3 || parts[0].Length > 0) throw new FormatException("Ficha sem cabeçalho.");
         var head = parts[1].Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(": ", 2)).ToDictionary(l => l[0], l => l[1], StringComparer.Ordinal);
-        return new(head["name"], head["description"], Words(head["quando"]), Words(head.GetValueOrDefault("tambem") ?? ""), parts[2].Trim(), head.GetValueOrDefault("pensar") == "sim");
+        return new(head["name"], head["description"], Words(head["quando"]), Words(head.GetValueOrDefault("tambem") ?? ""), parts[2].Trim(), head.GetValueOrDefault("pensar") == "sim", head.GetValueOrDefault("conta") == "sim");
     }
 
     private static string[] Words(string list) => [.. list.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(w => w.EndsWith('*') ? IntentRouter.Normalize(w[..^1]) + "*" : IntentRouter.Normalize(w))];
