@@ -1,7 +1,8 @@
 ---
 name: probabilidade
 description: Chance, estatística e testes
-quando: chance, probabilidade, falso positivo, estatistic*, mediana, amostra*, sorteio, moeda, porcentagem de, correlac*, desvio padrao, teste a/b, chances, risco de, media de, acertar na, loteria, mega sena, baralho, ao acaso, aleatori*, pesquisa eleitoral, margem de erro, em cada
+quando: chance, probabilidade, falso positivo, estatistic*, mediana, amostra*, sorteio, moeda, porcentagem de, correlac*, desvio padrao, teste a/b
+tambem: chances, risco de, media de, acertar na, loteria, mega sena, baralho, ao acaso, aleatori*, pesquisa eleitoral, margem de erro, em cada
 pensar: sim
 ---
 - Teste positivo não é a mesma coisa que estar doente. Imagine 100.000 pessoas: quantas têm a doença, quantas dessas dão positivo, quantas sadias dão positivo por engano. A chance é: doentes positivos / todos os positivos. Doença rara faz quase todo positivo ser engano.

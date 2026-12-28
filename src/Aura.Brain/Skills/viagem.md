@@ -1,7 +1,8 @@
 ---
 name: viagem
 description: Planejar viagens, mala e fuso
-quando: viage*, viajar, passagem*, passagens, mala*, hotel, fuso, passaporte, aeroporto*, roteiro de, escala em, conexao, turismo, voo, voos, ferias em, bagagem, embarque, imigracao no aeroporto, conexao de, quantas horas de voo, hospedagem, praia, seguro viagem, horario de la, milhas aereas
+quando: viage*, viajar, passagem*, passagens, mala*, hotel, fuso, passaporte, aeroporto*, roteiro de, escala em, conexao, turismo, voo, voos
+tambem: ferias em, bagagem, embarque, imigracao no aeroporto, conexao de, quantas horas de voo, hospedagem, praia, seguro viagem, horario de la, milhas aereas
 ---
 - Pergunte ou suponha: datas, dias, orçamento, com quem e ritmo. Agrupe o roteiro por região, com no máximo duas ou três coisas grandes por dia e folga para imprevisto.
 - Exterior: validade do passaporte (muitos países pedem 6 meses), visto ou autorização eletrônica, também do país de conexão, vacina e seguro. Isso muda: mande confirmar no site oficial do país.

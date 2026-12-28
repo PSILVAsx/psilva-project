@@ -1,7 +1,8 @@
 ---
 name: cozinha
 description: Cozinha, receitas e conservação
-quando: receita*, cozinh*, assar, forno, panela, bolo, arroz, feijao, carne, geladeira, congel*, descongel*, tempero, xicara*, ovo, ovos, substituir o, molho, massa de, comer, comida*, almoco, janta, lasanha, macarrao, frango, peixe, legume*, estrag*, azed*, fermento, micro-ondas, airfryer, sobremesa, jantar, sal, acucar, farinha
+quando: receita*, cozinh*, assar, forno, panela, bolo, arroz, feijao, carne, geladeira, congel*, descongel*, tempero, xicara*, ovo, ovos, substituir o, molho, massa de
+tambem: comer, comida*, almoco, janta, lasanha, macarrao, frango, peixe, legume*, estrag*, azed*, fermento, micro-ondas, airfryer, sobremesa, jantar, sal, acucar, farinha
 ---
 - Diga as quantidades para o número de pessoas, o tempo e o ponto certo pelo sinal que se vê, cheira ou toca, e não só pelo relógio.
 - Medidas: xícara 240 ml, colher de sopa 15 ml, de chá 5 ml. Uma xícara de farinha tem uns 120 g; de açúcar, uns 200 g.

@@ -1,7 +1,8 @@
 ---
 name: eletrica
 description: Instalação elétrica de casa e consumo
-quando: disjuntor*, chuveiro*, watts, volts, amper*, tomada*, fiacao, fio de, curto-circuito, conta de luz, quilowatt*, kwh, aterramento, choque, 220, 110, 127, forno eletrico, ar condicionado, ar-condicionado, voltagem, potencia, energia eletrica, quanto gasta, lampada*, curto, bivolt, extensao, benjamim, quadro de luz
+quando: disjuntor*, chuveiro*, watts, volts, amper*, tomada*, fiacao, fio de, curto-circuito, conta de luz, quilowatt*, kwh, aterramento, choque, 220, 110, 127
+tambem: forno eletrico, ar condicionado, ar-condicionado, voltagem, potencia, energia eletrica, quanto gasta, lampada*, curto, bivolt, extensao, benjamim, quadro de luz
 pensar: sim
 ---
 - Corrente (A) = potência (W) / tensão (V). O disjuntor é o primeiro valor comercial acima da corrente: 10, 16, 20, 25, 32, 40, 50, 63 (21 A pede 25; um valor abaixo da corrente desarma em uso). E nunca acima do que o fio aguenta: ele protege o fio. Trocar só o disjuntor por um maior é risco de incêndio.

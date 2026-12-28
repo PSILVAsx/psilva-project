@@ -1,7 +1,8 @@
 ---
 name: financas
 description: Dinheiro pessoal, juros e dívidas
-quando: juros, divida*, cartao de credito, rotativo, poupanca, emprestimo*, financiamento*, parcel*, orcamento familiar, reserva de emergencia, inflacao, a vista, salario, guardar dinheiro, economizar, quitar, consorcio, render, rende, rendimento, dinheiro, pagar, conta de, contas do mes, gastos, gastar menos, orcamento da casa, mil reais, reais por mes, por cento ao mes, por cento ao ano, aluguel, prestacao, prestacoes, desconto, imposto, serasa, nome sujo, poupar, cheque especial, taxa de
+quando: juros, divida*, cartao de credito, rotativo, poupanca, emprestimo*, financiamento*, parcel*, orcamento familiar, reserva de emergencia, inflacao, a vista, salario, guardar dinheiro, economizar, quitar, consorcio, render, rende, rendimento
+tambem: dinheiro, pagar, conta de, contas do mes, gastos, gastar menos, orcamento da casa, mil reais, reais por mes, por cento ao mes, por cento ao ano, aluguel, prestacao, prestacoes, desconto, imposto, serasa, nome sujo, poupar, cheque especial, taxa de
 pensar: sim
 ---
 - p por cento é p/100. Juros compostos: valor x (1 + taxa)^períodos. Taxa e tempo na mesma unidade: ao mês com meses. De mês para ano: (1 + i)^12 - 1, e não 12 vezes.

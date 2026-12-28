@@ -1,7 +1,8 @@
 ---
 name: redes
 description: Rede de casa, Wi-Fi e endereços IP
-quando: wi-fi, wifi, roteador*, rede barra, sub-rede*, subrede*, endereco ip, mascara de rede, cidr, ping, internet lenta, internet cai*, sinal fraco, repetidor*, mesh, cabo de rede, hosts, internet, megabit*, megabyte*, mega de, mega e, download, upload, sem sinal, modem, fibra, dns, porta do roteador, ipv4, ipv6
+quando: wi-fi, wifi, roteador*, rede barra, sub-rede*, subrede*, endereco ip, mascara de rede, cidr, ping, internet lenta, internet cai*, sinal fraco, repetidor*, mesh, cabo de rede, hosts
+tambem: internet, megabit*, megabyte*, mega de, mega e, download, upload, sem sinal, modem, fibra, dns, porta do roteador, ipv4, ipv6
 pensar: sim
 ---
 - 2,4 GHz alcança mais longe e atravessa melhor as paredes, mas é mais lento e sofre interferência; 5 e 6 GHz são rápidos e de alcance curto. Longe do roteador, trocar para 2,4 GHz costuma ajudar; perto, prefira 5.

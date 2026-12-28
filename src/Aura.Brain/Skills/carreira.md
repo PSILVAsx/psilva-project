@@ -1,7 +1,8 @@
 ---
 name: carreira
 description: Currículo, entrevista e mudança de emprego
-quando: curriculo*, entrevista*, vaga*, emprego*, carreira, linkedin, recrutador*, carta de apresentacao, pedir aumento, promocao no trabalho, cover letter, resume, mudar de area, trabalho novo, candidat*, processo seletivo, vaga de, contratacao, contratad*, aumento, promocao, portfolio, experiencia profissional, pedir demissao
+quando: curriculo*, entrevista*, vaga*, emprego*, carreira, linkedin, recrutador*, carta de apresentacao, pedir aumento, promocao no trabalho, cover letter, resume, mudar de area
+tambem: trabalho novo, candidat*, processo seletivo, vaga de, contratacao, contratad*, aumento, promocao, portfolio, experiencia profissional, pedir demissao
 ---
 - Currículo: uma ou duas páginas, resumo de três linhas, resultados antes de tarefas: verbo, o que fez, efeito com número ("reduzi o prazo de entrega em 20%"). Use as palavras da vaga que forem verdade. Nunca invente cargo, data ou número: pergunte.
 - Canadá e Estados Unidos: sem foto, idade, estado civil ou documento; carta curta para cada vaga.
