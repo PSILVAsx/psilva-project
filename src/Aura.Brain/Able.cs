@@ -13,6 +13,7 @@ internal static partial class Able
     [
         (Copied(), "document.read", "Você consegue ler o que a pessoa copiou: document.read com from copied. Não peça para ela colar."),
         (Screen(), "document.read", "Você consegue ler o que está na tela dela agora: document.read com from screen. Mensagem, aviso ou erro que apareceu está na tela. Não peça para ela ditar."),
+        (Page(), "document.read", "A página, o formulário, a vaga ou a carteira de investimentos de que ela fala está aberta na tela: document.read com from screen. Não peça para ela ditar nem diga que não tem acesso. Se ela pede para abrir o site, é abrir."),
         (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Resumir, explicar ou dizer o que consta é ler. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
         (Item(), "work.move", "Item com código é do quadro de trabalho. Se ela conta que começou, terminou ou travou nele, use work.move; se pergunta, use work.show."),
         (Reply(), "mail.write", "Responder ou escrever um e-mail para alguém é mail.write: você escreve, deixa aberto na tela e a pessoa envia. Resposta a um e-mail recebido leva reply."),
@@ -22,7 +23,7 @@ internal static partial class Able
     ];
 
     /// <summary>O assunto é algo que ela lê: um arquivo, o que foi copiado ou a tela.</summary>
-    internal static bool Reads(string said) => Copied().IsMatch(said) || Screen().IsMatch(said) || File().IsMatch(said) && !General(said);
+    internal static bool Reads(string said) => Copied().IsMatch(said) || Screen().IsMatch(said) || Page().IsMatch(said) || File().IsMatch(said) && !General(said);
 
     /// <summary>
     /// "Vale a pena assinar um contrato sem multa?" fala de contratos em geral, e não de um arquivo dela. Sem isto, bastava a palavra para a Aura
@@ -47,6 +48,11 @@ internal static partial class Able
     internal static bool Sized(string said) => Quantity().IsMatch(said) || Limit().IsMatch(said);
     /// <summary>O pedido traz números com que fazer conta.</summary>
     internal static bool Counts(string said) => Quantity().IsMatch(said) || Limit().IsMatch(said);
+    /// <summary>A resposta sobre este texto pede conta com os números dele.</summary>
+    internal static bool Reckons(string said, string text) => Reckon().IsMatch(said) && Figure().Count(text) >= 3;
+    [GeneratedRegex(@"\b(?:quant[oa]s?|total|som[ae]\w*|peso|pes[ao]|porcentage\w+|percent\w+|por cento|concentra\w+|diversifica\w+|média|sobra|falta|how much|how many)\b|\banali\w+\b.*\b(?:carteira|investimentos?|gastos?|fatura|extrato|orçamento)\b", Loose)] private static partial Regex Reckon();
+    [GeneratedRegex(@"\d+(?:[.,]\d+)*", RegexOptions.CultureInvariant)] private static partial Regex Figure();
+    [GeneratedRegex(@"\binvestidor (?:10|dez)\b|\b(?:analis\w+|avali\w+|olh\w+|vê|revis\w+|confer\w+|como (?:está|tá|anda))\b.{0,20}\bminha carteira\b|\b(?:dess|ness|ess|est|dest|nest)[ea] (?:página|site|formulário|vaga|carteira|campo|gráfico|tabela|anúncio|cadastro|form|page)\b|\b(?:this|that) (?:page|form|job|chart|site)\b", Loose)] private static partial Regex Page();
     /// <summary>"Vê aí para mim": quer que ela olhe agora, e não que guarde a frase.</summary>
     internal static bool Checks(string said) => Check().IsMatch(said);
 

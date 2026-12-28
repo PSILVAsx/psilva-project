@@ -27,7 +27,7 @@ public interface IPictureReader
 }
 
 /// <summary>Um texto lido, para o cérebro estudar antes de responder.</summary>
-public sealed record Reading(string Title, string Text, bool Whole = true) { /** <summary>Veio de um e-mail ou de uma conversa.</summary> */ public bool Private { get; init; } }
+public sealed record Reading(string Title, string Text, bool Whole = true) { /** <summary>Veio de um e-mail ou de uma conversa.</summary> */ public bool Private { get; init; } /** <summary>Lido da janela aberta: é só a parte que aparece.</summary> */ public bool Visible { get; init; } }
 
 /// <summary>Ler um documento ou o que foi copiado, e copiar a última resposta. O texto não sai do computador nem fica guardado.</summary>
 public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadOnlyList<FoundFile>> find, IClipboard clipboard, TimeProvider clock, IPictureReader? pictures = null)
@@ -43,7 +43,7 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
     {
         yield return new DelegateTool(new("document.read", "ler o conteúdo de um documento do computador (PDF, Word, planilha, apresentação, e-mail salvo, foto, print), do que a pessoa copiou ou do que está escrito na tela dela agora, para resumir, explicar ou responder sobre ele", Risk.ReadOnly)
         {
-            Parameters = [new("from", "copied: o que ela copiou; screen: a janela aberta, como um erro ou uma página") { Allowed = ["file", "copied", "screen"] }, new("name", "palavra do nome do arquivo, só se a pessoa disse uma") { MaxLength = 80 }, new("kind", "tipo") { Allowed = ["pdf", "sheet", "slides", "document", "image"] }, new("when", "época") { Allowed = FileFinder.AllTimes }],
+            Parameters = [new("from", "copied: o que ela copiou; screen: a janela aberta, como um erro, um formulário, uma vaga ou a carteira de investimentos num site") { Allowed = ["file", "copied", "screen"] }, new("name", "palavra do nome do arquivo, só se a pessoa disse uma") { MaxLength = 80 }, new("kind", "tipo") { Allowed = ["pdf", "sheet", "slides", "document", "image"] }, new("when", "época") { Allowed = FileFinder.AllTimes }],
             Timeout = TimeSpan.FromSeconds(90),
         }, ReadAsync);
 
@@ -61,7 +61,7 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
         {
             if (pictures is not { Ready: true }) return NoReader(c);
             if (await pictures.ReadWindowAsync(cancellation) is not { } seen) return new(false, c.Say("Não há nenhuma janela aberta para eu ler.", "There's no open window for me to read."));
-            return seen.Text.Count(char.IsLetterOrDigit) < 3 ? new(false, c.Say($"Olhei a janela {seen.Title}, mas não achei nada escrito.", $"I looked at the {seen.Title} window, but found nothing written.")) : Study(c, new(c.Say($"janela {seen.Title}", $"{seen.Title} window"), seen.Text), null);
+            return seen.Text.Count(char.IsLetterOrDigit) < 3 ? new(false, c.Say($"Olhei a janela {seen.Title}, mas não achei nada escrito.", $"I looked at the {seen.Title} window, but found nothing written.")) : Study(c, new(c.Say($"janela {seen.Title}", $"{seen.Title} window"), seen.Text) { Visible = true }, null);
         }
         string? name = c.Text("name"), kind = c.Text("kind"), when = c.Text("when"); var pointed = name is not null || kind is not null || when is not null;
         if (c.Text("from") == "copied" || !pointed && Open is null)

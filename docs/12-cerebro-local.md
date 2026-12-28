@@ -79,6 +79,10 @@ As fichas foram escritas para este projeto. As coleções públicas de habilidad
 
 Para não medir decoreba, a prova `transferencia` usa casos que nenhuma ficha cita, e nunca se muda uma ficha por causa dela. Com `AURA_SEM_FICHAS=1` a mesma prova roda sem fichas, para comparar.
 
+### Carteira, formulário e vaga abertos na tela
+
+"Analisa minha carteira no Investidor 10", "me ajuda a preencher esse formulário", "o que essa vaga pede": a Aura lê a janela que você já deixou aberta, uma vez por pedido, com a ficha do assunto e a calculadora. Não há senha, não há acesso à conta, e ela não compra, não vende, não assina e não envia. Vê só o que aparece na janela: se faltar algo, pede para rolar a página. Linhas com senha, cartão ou chave são retiradas antes de chegar ao cérebro.
+
 ### Quem faz a conta
 
 Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e errou a multiplicação. Quando o pedido precisa ser pensado e traz números, ele agora só monta o problema: a regra que vale e os passos, cada um com a sua expressão. A calculadora da Aura resolve os passos com exatidão, e ele explica o resultado. Expressão que não pode ser resolvida é deixada de fora, nunca estimada. Nenhuma resposta fica guardada: muda só quem faz a aritmética (`src/Aura.Brain/Sums.cs`).

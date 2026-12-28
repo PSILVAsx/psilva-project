@@ -41,4 +41,15 @@ public sealed class ReaderTests
 
     [Theory, InlineData("resume esse contrato", true), InlineData("do que se trata", true), InlineData("lê o relatório", true), InlineData("qual é a multa", false), InlineData("quem assina", false)]
     public void KnowsWhenTheWholeIsWanted(string said, bool whole) => Assert.Equal(whole, LocalMind.Overall(said));
+
+    [Fact]
+    public async Task WhatIsOnScreenGetsTheExpertCardAndTheSums()
+    {
+        var m = new Model(r => r.Schema.ToJsonString().Contains("\"sums\"") ? """{"tool":"sums","relation":"peso de cada um","sums":[{"name":"peso","what":"peso em %","expression":"20000/50000*100"}]}""" : Said);
+        await Mind(m).StudyAsync(new("analisa minha carteira no investidor dez", "pt"), new("janela Investidor10", "Total 50.000,00\nPETR4 20.000,00\nITSA4 5.000,00") { Visible = true }, default);
+        var last = m.Seen[^1].Messages[1].Content; Assert.Contains("= 40", last); Assert.Contains("peso de cada ativo", last); Assert.Contains("só a parte da janela", last); Assert.Equal(2, m.Seen.Count);
+    }
+
+    [Theory] [InlineData("analisa minha carteira no investidor 10", true)] [InlineData("me ajuda a preencher esse formulário", true)] [InlineData("o que essa vaga pede", true)] [InlineData("perdi minha carteira na rua", false)] [InlineData("como faço um bom formulário", false)]
+    public void KnowsWhatIsOnTheScreen(string said, bool page) => Assert.Equal(page, Able.Reads(said));
 }
