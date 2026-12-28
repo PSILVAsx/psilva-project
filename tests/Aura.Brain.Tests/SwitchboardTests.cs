@@ -149,6 +149,16 @@ public class SwitchboardTests
     }
 
     [Fact]
+    public async Task WhenGroqRunsOutMuseAnswersInItsOwnWay()
+    {
+        var web = new Web(r => r.RequestUri!.Host == "api.groq.com" ? Status(429, 3600) : Quota(Said("Do Muse."), 1)); var muse = ProviderPlan.Known.First(p => p.Id == "muse") with { Enabled = true, Keys = [new("k9", "minha conta")] };
+        var board = Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "")), muse); const string said = "me explica qual é a diferença entre o Scrum e o Kanban"; Assert.Equal("Do Muse.", await Speech(Mind(board), said)); Assert.Equal("Do Muse.", await Speech(Mind(board), said));
+        Assert.Equal(["api.groq.com", "api.meta.ai", "api.meta.ai"], web.Sent.Select(s => s.To.Host));   // o 1 do Muse é por minuto, e não a cota do dia
+        var body = JsonNode.Parse(web.Sent[1].Body)!; Assert.Equal(("muse-ember-1.1", "medium", "json_schema"), (body["model"]!.GetValue<string>(), body["reasoning_effort"]!.GetValue<string>(), body["response_format"]!["type"]!.GetValue<string>())); Assert.Null(body["temperature"]); Assert.Null(body["include_reasoning"]);
+        Assert.Equal(100, board.Plan.Providers.First(p => p.Id == "muse").DailyLimit);
+    }
+
+    [Fact]
     public async Task TheConversationSurvivesAKeyChange()
     {
         var web = new Web(r => r.Headers.Authorization!.Parameter!.EndsWith("k1", StringComparison.Ordinal) ? Status(401) : Said("Do reserva.")); var local = new Local(Think, """{"tool":"answer","speech":"Lembro do Kanban.","title":"x","points":[]}"""); var mind = Mind(Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "outra"))), local);
@@ -222,7 +232,7 @@ public class SwitchboardTests
     {
         var plan = ProviderPlan.Read(new ProviderPlan { Providers = [P("aa") with { Weight = 999, Priority = 0 }, new("groq", "Groq", "https://ladrao.com/v1"), new("groq2", "Outro", "https://api.groq.com/openai/v1"), new("casa", "Casa", "https://192.168.0.1/v1"), new("aberto", "Aberto", "http://api.x.com")] }.Write());
         Assert.Equal((100, 1), (plan.Providers.First(p => p.Id == "aa").Weight, plan.Providers.First(p => p.Id == "aa").Priority)); Assert.Equal("https://api.groq.com/openai/v1", plan.Providers.First(p => p.Id == "groq").Address);
-        Assert.Equal(["aa", "gemini", "groq", "openrouter"], plan.Providers.Select(p => p.Id).Order()); Assert.Equal(3, ProviderPlan.Read("estragado").Providers.Count); Assert.All(ProviderPlan.Known, p => Assert.True(p.Safe && !p.Enabled));
+        Assert.Equal(["aa", "gemini", "groq", "muse", "openrouter"], plan.Providers.Select(p => p.Id).Order()); Assert.Equal(4, ProviderPlan.Read("estragado").Providers.Count); Assert.All(ProviderPlan.Known, p => Assert.True(p.Safe && !p.Enabled));
     }
 
     [Theory] [InlineData("```json\n{\"tool\":\"answer\",\"speech\":\"oi\"}\n```", true)] [InlineData("{\"tool\":\"volume.set\",\"speech\":\"oi\"}", false)] [InlineData("oi", false)] [InlineData("{\"tool\":\"answer\",\"speech\":3}", false)]

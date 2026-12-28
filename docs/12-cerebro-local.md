@@ -180,12 +180,13 @@ flowchart LR
 | 413 | Só este pedido muda de modelo |
 
 - **Vigilância contínua:** a cada 15 minutos ela confere todas as chaves de todas as organizações, sem gastar pergunta. A que volta a valer retorna sozinha.
+- **Meta Muse:** entra quando o Groq não pode atender. Usa a API oficial (`muse-ember-1.1`, [US$ 0,07 por milhão de tokens de entrada e US$ 0,35 de saída](https://dev.meta.ai/docs/pricing-rate-limits)), com teto de fábrica de 100 perguntas por dia. O saldo da assinatura Muse Code [só funciona dentro do Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions). Testado com respostas simuladas; falta provar com uma chave. Os modelos abertos da Meta não cabem no limite de 5 GB: o menor arquivo tem 10,7 GB.
 - **Reiniciar não zera nada:** limites lidos, descansos e chaves recusadas ficam em `provedores-estado.json`, sem segredos.
 - **O que gasta a cota:** pergunta de conhecimento, conselho ou conta. Comentário, cumprimento e ação ficam no cérebro local.
 - **Histórico:** os últimos 500 pedidos, com chave (só o nome), modelo, resultado, tempo e tokens (`provedores-historico.jsonl`).
 - **Medição:** pedidos, respostas, tempo médio, limites, erros e tokens do dia (`provedores-uso.json`). Só números, nunca a pergunta.
 - **Provedor novo:** nome, endereço `https` público e chave. Vale qualquer serviço com o protocolo `chat/completions`; os modelos vêm da lista do próprio serviço.
-- **De fábrica:** Groq, Google Gemini e OpenRouter, desligados. Só o Groq foi provado de verdade, com duas credenciais de uma organização; várias organizações e os outros serviços, com respostas simuladas.
+- **De fábrica:** Groq, Meta Muse, Google Gemini e OpenRouter, desligados. Só o Groq foi provado de verdade, com duas credenciais de uma organização; várias organizações e os outros serviços, com respostas simuladas.
 - **O que vai:** o texto da pergunta e a ficha do assunto. **O que nunca vai:** som do microfone, conversa anterior, memória, arquivos, tela, e-mails, agenda e a lista de ações.
 - **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: não diga segredo em uma pergunta.
 - **O que cada um faz com os dados:** a janela mostra antes de ligar. O [Google pode usar perguntas do plano gratuito e mostrá-las a revisores](https://ai.google.dev/gemini-api/terms); o Groq [não guarda por padrão](https://console.groq.com/docs/your-data).

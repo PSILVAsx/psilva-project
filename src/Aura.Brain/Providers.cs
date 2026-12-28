@@ -37,6 +37,10 @@ public sealed record Provider(string Id, string Name, string Address)
     public AnswerFormat Format { get; init; } = AnswerFormat.Json;
     /// <summary>Aceita os ajustes de raciocínio do Groq.</summary>
     public bool Reasons { get; init; }
+    /// <summary>O limite de pedidos que ele informa é por dia. Nos outros é por minuto, e quem cuida é a própria recusa (429).</summary>
+    public bool DailyQuota { get; init; }
+    /// <summary>Só trabalha bem com a temperatura dele e não conhece o pedido de esconder o raciocínio.</summary>
+    public bool OwnPace { get; init; }
     public string KeysPage { get; init; } = "";
     /// <summary>O que o serviço faz com o texto, mostrado antes de a pessoa ligar.</summary>
     public string Notice { get; init; } = "Confira as regras e o uso dos dados na página do serviço antes de ligar.";
@@ -57,7 +61,8 @@ public sealed record ProviderPlan
     /// <summary>Os que já vêm no cadastro, desligados e sem chave. Um novo entra pela janela ou por uma linha aqui.</summary>
     public static IReadOnlyList<Provider> Known { get; } =
     [
-        new("groq", "Groq", "https://api.groq.com/openai/v1") { Models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], Format = AnswerFormat.Strict, Reasons = true, KeysPage = "https://console.groq.com/keys", Notice = "Por padrão não guarda as perguntas; pode registrar por até 30 dias para investigar falha ou abuso. O limite gratuito é por modelo e por conta, e as regras proíbem somar contas." },
+        new("groq", "Groq", "https://api.groq.com/openai/v1") { Models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], Format = AnswerFormat.Strict, Reasons = true, DailyQuota = true, KeysPage = "https://console.groq.com/keys", Notice = "Por padrão não guarda as perguntas; pode registrar por até 30 dias para investigar falha ou abuso. O limite gratuito é por modelo e por conta, e as regras proíbem somar contas." },
+        new("muse", "Meta Muse", "https://api.meta.ai/v1") { Priority = 2, DailyLimit = 100, Models = ["muse-ember-1.1"], Format = AnswerFormat.Schema, Reasons = true, OwnPace = true, KeysPage = "https://dev.meta.ai", Notice = "É pago pelo uso, com saldo ou cartão da sua conta da API da Meta; ela não bloqueia o gasto sozinha, por isso existe o teto por dia. O saldo da assinatura Muse Code não vale aqui. A Meta diz que não treina os modelos com o que passa pela API." },
         new("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai") { Priority = 2, Format = AnswerFormat.Schema, KeysPage = "https://aistudio.google.com/apikey", Notice = "No plano gratuito, o Google usa as perguntas para melhorar os produtos, e pessoas podem lê-las. Não use para assunto pessoal ou da empresa. O limite é por projeto, não por chave." },
         new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1") { Priority = 3, KeysPage = "https://openrouter.ai/keys", Notice = "Repassa a pergunta a outras empresas, cada uma com a sua regra de dados. De graça, só os modelos terminados em :free, com 50 perguntas por dia." },
     ];
@@ -72,7 +77,7 @@ public sealed record ProviderPlan
         var kept = p.Providers.Where(x => x is { Id.Length: > 0, Name.Length: > 0, Address.Length: > 0 } && x.Safe).DistinctBy(x => x.Id)
             .Select(x => x with { Priority = Math.Clamp(x.Priority, 1, 9), Weight = Math.Clamp(x.Weight, 1, 100), DailyLimit = Math.Clamp(x.DailyLimit, 0, 100_000), Models = [.. (x.Models ?? []).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct()], Keys = [.. (x.Keys ?? []).Where(k => k is { Id.Length: > 0 }).DistinctBy(k => k.Id)] }).ToList();
         // A chave de um serviço de fábrica só vai para o endereço de fábrica, mesmo que alguém mexa no arquivo.
-        for (var i = 0; i < kept.Count; i++) if (Known.FirstOrDefault(k => k.Id == kept[i].Id) is { } factory) kept[i] = kept[i] with { Address = factory.Address, KeysPage = factory.KeysPage, Notice = factory.Notice, Format = factory.Format, Reasons = factory.Reasons };
+        for (var i = 0; i < kept.Count; i++) if (Known.FirstOrDefault(k => k.Id == kept[i].Id) is { } factory) kept[i] = kept[i] with { Address = factory.Address, KeysPage = factory.KeysPage, Notice = factory.Notice, Format = factory.Format, Reasons = factory.Reasons, DailyQuota = factory.DailyQuota, OwnPace = factory.OwnPace };
         kept.AddRange(Known.Where(k => kept.All(x => x.Id != k.Id)));
         // Um serviço, um cadastro: o mesmo endereço duas vezes serviria para somar o limite de duas contas. Vale o de fábrica.
         return p with { Providers = [.. kept.OrderBy(x => Known.All(k => k.Id != x.Id)).DistinctBy(x => new Uri(x.Address).Host.ToLowerInvariant())] };

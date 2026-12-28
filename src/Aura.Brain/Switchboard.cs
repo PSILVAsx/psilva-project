@@ -125,7 +125,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
     private void Learn(Provider p, string model, HttpResponseMessage answer)
     {
         long Read(string name) => answer.Headers.TryGetValues(name, out var v) && long.TryParse(v.FirstOrDefault(), out var n) && n > 0 ? n : 0;
-        var (requests, tokens) = (Read("x-ratelimit-limit-requests"), Read("x-ratelimit-limit-tokens")); if (requests + tokens == 0) return;
+        var (requests, tokens) = (p.DailyQuota ? Read("x-ratelimit-limit-requests") : 0, Read("x-ratelimit-limit-tokens")); if (requests + tokens == 0) return;
         lock (_gate)
         {
             _limits[p.Id + "#" + model] = ((int)Math.Min(requests, int.MaxValue), tokens); var used = Today(p.Id + "#" + model).Asked;
@@ -221,8 +221,8 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
 
     private static JsonObject Body(Provider p, string model, string persona, string question, JsonNode schema)
     {
-        var body = new JsonObject { ["model"] = model, ["temperature"] = .2, [p.Reasons ? "max_completion_tokens" : "max_tokens"] = 2500 };
-        if (p.Reasons) { body["reasoning_effort"] = "medium"; body["include_reasoning"] = false; }
+        var body = new JsonObject { ["model"] = model, [p.Reasons ? "max_completion_tokens" : "max_tokens"] = p.OwnPace ? 4000 : 2500 };
+        if (!p.OwnPace) body["temperature"] = .2; if (p.Reasons) { body["reasoning_effort"] = "medium"; if (!p.OwnPace) body["include_reasoning"] = false; }
         if (p.Format == AnswerFormat.Json) persona += "\nResponda só com um JSON, sem nada em volta, neste formato: {\"tool\":\"answer\",\"speech\":\"...\",\"title\":\"...\",\"points\":[{\"label\":\"...\",\"detail\":\"...\"}]}";
         else body["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "aura", ["strict"] = p.Format == AnswerFormat.Strict, ["schema"] = Plain(schema) } };
         body["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = persona }, new JsonObject { ["role"] = "user", ["content"] = question }); return body;
