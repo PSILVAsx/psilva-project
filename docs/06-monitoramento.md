@@ -46,6 +46,16 @@ Um sensor que não responde aparece como "sem leitura" e é falado no diagnósti
 
 Nenhum conselho é executado automaticamente.
 
+## A Aura confere a si mesma
+
+"Confere se está tudo funcionando" olha microfone, escuta, voz, cérebro, lembretes, internet, IA da internet, Gmail, conta da empresa, agendas, Trello e Jira. Nas contas faz a menor leitura possível, de verdade; no resto, confere se a peça está no lugar. O que não foi conectado aparece como desligado, e não como defeito. Sem internet, as contas nem são tentadas.
+
+"O que falhou hoje?" lê o registro das últimas 24 horas e conta só o que deu erro ou demorou demais. "Não achei esse arquivo" é resposta, não falha.
+
+Sozinha, ela confere as contas dez minutos depois de abrir e a cada seis horas. Só fala se uma conta passou a recusar o acesso, uma vez por conta, porque isso só você resolve. Queda de internet não vira aviso. O texto do erro nunca é falado nem mostrado, porque pode trazer endereço ou nome.
+
+Não confere: se o microfone ouve bem (há "Testar microfones" no menu do ícone), o OBS e a chave das câmeras.
+
 ## Avisos com limite escolhido por você
 
 "Me avisa se passar de 85 graus" lê os sensores a cada 30 segundos, só enquanto houver aviso ligado, e nunca age sozinho. Detalhes em [22](22-atas-e-foco.md).

@@ -37,6 +37,10 @@ public sealed partial class IntentRouter
             m => { var a = new Dictionary<string, object> { ["mode"] = "quiet" }; if (m.Groups["n"].Success) { if (SpokenNumber.In(m.Groups["n"].Value) is not { } n || n < 1) return null; var minutes = m.Groups["u"].Value.StartsWith('h') ? n * 60 : n; if (minutes is < 5 or > 1440) return null; a["minutes"] = (double)minutes; } return a; }),
         R("pc.guard", @"^(?:(?:me )?(?:da|de|mostr\w*|quais (?:sao )?|quero|give me|show)(?: me)? )?(?:(?:os|mais|the|more) )*(?:detalhes?|details?)(?: (?:do|desse|deste|sobre o|of the|about the) (?:ultimo )?(?:aviso|alerta|warning|alert))?$", _ => new() { ["mode"] = "details" }),
 
+        // Só o que é sobre ela: "está tudo bem com o computador?" é o diagnóstico.
+        R("aura.check", @"^(?:o que|quais? (?:coisas?|pedidos?)|what)(?: foi que| that)? (?:(?:falh\w+|deu erro|failed)(?: (?:hoje|em voce|com voce|contigo|na aura|today|in you))*|(?:deu errado|quebr\w+|went wrong|broke) (?:em voce|com voce|contigo|na aura|in you|with you)(?: hoje| today)?)$", _ => new() { ["what"] = "failures" }),
+        R("aura.check", @"^(?:confer|confir|verific|test|chec|check|ve|veja|olh|see)\w* (?:se |if )?(?:(?:esta|ta|estao|is) )?(?:tudo|everything)(?: (?:esta|ta|is))? (?:(?:funcion\w*|working)(?: (?:em voce|com voce|contigo|na aura|ai|direito|with you))*|(?:certo|em ordem|ok|bem|fine) (?:em voce|com voce|contigo|na aura|with you))$|^(?:voce|aura|you) (?:esta|ta|are|is) (?:funcionando|working)(?: (?:direito|bem|certo|well|properly))?$|^(?:esta|ta|is) tudo (?:funcionando|certo|em ordem|bem) (?:em voce|com voce|contigo|na aura)$|^(?:se test\w*|(?:faz|faca|fazer) (?:um |uma )?(?:autoteste|auto teste|check up|checkup|conferencia)(?: (?:em voce|seu|sua|geral))?|teste a si mesm[oa]|test yourself|self test|run a self check)$"),
+
         R("world.time", @"^(?:(?:e |agora )?que horas? (?:sao|e|sera que sao|sera|deu)(?: agora)?|what time is it(?: now)?|what s the time) (?:la )?(?:em|no|na|nos|nas|in) (?<p>.+?)(?: agora| now)?$", Where),
     ];
 }

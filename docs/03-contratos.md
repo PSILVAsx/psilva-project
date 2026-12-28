@@ -67,6 +67,7 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `focus.start`, `focus.left`, `focus.stop` | Modo foco | Reversível |
 | `pc.alert`, `pc.alertOff` | Aviso de temperatura e memória | Reversível |
 | `pc.guard` | Vigia do computador: ligar, desligar, silenciar, detalhes | Reversível |
+| `aura.check` | Confere as peças e contas da própria Aura, ou conta o que falhou em 24 horas | Rede |
 | `world.time` | Hora em outro lugar | Rede |
 | `session.repeat` | Repete a última resposta | Só leitura |
 | `mic.off` | Desliga o microfone; só o botão religa | Reversível |
