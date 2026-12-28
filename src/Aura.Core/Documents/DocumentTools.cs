@@ -43,7 +43,7 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
     {
         yield return new DelegateTool(new("document.read", "ler o conteúdo de um documento do computador (PDF, Word, planilha, apresentação, e-mail salvo, foto, print), do que a pessoa copiou ou do que está escrito na tela dela agora, para resumir, explicar ou responder sobre ele", Risk.ReadOnly)
         {
-            Parameters = [new("from", "copied: o que ela copiou; screen: a janela aberta, como um erro, um formulário, uma vaga ou a carteira de investimentos num site") { Allowed = ["file", "copied", "screen"] }, new("name", "palavra do nome do arquivo, só se a pessoa disse uma") { MaxLength = 80 }, new("kind", "tipo") { Allowed = ["pdf", "sheet", "slides", "document", "image"] }, new("when", "época") { Allowed = FileFinder.AllTimes }],
+            Parameters = [new("from", "copied: o que ela copiou; screen: o que está escrito na tela, como um erro, um formulário, uma vaga ou a carteira de investimentos num site") { Allowed = ["file", "copied", "screen"] }, new("name", "palavra do nome do arquivo, só se a pessoa disse uma") { MaxLength = 80 }, new("kind", "tipo") { Allowed = ["pdf", "sheet", "slides", "document", "image"] }, new("when", "época") { Allowed = FileFinder.AllTimes }],
             Timeout = TimeSpan.FromSeconds(90),
         }, ReadAsync);
 

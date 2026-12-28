@@ -77,14 +77,18 @@ public static class Calculator
         if (at < s.Length && s[at] == '-') { at++; return -Power(s, ref at, depth + 1); }
         var v = Atom(s, ref at, depth); while (at < s.Length && s[at] == '%') { at++; v /= 100; }
         if (at >= s.Length || s[at] != '^') return v;
-        at++; var e = Power(s, ref at, depth + 1); var r = Math.Pow((double)v, (double)e);
+        at++; return Raise(v, Power(s, ref at, depth + 1));
+    }
+    private static decimal Raise(decimal v, decimal e)
+    {
+        var r = Math.Pow((double)v, (double)e);
         return double.IsFinite(r) ? e == Math.Floor(e) && Math.Abs(e) <= 200 && Math.Abs(r) < 1e20 ? Whole(v, (int)e) : (decimal)r : throw new OverflowException();
     }
     private static decimal Root(IReadOnlyList<decimal> a) => a.Count == 1 && a[0] >= 0 ? (decimal)Math.Sqrt((double)a[0]) : throw new FormatException();
     /// <summary>Com uma lista depois do valor, "ceil" é o primeiro da lista que serve: o disjuntor que existe para vender, e não 34,1.</summary>
     private static readonly (string Name, Func<IReadOnlyList<decimal>, decimal> Does)[] Named =
     [
-        ("sqrt", Root), ("raiz", Root), ("ceil", a => a.Count == 1 ? Math.Ceiling(a[0]) : a.Skip(1).Where(v => v >= a[0]) is var fits && fits.Any() ? fits.Min() : throw new FormatException()),
+        ("sqrt", Root), ("raiz", Root), ("pow", a => a.Count == 2 ? Raise(a[0], a[1]) : throw new FormatException()), ("ceil", a => a.Count == 1 ? Math.Ceiling(a[0]) : a.Skip(1).Where(v => v >= a[0]) is var fits && fits.Any() ? fits.Min() : throw new FormatException()),
         ("floor", a => a.Count == 1 ? Math.Floor(a[0]) : throw new FormatException()), ("max", a => a.Count > 1 ? a.Max() : throw new FormatException()), ("min", a => a.Count > 1 ? a.Min() : throw new FormatException()),
     ];
     private static decimal Whole(decimal v, int e) { var r = 1m; for (var i = 0; i < Math.Abs(e); i++) r *= v; return e < 0 ? 1 / r : r; }

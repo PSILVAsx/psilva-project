@@ -138,4 +138,22 @@ public sealed class SumsTests
     [Fact] public void ARuleWithoutStepsIsAskedAgain() { Assert.Contains("nenhum passo", Sums.Doubt(Sum().Replace("\"relation\":\"x\"", "\"relation\":\"some a forma com a casa\"", StringComparison.Ordinal))); Assert.Equal("", Sums.Doubt(Sum())); }
     [Theory, InlineData("a hora de saída do turno", "soma o início com a duração", "1335 + 510", "06:45 do dia seguinte"), InlineData("tempo em segundos para baixar o jogo", "divide o tamanho pela velocidade", "480000 / 300", "cerca de 27 minutos")]
     public void TheAskedUnitCounts(string asked, string what, string expression, string want) => Assert.Contains(want, Sums.Solve($$"""{"tool":"sums","asked":"{{asked}}","facts":[],"relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+
+    private static string Labelled(string asked, params (string Name, string What, string Expression)[] steps) => $$"""{"tool":"sums","asked":"{{asked}}","facts":[{"number":"doze anos","means":"tempo de casa"}],"relation":"x","sums":[{{string.Join(",", steps.Select(s => $$"""{"name":"{{s.Name}}","what":"{{s.What}}","expression":"{{s.Expression}}"}"""))}}]}""";
+    [Theory, InlineData("48", 12, "66"), InlineData("90", 5, "45"), InlineData("90", 25, "90"), InlineData("66", 12, "66")]
+    public void AResultFromTheHeadGivesWayToTheCalculator(string head, int years, string want)
+    {
+        var sum = Labelled("dias de aviso prévio", ("base", "30 dias mais três por ano", $"30 + 3 * {years}"), ("resultado", "valor calculado", head), ("final", "o menor entre o resultado e 90", $"min({head}; 90)"));
+        Assert.Equal(want, Sums.Final(Sums.Solve(sum))); Assert.Equal("", Sums.Doubt(sum));
+    }
+    [Fact] public void AChanceCopiedFromTheHeadIsReckoned()
+    {
+        var sum = Labelled("a chance de as duas serem ases, em porcentagem", ("total", "produto das duas chances", "(4 / 52) * (3 / 51)"), ("resultado_decimal", "valor numérico da conta anterior", "0.0037"), ("resultado_porcentagem", "resultado convertido para porcentagem", "0.37"));
+        Assert.StartsWith("0.4524", Sums.Final(Sums.Solve(sum)), StringComparison.Ordinal);
+    }
+    [Theory, InlineData("limite", "valor máximo da conta", "90"), InlineData("anos", "resultado do cadastro", "12"), InlineData("meses", "meses do ano", "12")]
+    public void ANumberThatIsNotAResultStays(string name, string what, string number) => Assert.Equal(number, Sums.Final(Sums.Solve(Labelled("x", ("base", "a soma", "30 + 3 * 12"), (name, what, number)))));
+    [Theory, InlineData("1080", true), InlineData("1200", false)]
+    public void ADiscountIsMeasuredOnTheFullPrice(string over, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Labelled("o desconto em porcentagem", ("diferenca", "a diferença", "1200 - 1080"), ("desconto", "o desconto", $"120 / {over} * 100"))).Contains("preço cheio", StringComparison.Ordinal));
+    [Fact] public void ReadsAPowerWrittenByName() => Assert.StartsWith("42.57", Sums.Final(Sums.Solve(Sum(("fator", "pow(1 + 3 / 100; 12)"), ("ano", "(fator - 1) * 100")))), StringComparison.Ordinal);
 }
