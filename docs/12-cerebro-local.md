@@ -71,6 +71,14 @@ Versões menores do modelo foram testadas e recusadas:
 - **Fatos com fonte:** em vez de arriscar datas e nomes de cabeça, consulta a Wikipédia e responde com o que leu. Se o texto não trouxer a resposta, ele ainda pode completar de memória: a fonte na tela diz "com apoio da Wikipédia".
 - **Contas exatas:** quem calcula é o programa, não o modelo.
 
+### Habilidades
+
+Um cérebro pequeno sabe um pouco de tudo e erra o detalhe técnico com firmeza. As habilidades são 27 fichas curtas, uma por assunto, em `src/Aura.Brain/Skills/`, no formato aberto SKILL.md. Cada uma traz regras e modo de pensar, sem respostas prontas. A Aura só lê uma ficha (no máximo duas) quando a frase toca no assunto, então as instruções fixas não crescem.
+
+As fichas foram escritas para este projeto. As coleções públicas de habilidades serviram para ver que assuntos existem; nenhum texto nem programa delas foi copiado.
+
+Para não medir decoreba, a prova `transferencia` usa casos que nenhuma ficha cita, e nunca se muda uma ficha por causa dela. Com `AURA_SEM_FICHAS=1` a mesma prova roda sem fichas, para comparar.
+
 ### Quem faz a conta
 
 Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e errou a multiplicação. Quando o pedido precisa ser pensado e traz números, ele agora só monta o problema: a regra que vale e os passos, cada um com a sua expressão. A calculadora da Aura resolve os passos com exatidão, e ele explica o resultado. Expressão que não pode ser resolvida é deixada de fora, nunca estimada. Nenhuma resposta fica guardada: muda só quem faz a aritmética (`src/Aura.Brain/Sums.cs`).
