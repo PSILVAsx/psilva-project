@@ -13,6 +13,7 @@ internal static class Grammar
 {
     private const string Letters = """
         char ::= [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
+        plain ::= [^"\\\[\]{}\x7F\x00-\x1F]
         integer ::= "-"? [0-9]{1,15}
         boolean ::= "true" | "false"
 
@@ -33,6 +34,8 @@ internal static class Grammar
             // Nome de passo de conta: "preço final" não podia ser usado na expressão seguinte, e a conta era montada de novo.
             "string" when s["word"] is not null => $"\"\\\"\" [a-z] [a-z_]{{0,{(int)s["maxLength"]! - 1}}} \"\\\"\"",
             "string" when (string?)s["has"] is { } inside => $"\"\\\"\" [^\"\\\\0-9\\x7F\\x00-\\x1F]{{4,140}} {Literal(JsonValue.Create(inside).ToJsonString(Plain)[1..^1])} char{{0,300}} \"\\\"\"",
+            // Numa célula de tabela, "] dias" era começo de lixo que se repetia até o fim.
+            "string" when s["plain"] is not null => $"\"\\\"\" plain{{0,{(int)s["maxLength"]!}}} \"\\\"\"",
             "string" => $"\"\\\"\" char{((int?)s["maxLength"] is { } most ? $"{{0,{most}}}" : "*")} \"\\\"\"",
             "array" when s["prefixItems"] is JsonArray cells => "\"[\" " + string.Join(" \",\" ", cells.Select(c => Rule(c!, named))) + " \"]\"",
             "array" when (int?)s["maxItems"] is { } most => List(s, most, named),

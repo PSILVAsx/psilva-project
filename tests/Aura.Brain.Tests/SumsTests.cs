@@ -124,4 +124,18 @@ public sealed class SumsTests
     public void AnAverageStaysBetweenItsParts(string there, string back, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Trip(there, back)).Contains("entre a menor e a maior", StringComparison.Ordinal));
     [Theory, InlineData("caixas de um metro e meio quadrado", "um metro e meio quadrado = 1.5 metro quadrados de área"), InlineData("custa dois milhões e meio", "dois milhões e meio = 2500000"), InlineData("um cano de três metros e meio", "três metros e meio = 3.5 metros")]
     public void AHalfBelongsToTheNumber(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+
+    [Theory, InlineData("1 * (80 - t_final) = 3 * (t_final - 20)", "= 35"), InlineData("5 * x + 12 = 2 * x + 30", "= 6"), InlineData("x = 4 * 5", "= 20"), InlineData("100 / x = 8", "= 12.5"), InlineData("x ^ 2 = 144", "= 12"), InlineData("11 + 3 = 14 (que é ré)", "11 + 3 = 14\n"), InlineData("32 - 5 = 99", "= 27")]
+    public void SolvesAnEquation(string expression, string want) { var sum = Sum(("a", expression)); Assert.Contains(want, Sums.Solve(sum)); Assert.DoesNotContain("não pôde ser calculado", Sums.Solve(sum)); }
+    [Theory, InlineData("x + y = 3"), InlineData("x = x + 1"), InlineData("x ^ 2 = 0 - 4"), InlineData("a = b = c")]
+    public void LeavesAnEquationWithoutAnswer(string expression) => Assert.Equal("", Sums.Solve(Sum(("s", expression))));
+    [Fact] public void TheUnknownCanBeUsedLater() { var sum = Sum(("perdido", "80 - t"), ("t_igual", "80 - t = 3 * (t - 20)"), ("dobro", "t * 2")); Assert.Contains("= 70", Sums.Solve(sum)); Assert.DoesNotContain("não pôde", Sums.Solve(sum)); }
+
+    [Theory, InlineData("1680 - 1500 / 1500 * 100", true), InlineData("(1680 - 1500) / 1500 * 100", false), InlineData("1000 - 500 / 2", false), InlineData("9 * 5 - 3 / 3", false)]
+    public void ADifferenceIsDividedWhole(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Sum(("a", expression))).Contains("entre parênteses", StringComparison.Ordinal));
+    [Theory, InlineData("1 / 1", true), InlineData("5 - 5", true), InlineData("1 / 51", false), InlineData("0.5 * 100", false)]
+    public void AChanceIsNeitherNeverNorAlways(string expression, bool want) { var sum = Sum(("a", expression)).Replace("\"asked\":\"x\"", "\"asked\":\"chance de estar doente\"", StringComparison.Ordinal); Assert.Equal(want, Sums.Impossible(sum)); Assert.Equal(want, Sums.Doubt(sum).Contains("a chance deu", StringComparison.Ordinal)); }
+    [Fact] public void ARuleWithoutStepsIsAskedAgain() { Assert.Contains("nenhum passo", Sums.Doubt(Sum().Replace("\"relation\":\"x\"", "\"relation\":\"some a forma com a casa\"", StringComparison.Ordinal))); Assert.Equal("", Sums.Doubt(Sum())); }
+    [Theory, InlineData("a hora de saída do turno", "soma o início com a duração", "1335 + 510", "06:45 do dia seguinte"), InlineData("tempo em segundos para baixar o jogo", "divide o tamanho pela velocidade", "480000 / 300", "cerca de 27 minutos")]
+    public void TheAskedUnitCounts(string asked, string what, string expression, string want) => Assert.Contains(want, Sums.Solve($$"""{"tool":"sums","asked":"{{asked}}","facts":[],"relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
 }

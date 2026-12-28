@@ -152,7 +152,12 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 {
                     async Task<string> Mount(string doubt) => Sums.Named(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = Sums.Schema, MaxTokens = 1100 }, null, flow.Token));
                     var first = await Mount(""); solved = Sums.Solve(first);
-                    if (Sums.Doubt(first) is { Length: > 0 } doubt && Sums.Solve(await Mount(doubt)) is { Length: > 0 } again) solved = again;
+                    if (Sums.Doubt(first) is { Length: > 0 } doubt)
+                    {
+                        // Refeita e ainda impossível (média maior que a maior velocidade): em vez de falar o número errado, pensa.
+                        var second = await Mount(doubt); if (Sums.Solve(second) is { Length: > 0 } again) (first, solved) = (second, again);
+                        if (Sums.Impossible(first)) solved = "";
+                    }
                 }
                 // Com a conta montada e resolvida, falta só dizer: pensar tudo de novo levaria o dobro do tempo.
                 if (solved.Length > 0) deep = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + solved)], Schema = new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) }, MaxTokens = 900 };
