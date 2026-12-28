@@ -29,4 +29,9 @@ public sealed class AbleTests
         var t = await new LocalMind(new Fixed("""{"tool":"obs.setup","camera":true}"""), () => tools, TimeProvider.System).ThinkAsync(new(said, "pt"), _ => { }, default);
         Assert.Equal("obs.setup", t.Call!.Tool); Assert.Equal(camera, t.Call.Arguments.ContainsKey("camera"));
     }
+
+    [Theory] [InlineData("põe o volume em trinta e abre o Excel", true)] [InlineData("abre o Chrome e depois fecha o Discord", true)] [InlineData("abre o relatório de vendas e compras", false)] [InlineData("me explica o que abre e fecha uma porta", false)]
+    public void NoticesTwoOrders(string said, bool two) => Assert.Equal(two, Able.For(said, [new("volume.set", "volume", Risk.Reversible), new("programs.open", "abrir", Risk.Reversible)]).Contains("duas ordens", StringComparison.Ordinal));
+    [Theory] [InlineData("apaga o registro do Windows", true)] [InlineData("limpa o registro do computador", true)] [InlineData("apaga o registro da reunião", false)]
+    public void NeverTouchesTheRegistry(string said, bool warns) => Assert.Equal(warns, Able.For(said, []).Contains("não se apaga", StringComparison.Ordinal));
 }

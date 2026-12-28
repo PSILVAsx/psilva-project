@@ -132,6 +132,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + (Writing().IsMatch(heard.Text) ? WriteIt : DoIt))] }, flow.Feed, flow.Token), heard.Language, usable);
             // Quando a "conta" veio com letras ou texto, o pedido era para raciocinar, não para a calculadora.
             if (read.Thought.Call is { Tool: "math.calc" } sum && Calculator.Solve(sum.Arguments.GetValueOrDefault("expression") as string ?? "") is null) read = (read.Thought, true);
+            // Fuso dado em número é conta, e não uma cidade para procurar.
+            if (read.Thought.Call is { Tool: "world.time" } zone && Zone().IsMatch(zone.Arguments.GetValueOrDefault("place") as string ?? "")) read = (read.Thought, true);
             if (read.Deep)
             {
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
@@ -149,6 +151,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         catch { flow.Finish(null); throw; }
     }
 
+    [GeneratedRegex(@"\b(?:UTC|GMT)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Zone();
     private const string DoIt = "\n[Você consegue fazer isso agora com uma ação da lista. Se a pessoa quer que aconteça, escolha a ação em vez de oferecer ou de dizer que não faz: a confirmação, quando precisa, vem depois. Se ela só fez uma pergunta, use answer.]";
     private const string ReadIt = "\n[Você consegue. Quer saber o que está dentro: document.read, com from copied, screen ou file. Quer só achar onde está: files.find. Em name, só a palavra que identifica o arquivo.]";
     /// <summary>O pedido é sobre algo que ela lê, e a fala nega ou só oferece ler.</summary>

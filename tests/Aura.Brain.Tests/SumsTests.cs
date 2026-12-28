@@ -26,4 +26,9 @@ public sealed class SumsTests
 
     [Theory] [InlineData("sqrt(0-1)")] [InlineData("max(1)")] [InlineData("max(10,16,20) where max > 3")] [InlineData("system(1)")]
     public void RefusesWhatIsNotASum(string expression) => Assert.Equal("", Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"x","expression":"{{expression}}"}]}"""));
+
+    [Theory] [InlineData("hora de chegada em minutos", "500+180", "11 h 20 min")] [InlineData("tempo em horas", "5/2", "2 h 30 min")] [InlineData("tempo em segundos", "2000", "cerca de 33 minutos")]
+    public void SaysTimeAsPeopleDo(string what, string expression, string want) => Assert.Contains(want, Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
+    [Theory] [InlineData("valor da hora em reais", "31/2")] [InlineData("tempo em horas", "3")] [InlineData("caixas", "7.5")]
+    public void LeavesOtherNumbersAlone(string what, string expression) => Assert.DoesNotContain(" min)", Sums.Solve($$"""{"tool":"sums","asked":"x","relation":"x","sums":[{"name":"x","what":"{{what}}","expression":"{{expression}}"}]}"""));
 }

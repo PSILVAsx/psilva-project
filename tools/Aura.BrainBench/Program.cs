@@ -17,7 +17,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new Aura.Core.Day.DayTools(null!, null!, null!, null!).Create(), new WorldTools(null!, null!, null!, null!, null!).Create(), new Aura.Core.Reminders.FocusTools(null!, TimeProvider.System).Create(), new WatchTools(null!, null!, TimeProvider.System).Create(), new Aura.Core.Meetings.MinutesTools("", null!, null!, TimeProvider.System).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Work.WorkTools([], null, null!, null!, null!, null!, null!, null, null!, TimeProvider.System).Create(), new Aura.Core.Care.CareTools(null!, null!, "", [], (_, _) => { }, TimeProvider.System).Create(),
     // A prova "correio" finge que há contas ligadas: sem elas, o cérebro nem vê essas ferramentas.
     new Aura.Core.Tuning.PcTuning(null!, () => null, _ => { }, _ => { }).Create(),
-    args.Any(a => a is "estudio" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4") ? new Aura.Core.Studio.ObsTools(() => new("", 0), null!, null!, null!, null!).Create() : [],
+    args.Any(a => a is "estudio" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4" or "ineditas5") ? new Aura.Core.Studio.ObsTools(() => new("", 0), null!, null!, null!, null!).Create() : [],
     args.Contains("correio") ? new Aura.Core.Mail.MailTools([], null!, null!, null!, null!, [], TimeProvider.System).Create() : [],
 }.SelectMany(t => t).Select(t => t.Definition)];
 (string Said, string Want)[] routes =
@@ -280,10 +280,10 @@ if (part == "ata")
     return;
 }
 Skills.Off = Environment.GetEnvironmentVariable("AURA_SEM_FICHAS") == "1";
-if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4")
+if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4" or "ineditas5")
 {
     var good = 0; var total = 0; var number = 0; const System.Text.RegularExpressions.RegexOptions loose = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
-    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, "transferencia" => Hard.Transfer, "ineditas2" => Hard.Fresh, "ineditas3" => Hard.Fresh3, "ineditas4" => Hard.Fresh4, _ => Hard.Practice })
+    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, "transferencia" => Hard.Transfer, "ineditas2" => Hard.Fresh, "ineditas3" => Hard.Fresh3, "ineditas4" => Hard.Fresh4, "ineditas5" => Hard.Fresh5, _ => Hard.Practice })
     {
         number++; if (args.ElementAtOrDefault(3) is { } only_ && !only_.Split('|').Contains(number.ToString())) continue; mind.ForgetTalk();
         foreach (var turn in turns)

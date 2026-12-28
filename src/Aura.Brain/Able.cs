@@ -17,7 +17,7 @@ internal static partial class Able
         (File(), "document.read", "Você consegue abrir e ler arquivos deste computador, inclusive planilha, foto e recibo. Quer saber o que está dentro: document.read com from file e, em name, uma palavra do nome. Resumir, explicar ou dizer o que consta é ler. Quer só achar onde está: files.find. Não peça o nome exato. Se ela não fala de um arquivo dela, use answer."),
         (Item(), "work.move", "Item com código é do quadro de trabalho. Se ela conta que começou, terminou ou travou nele, use work.move; se pergunta, use work.show."),
         (Reply(), "mail.write", "Responder ou escrever um e-mail para alguém é mail.write: você escreve, deixa aberto na tela e a pessoa envia. Resposta a um e-mail recebido leva reply."),
-        (Obs(), "obs.setup", "O OBS é com as ações obs: configurar, preparar ou deixar pronto é obs.setup; gravar é obs.record; transmitir é obs.live; ver se está bom é obs.check ou obs.test. Ajuste do Windows é outra coisa."),
+        (Obs(), "obs.setup", "O OBS é com as ações obs: configurar, preparar ou deixar pronto é obs.setup; só abrir o programa é programs.open; gravar é obs.record; transmitir é obs.live; ver se está bom é obs.check ou obs.test. Ajuste do Windows é outra coisa."),
         (Moment(), "obs.record", "Guardar a jogada, o lance ou o que acabou de acontecer na tela é obs.record com action clip, e não memória."),
         (Mine(), "document.read", "Números da empresa dela não estão na internet nem na sua cabeça. Se não estão no que você guardou, diga que não tem esse dado e ofereça ler uma planilha ou documento."),
         (Board(), "work.advise", "Mostrar cartões é work.show. Riscos, prazo, prioridade ou o que dizer sobre o quadro é análise: work.advise."),
@@ -38,6 +38,8 @@ internal static partial class Able
         var story = Quantity().Count(said) >= 3 && !Skills.Orders(said) || Skills.Careful(said) && Asked().IsMatch(said) || Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 8;
         var notes = Notes.Where(n => n.About.IsMatch(said) && !(n.Note.Contains("abrir e ler arquivos", StringComparison.Ordinal) && General(said)) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note)
             .Concat(story ? ["É um problema para raciocinar, e a primeira conta que vem à cabeça costuma estar errada: use think, a não ser que seja uma ordem, um horário ou uma conta direta com a operação já dita."] : [])
+            .Concat(Registry().IsMatch(said) ? ["O registro do Windows não se apaga nem se limpa, e nenhuma ação sua faz isso: com answer, explique o risco e pergunte qual é o problema."] : [])
+            .Concat(Twice().IsMatch(said) && !Mended().IsMatch(said) && usable.Count > 1 ? ["São duas ordens na mesma frase: use plan, com uma ação para cada."] : [])
             .Concat(Mended().IsMatch(said) ? ["A pessoa se corrigiu ou disse o que não quer: vale só o que ela quer por último. É um pedido para você: não use ignore."] : [])
             .Concat(Acceptance().IsMatch(said) ? ["Escreva cada critério inteiro no formato Dado ..., Quando ..., Então ..., um por item de points."] : []).ToArray();
         return notes.Length == 0 ? "" : $"\n[{string.Join(" ", notes)}]";
@@ -58,6 +60,10 @@ internal static partial class Able
     internal static bool Fills(string said) => Fill().IsMatch(said);
     [GeneratedRegex(@"\b(?:preench\w+|formulário|cadastro|(?:marc|assinal)\w+ (?:que|a opção|o campo)|fill)\b", Loose)] private static partial Regex Fill();
     [GeneratedRegex(@"\bobs\b", Loose)] private static partial Regex Obs();
+    [GeneratedRegex(@"\b(?:apag|limp|delet|exclu|remov|zer)\w*\b.{0,12}\bregistro (?:do |d[eo] )?(?:windows|sistema|pc|computador)\b", Loose)] private static partial Regex Registry();
+    private const string Do = "(?:abr[ae]|fech[ae]|p[õo]e|ponha|coloc[ae]|bot[ae]|toc[ae]|paus[ae]|aument[ae]|abaix[ae]|diminu[ai]|lig[ae]|deslig[ae]|mostr[ae]|minimiz[ae]|maximiz[ae]|tir[ae]|lembr[ae]|avis[ae]|open|close|play|pause|set|turn|show)";
+    /// <summary>Duas ordens curtas ligadas por "e": "põe o volume em trinta e abre o Excel".</summary>
+    [GeneratedRegex(@"^(?:aura,? )?(?:por favor,? )?" + Do + @"\b.{3,60}?\b(?:e|and)(?: (?:depois|também|aí|then))* " + Do + @"\b", Loose)] private static partial Regex Twice();
     /// <summary>"Vê aí para mim": quer que ela olhe agora, e não que guarde a frase.</summary>
     internal static bool Checks(string said) => Check().IsMatch(said);
 

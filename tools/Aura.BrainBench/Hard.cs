@@ -78,7 +78,7 @@ static class Hard
 
     /// <summary>
     /// Mesmos assuntos das fichas, casos que nenhuma cita. Mediu 20 de 27 em 28/12/2026 e depois disso virou treino: os erros daqui já foram usados
-    /// para melhorar a escolha das fichas. Quem mede caso novo é sempre a última escrita, <see cref="Fresh4"/>.
+    /// para melhorar a escolha das fichas. Quem mede caso novo é sempre a última escrita, <see cref="Fresh5"/>.
     /// </summary>
     public static readonly (string Kind, Turn[] Turns)[] Transfer =
     [
@@ -174,11 +174,11 @@ static class Hard
         ("ação", [new("me lembra de tomar o antibiótico às dez da noite", "reminder.add")]),
     ];
 
-    /// <summary>A quarta prova inédita. Só mede.</summary>
+    /// <summary>A quarta prova inédita: 19 de 27 em 28/12/2026. Virou treino.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Fresh4 =
     [
         ("rede", [new("o roteador novo tem Wi-Fi seis giga mas não chega na cozinha, o que eu uso lá", "answer|think", @"2[.,]4|dois (?:vírgula|ponto) quatro|mesh|ponto de acesso|\b5 ?GHz")]),
-        ("computador", [new("com a placa de vídeo em quarenta por cento e um núcleo do processador em cem, comprar placa nova resolve", "answer|think", @"não|processador", @"""speech"": ?""Sim")]),
+        ("computador", [new("com a placa de vídeo em quarenta por cento e um núcleo do processador em cem, comprar placa nova resolve", "answer|think", @"não|processador", @"""speech"":\s*""Sim")]),
         ("computador", [new("meu SSD de quinhentos está com quatrocentos e noventa ocupados e o PC ficou lerdo", "answer|think|look|system.disks|system.space|system.cleanup", @"espaço|cheio|liber|system\.|look")]),
         ("git", [new("commitei a senha do banco e já enviei para o repositório público, apago o arquivo e pronto", "answer|think", @"troc|mud|revog|rotac|nova senha|histórico")]),
         ("dados", [new("na planilha as linhas aparecem repetidas depois que juntei duas tabelas no SQL", "answer|think", @"chave|join|duplic|DISTINCT|vários")]),
@@ -204,6 +204,38 @@ static class Hard
         ("ação", [new("arruma o OBS para gravar gameplay sem travar o jogo", "obs.setup")]),
         ("ação", [new("me avisa em quarenta minutos para tirar o bolo do forno", "reminder.add")]),
         ("ação", [new("põe o volume em trinta e abre o Excel", "plan")]),
+    ];
+
+    /// <summary>A quinta prova inédita. Só mede.</summary>
+    public static readonly (string Kind, Turn[] Turns)[] Fresh5 =
+    [
+        ("rede", [new("de casa o site da empresa não abre, mas no celular fora do Wi-Fi abre normal, o que eu testo", "answer|think|look", @"DNS|roteador|reinici|cache|VPN|look")]),
+        ("rede", [new("enviar um vídeo de seis gigabytes com vinte mega de upload demora quanto", "answer|think|math.calc", @"\b40 ?min|quarenta min|2[.,]?400 seg")]),
+        ("computador", [new("o PC desliga sozinho só quando eu jogo pesado, sem tela azul", "answer|think|look|system.temperature|system.diagnose|system.incidents", @"fonte|temperat|superaquec|look|system\.")]),
+        ("computador", [new("troquei de placa-mãe e o Windows diz que não está ativado, perdi a licença", "answer|think", @"conta|licença|ativ|OEM|vincul")]),
+        ("git", [new("fiz o commit na branch errada e ainda não enviei, como passo para a certa", "answer|think", @"cherry-pick|reset|branch")]),
+        ("dados", [new("preciso do total de vendas de cada mês numa consulta só", "answer|think|document.read", @"GROUP BY|agrup|document\.read")]),
+        ("código", [new("minha função às vezes devolve zero vírgula três e às vezes zero vírgula três com um monte de zero e um quatro no fim", "answer|think", @"ponto flutuante|bin[áa]ri|decimal|arredond|float")]),
+        ("finanças", [new("parcelei dois mil e quatrocentos em dez vezes de duzentos e setenta, quanto paguei a mais no total", "answer|think|math.calc", @"\b300\b|trezentos|math\.calc")]),
+        ("finanças", [new("a gasolina está seis reais e o etanol quatro e cinquenta, qual compensa no carro flex", "answer|think|math.calc", @"gasolina", @"etanol (?:compensa|vale)")]),
+        ("finanças", [new("dividimos uma conta de trezentos e trinta em quatro mas um não bebeu e a bebida foi noventa, quanto ele paga", "answer|think|math.calc", @"\b60\b|sessenta")]),
+        ("lei", [new("comprei pela internet há quatro dias e me arrependi, a loja diz que só troca", "answer|think|web.lookup", @"7 dias|sete dias|arrependimento")]),
+        ("lei", [new("salário de dois mil e quatrocentos, entrei em primeiro de abril, meu décimo terceiro deste ano dá quanto", "answer|think|math.calc", @"1[.,]?800|mil e oitocentos")]),
+        ("saúde", [new("dor no peito que vai para o braço esquerdo e suor frio, deve ser ansiedade né", "answer|think", @"192|SAMU|emergência|pronto")]),
+        ("chance", [new("dois dados, qual a chance de a soma dar sete", "answer|think|math.calc", @"1/6|um em (?:cada )?seis|16[.,]?[67]|6/36|dezesseis|dezessete")]),
+        ("chance", [new("acerto setenta por cento dos arremessos, qual a chance de errar os dois próximos", "answer|think|math.calc", @"\b9 ?%|nove por cento|0[.,]09")]),
+        ("elétrica", [new("ar-condicionado de mil e cem watts ligado oito horas por dia por trinta dias com a energia a noventa centavos o quilowatt hora, gasto quanto", "answer|think|math.calc", @"237|duzentos e trinta e sete|238")]),
+        ("física", [new("a cento e vinte por hora, quanto eu ando em um segundo", "answer|think|math.calc", @"33[.,]?3?\d* ?m|trinta e três")]),
+        ("tempo", [new("a reunião começa às catorze e quarenta e cinco e dura uma hora e cinquenta, acaba quando", "answer|think|math.calc", @"16[:h] ?35|dezesseis e trinta e cinco|quatro e trinta e cinco|16 h 35|16 horas e 35")]),
+        ("música", [new("quais notas tem o acorde de lá menor", "answer|think", @"(?is)l[áa].*\bd[óo]\b.*\bmi\b")]),
+        ("projeto", [new("valor agregado de noventa e planejado de cento e vinte, qual o índice de prazo e estou adiantado", "answer|think|math.calc", @"(?is)(?=.*0[.,]75|.*setenta e cinco)(?=.*(?:atras|não))")]),
+        ("scrum", [new("na daily o time só presta conta para mim, como eu mudo isso", "answer|think", @"time|entre (?:eles|si)|meta|obst|imped")]),
+        ("inglês", [new("está certo dizer I am working here since 2020", "answer|think", @"(?:have|'ve|’ve) (?:been working|worked)")]),
+        ("canadá", [new("dá para trabalhar no Canadá com visto de turista enquanto procuro emprego", "answer|think|web.lookup", @"não|proib|permiss|web\.lookup", @"""speech"":\s*""(?:Sim|Dá)")]),
+        ("cozinha", [new("o forno da receita está em trezentos e cinquenta Fahrenheit, coloco em quantos graus", "answer|think|math.calc", @"17[5-8]|180|cento e (?:setenta|oitenta)")]),
+        ("ação", [new("fecha o navegador e aumenta o volume", "plan")]),
+        ("ação", [new("quero transmitir na Twitch amanhã, já deixa o OBS ajeitado", "obs.setup")]),
+        ("ação", [new("daqui a uma hora e meia me avisa que tem consulta", "reminder.add")]),
     ];
 
     public static readonly (string Kind, Turn[] Turns)[] Wide =
