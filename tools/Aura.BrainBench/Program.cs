@@ -146,7 +146,9 @@ var probe = new Probe(server); var mind = new LocalMind(probe, () => tools, Time
 static Switchboard? Outside(Probe probe)
 {
     if (Environment.GetEnvironmentVariable("AURA_GROQ") is not { Length: > 0 } secret) return null;
-    var board = new Switchboard(new HttpClient(new Heard(probe)), (_, _) => secret, TimeProvider.System, t => Console.WriteLine("   (" + t + ")")); board.Save(board.Plan.With(board.Plan.Providers[0] with { Enabled = true, Keys = [new("prova", "prova")] })); return board;
+    var board = new Switchboard(new HttpClient(new Heard(probe)), (_, _) => secret, TimeProvider.System, t => Console.WriteLine("   (" + t + ")")); board.Save(board.Plan.With(board.Plan.Providers[0] with { Enabled = true, Keys = [new("k1", "primeira") { Organization = "prova" }, new("k2", "segunda") { Organization = "prova" }] }));
+    AppDomain.CurrentDomain.ProcessExit += (_, _) => { var p = board.Plan.Providers[0]; foreach (var k in board.Credentials(p)) Console.WriteLine($"   chave {k.Key.Label}: {k.State}, {k.Today.Asked} pedidos, {k.Today.TokensIn + k.Today.TokensOut} tokens, {k.Today.Latency:0.0} s; {k.Quota}"); foreach (var o in board.Organizations(p)) Console.WriteLine($"   organização {o.Name}: {o.Describe()}"); };
+    return board;
 }
 // Mede o que a pessoa sente: quando sai a primeira frase, e quando tudo termina.
 var first = 0d;

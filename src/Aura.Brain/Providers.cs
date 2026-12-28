@@ -5,7 +5,17 @@ using System.Text.Json.Serialization;
 namespace Aura.Brain;
 
 /// <summary>Uma credencial cadastrada. Aqui só o apelido: o segredo fica no cofre do Windows, com este identificador.</summary>
-public sealed record Credential(string Id, string Label);
+public sealed record Credential(string Id, string Label)
+{
+    /// <summary>A conta a que a chave pertence. É dela o limite de uso, por isso só chaves da mesma organização se revezam.</summary>
+    public string Organization { get; init; } = "";
+    public string Project { get; init; } = "";
+    public bool Enabled { get; init; } = true;
+    public DateTimeOffset Added { get; init; }
+}
+
+/// <summary>Como as chaves de uma mesma organização se revezam.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<KeyStrategy>))] public enum KeyStrategy { RoundRobin, LeastUsed, LowestLatency, Failover }
 
 /// <summary>Como pedir a resposta no formato da AURA. Nem todo serviço garante o formato; o programa confere de novo sempre.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<AnswerFormat>))] public enum AnswerFormat { Strict, Schema, Json }
@@ -23,6 +33,7 @@ public sealed record Provider(string Id, string Name, string Address)
     /// <summary>Do preferido para o último.</summary>
     public IReadOnlyList<string> Models { get; init; } = [];
     public IReadOnlyList<Credential> Keys { get; init; } = [];
+    public KeyStrategy Strategy { get; init; }
     public AnswerFormat Format { get; init; } = AnswerFormat.Json;
     /// <summary>Aceita os ajustes de raciocínio do Groq.</summary>
     public bool Reasons { get; init; }
@@ -48,7 +59,6 @@ public sealed record ProviderPlan
     [
         new("groq", "Groq", "https://api.groq.com/openai/v1") { Models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"], Format = AnswerFormat.Strict, Reasons = true, KeysPage = "https://console.groq.com/keys", Notice = "Por padrão não guarda as perguntas; pode registrar por até 30 dias para investigar falha ou abuso. O limite gratuito é por modelo e por conta, e as regras proíbem somar contas." },
         new("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai") { Priority = 2, Format = AnswerFormat.Schema, KeysPage = "https://aistudio.google.com/apikey", Notice = "No plano gratuito, o Google usa as perguntas para melhorar os produtos, e pessoas podem lê-las. Não use para assunto pessoal ou da empresa. O limite é por projeto, não por chave." },
-        new("mistral", "Mistral", "https://api.mistral.ai/v1") { Priority = 2, Format = AnswerFormat.Schema, KeysPage = "https://console.mistral.ai/api-keys", Notice = "No plano gratuito, as perguntas podem servir para treino, a menos que você desligue isso na página de privacidade da conta." },
         new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1") { Priority = 3, KeysPage = "https://openrouter.ai/keys", Notice = "Repassa a pergunta a outras empresas, cada uma com a sua regra de dados. De graça, só os modelos terminados em :free, com 50 perguntas por dia." },
     ];
 
@@ -81,12 +91,25 @@ public sealed record Usage(string Day)
     public long TokensOut { get; init; }
     public double Seconds { get; init; }
     public string LastTrouble { get; init; } = "";
+    public DateTimeOffset? LastUsed { get; init; }
     [JsonIgnore] public double Latency => Answered == 0 ? 0 : Seconds / Answered;
     [JsonIgnore] public double Success => Answered + Failed == 0 ? 1 : (double)Answered / (Answered + Failed);
 }
 
 public enum ProviderState { Off, NoKey, NoModel, Ready, Limited, Resting, KeyRefused, OverBudget }
-public sealed record CredentialStatus(Credential Key, string State, Usage Today);
+/// <param name="Total">Desde o cadastro.</param>
+/// <param name="Quota">O limite que o serviço informou na última resposta, por modelo.</param>
+public sealed record CredentialStatus(Credential Key, string State, Usage Today, Usage Total, string Quota);
+/// <summary>Uma organização cadastrada: as chaves dela e o consumo somado.</summary>
+/// <param name="Active">É a que está sendo usada. As outras são reserva, na ordem do cadastro.</param>
+/// <param name="Full">Quanto do limite diário já foi, de 0 a 1, no modelo mais usado. Nulo: o serviço ainda não informou o limite.</param>
+public sealed record OrganizationStatus(string Name, bool Active, int Keys, int Accepted, Usage Today, double? Full)
+{
+    public const double Near = .8;
+    public string Describe() => !Active ? Accepted == 0 ? "sem chave aceita" : "reserva" : Full is not { } f ? "em uso" : f >= 1 ? "limite do dia esgotado" : f >= Near ? $"em uso, perto do limite: {f * 100:0}%" : $"em uso, {f * 100:0}% do limite";
+}
+/// <summary>Uma linha do histórico. Nunca traz a pergunta, a resposta nem a chave.</summary>
+public sealed record Event(DateTimeOffset At, string Provider, string Key, string Model, string Result, double Seconds, long Tokens);
 public sealed record ProviderStatus(Provider Provider, ProviderState State, TimeSpan Wait, Usage Today)
 {
     public string Describe() => State switch
@@ -94,5 +117,5 @@ public sealed record ProviderStatus(Provider Provider, ProviderState State, Time
         ProviderState.Off => "desligado", ProviderState.NoKey => "sem chave", ProviderState.NoModel => "sem modelo escolhido", ProviderState.Ready => "pronto",
         ProviderState.Limited => "limite do serviço, volta em " + Span(Wait), ProviderState.Resting => "fora do ar, tento em " + Span(Wait), ProviderState.KeyRefused => "chave recusada", _ => "teto do dia atingido",
     };
-    private static string Span(TimeSpan t) => t.TotalMinutes < 1 ? $"{Math.Max(1, t.TotalSeconds):0} s" : t.TotalHours < 1 ? $"{Math.Ceiling(t.TotalMinutes):0} min" : $"{Math.Ceiling(t.TotalHours):0} h";
+    internal static string Span(TimeSpan t) => t.TotalMinutes < 1 ? $"{Math.Max(1, t.TotalSeconds):0} s" : t.TotalHours < 1 ? $"{Math.Ceiling(t.TotalMinutes):0} min" : $"{Math.Ceiling(t.TotalHours):0} h";
 }

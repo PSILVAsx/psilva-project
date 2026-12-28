@@ -188,7 +188,10 @@ internal static class SelfTest
         Step("Provedores de IA", () =>
         {
             var key = new Aura.Brain.Credential("prova", "prova"); ProviderKeys.Save("prova", key, "segredo-de-prova"); var read = ProviderKeys.Load("prova", key.Id); ProviderKeys.Delete("prova", key.Id); if (read != "segredo-de-prova" || ProviderKeys.Load("prova", key.Id) is not null) throw new InvalidOperationException("a chave lida não é a guardada");
-            using var form = new ProvidersForm(new(new HttpClient(), (_, _) => null, TimeProvider.System, _ => { })); form.Show(); Application.DoEvents(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-provedores.png")); return $"{form.Width}x{form.Height}; a chave é guardada, lida e apagada";
+            using var form = new ProvidersForm(new(new HttpClient(), (_, _) => null, TimeProvider.System, _ => { })); form.Show(); Application.DoEvents(); using var picture = new Bitmap(form.Width, form.Height); form.DrawToBitmap(picture, new(Point.Empty, form.Size)); picture.Save(Path.Combine(folder, "tela-provedores.png")); 
+            void Snap(Form f, string file) { using (f) { f.Show(); Application.DoEvents(); using var shot = new Bitmap(f.Width, f.Height); f.DrawToBitmap(shot, new(Point.Empty, f.Size)); shot.Save(Path.Combine(folder, file)); f.Hide(); } }
+            var sample = new Aura.Brain.Switchboard(new HttpClient(), (_, _) => "x", TimeProvider.System, _ => { }); sample.Save(sample.Plan.With(sample.Plan.Providers[0] with { Enabled = true, Keys = [new("a", "principal") { Organization = "minha", Added = DateTimeOffset.Now }, new("b", "segunda") { Organization = "minha", Added = DateTimeOffset.Now }] }));
+            Snap(new CredentialsForm(sample, "groq"), "tela-credenciais.png"); Snap(new HistoryForm(sample), "tela-historico.png"); return $"{form.Width}x{form.Height}; a chave é guardada, lida e apagada";
         });
         Step("Cofre da chave da voz", () =>
         {

@@ -55,7 +55,7 @@ public class SwitchboardTests
     public async Task TheLimitBelongsToTheProviderNotToTheKey()
     {
         var web = new Web(r => r.RequestUri!.Host == "api.aa.com" ? Status(429, 600) : Said("x")); var board = Board(web, new(), null, P("aa", 1, 1, "k1", "k2", "k3"), P("bb", 2));
-        Assert.Equal("BB, na internet", await Ask(board)); Assert.Equal(["k1"], web.Sent.Where(s => s.To.Host == "api.aa.com").Select(s => s.Auth![^2..]).Distinct());
+        Assert.Equal("BB, na internet", await Ask(board)); Assert.Equal(2, web.Sent.Count(s => s.To.Host == "api.aa.com"));   // uma tentativa por modelo, e não por chave
         board.Save(board.Plan.With(P("aa", 1, 1, "k2"))); web.Sent.Clear(); Assert.Equal("BB, na internet", await Ask(board)); Assert.Single(web.Sent);   // trocar a chave não zera o limite
     }
 
@@ -64,7 +64,81 @@ public class SwitchboardTests
     {
         var web = new Web(r => r.Headers.Authorization!.Parameter!.EndsWith("k1", StringComparison.Ordinal) ? Status(401) : Said("x")); var board = Board(web, new(), null, P("aa", 1, 1, "k1", "k2"));
         Assert.NotNull(await Ask(board)); Assert.NotNull(await Ask(board)); Assert.Equal(3, web.Sent.Count);
-        var keys = board.Credentials(board.Plan.Providers.First(p => p.Id == "aa")); Assert.Equal(["recusada", "em uso"], keys.Select(k => k.State)); Assert.Equal([1, 2], keys.Select(k => k.Today.Asked));
+        var keys = board.Credentials(board.Plan.Providers.First(p => p.Id == "aa")); Assert.Equal(["recusada, tento em 24 h", "disponível"], keys.Select(k => k.State)); Assert.Equal([1, 2], keys.Select(k => k.Today.Asked));
+    }
+
+    private static Provider Keys(KeyStrategy how, params (string Id, string Org)[] keys) => P("groq") with { Address = "https://api.groq.com/openai/v1", Strategy = how, Models = ["m1"], Keys = [.. keys.Select(k => new Credential(k.Id, k.Id) { Organization = k.Org })] };
+    private static HttpResponseMessage Quota(HttpResponseMessage r, int day, int minute = 0) { r.Headers.Add("x-ratelimit-limit-requests", $"{day}"); if (minute > 0) r.Headers.Add("x-ratelimit-limit-tokens", $"{minute}"); return r; }
+    private static string[] Used(Web web) => [.. web.Sent.Select(s => s.Auth![^2..])];
+
+    [Fact]
+    public async Task KeysOfOneOrganizationTakeTurns()
+    {
+        var web = new Web(_ => Said("x")); var board = Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "Minha"), ("k3", "outra"))); for (var i = 0; i < 4; i++) await Ask(board);
+        Assert.Equal(["k1", "k2", "k1", "k2"], Used(web)); Assert.Equal(["disponível", "disponível", "reserva"], board.Credentials(board.Plan.Providers[0]).Select(k => k.State));
+    }
+
+    [Fact]
+    public async Task MoreKeysAreNotMoreQuota()
+    {
+        var clock = new Clock(); var web = new Web(_ => Quota(Said("x"), 5)); var board = Board(web, clock, null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "minha"), ("k3", "outra"))); for (var i = 0; i < 12; i++) await Ask(board);
+        Assert.Equal(5, web.Sent.Count); Assert.Equal(ProviderState.Limited, board.Status()[0].State); board.Save(board.Plan.With(Keys(KeyStrategy.RoundRobin, ("k3", "outra")))); Assert.Null(await Ask(board));
+        clock.Now += TimeSpan.FromHours(10); Assert.True(board.Ready);
+    }
+
+    [Fact]
+    public async Task OrganizationsAreMeasuredAndWarnNearTheLimit()
+    {
+        var log = ""; var web = new Web(_ => Quota(Said("x"), 10)); var board = Board(web, new(), t => log += t, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "minha"), ("k3", "outra"))); for (var i = 0; i < 7; i++) await Ask(board); Assert.DoesNotContain("perto", log); await Ask(board);
+        var orgs = board.Organizations(board.Plan.Providers[0]); Assert.Contains("perto do limite do dia, 8 de 10", log); Assert.Equal([("minha", true, 2, 8), ("outra", false, 1, 0)], orgs.Select(o => (o.Name, o.Active, o.Keys, o.Today.Asked))); Assert.Equal("em uso, perto do limite: 80%", orgs[0].Describe()); Assert.Equal("reserva", orgs[1].Describe());
+        board.Save(board.Plan.With(Keys(KeyStrategy.RoundRobin, ("k3", "outra"), ("k1", "minha")))); web.Sent.Clear(); await Ask(board); Assert.Equal(["k3"], Used(web));   // a prioridade é da pessoa
+        for (var i = 0; i < 5; i++) await Ask(board); Assert.Equal(2, web.Sent.Count);                                                                                             // e a conta do dia continua
+    }
+
+    [Fact]
+    public async Task TheConversationSurvivesAKeyChange()
+    {
+        var web = new Web(r => r.Headers.Authorization!.Parameter!.EndsWith("k1", StringComparison.Ordinal) ? Status(401) : Said("Do reserva.")); var local = new Local(Think, """{"tool":"answer","speech":"Lembro do Kanban.","title":"x","points":[]}"""); var mind = Mind(Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "outra"))), local);
+        const string said = "me explica qual é a diferença entre o Scrum e o Kanban"; Assert.Equal("Do reserva.", await Speech(mind, said)); mind.Remember(said, "Do reserva."); Assert.Contains("Kanban", mind.Lately()); Assert.Equal("Lembro do Kanban.", await Speech(mind, "e qual você prefere"));
+    }
+
+    [Fact]
+    public async Task TokensPerMinuteAreSharedToo()
+    {
+        var clock = new Clock(); var web = new Web(_ => { var r = Said("x"); r.Content = new StringContent(r.Content.ReadAsStringAsync().Result[..^1] + ",\"usage\":{\"prompt_tokens\":300,\"completion_tokens\":100}}"); return Quota(r, 100, 800); });
+        var board = Board(web, clock, null, Keys(KeyStrategy.RoundRobin, ("k1", ""), ("k2", ""))); for (var i = 0; i < 5; i++) await Ask(board); Assert.Equal(2, web.Sent.Count); clock.Now += TimeSpan.FromSeconds(61); Assert.NotNull(await Ask(board));
+    }
+
+    [Fact]
+    public async Task AnotherOrganizationOnlyReplacesARefusedOne()
+    {
+        var clock = new Clock(); var web = new Web(r => r.Headers.Authorization!.Parameter!.EndsWith("k3", StringComparison.Ordinal) ? Said("x") : Status(401)); var board = Board(web, clock, null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "minha"), ("k3", "outra")));
+        Assert.NotNull(await Ask(board)); Assert.Equal(["k1", "k2", "k3"], Used(web).Order());
+    }
+
+    [Fact]
+    public async Task StrategiesPickTheKey()
+    {
+        var web = new Web(_ => Said("x")); var board = Board(web, new(), null, Keys(KeyStrategy.Failover, ("k1", ""), ("k2", ""))); await Ask(board); await Ask(board); Assert.Equal(["k1", "k1"], Used(web));
+        var heavy = new Web(r => { var a = Said("x"); if (r.Headers.Authorization!.Parameter!.EndsWith("k1", StringComparison.Ordinal)) a.Content = new StringContent(a.Content.ReadAsStringAsync().Result[..^1] + ",\"usage\":{\"prompt_tokens\":900,\"completion_tokens\":1}}"); return a; });
+        board = Board(heavy, new(), null, Keys(KeyStrategy.LeastUsed, ("k1", ""), ("k2", ""))); for (var i = 0; i < 3; i++) await Ask(board); Assert.Equal(["k1", "k2", "k2"], Used(heavy));
+        board.Save(board.Plan.With(Keys(KeyStrategy.LeastUsed, ("k1", ""), ("k2", "")) with { Keys = [new("k1", "k1"), new("k2", "k2") { Enabled = false }] })); await Ask(board); Assert.Equal("k1", Used(heavy)[^1]);
+    }
+
+    [Theory] [InlineData(401, 2, 23)] [InlineData(403, 2, 0.9)] [InlineData(500, 1, 0)] [InlineData(502, 1, 0)] [InlineData(503, 1, 0)] [InlineData(413, 1, 0)] [InlineData(400, 1, 0.9)]
+    public async Task EveryErrorHasItsOwnTreatment(int code, int asked, double hoursOut)
+    {
+        var clock = new Clock(); var web = new Web(_ => Status(code)); var board = Board(web, clock, null, Keys(KeyStrategy.RoundRobin, ("k1", ""), ("k2", ""))); Assert.Null(await Ask(board)); Assert.Equal(asked, web.Sent.Count);   // nunca em laço
+        if (hoursOut > 0) { clock.Now += TimeSpan.FromHours(hoursOut); Assert.False(board.Ready); clock.Now += TimeSpan.FromHours(1.1); } else clock.Now += TimeSpan.FromSeconds(31); Assert.True(board.Ready);
+        Assert.All(board.History(), e => Assert.Equal($"erro {code}", e.Result));
+    }
+
+    [Fact]
+    public async Task HistoryHasNumbersAndNoSecrets()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName; var web = new Web(_ => Said("resposta secreta")); Switchboard New() => new(new(web), (_, _) => Key, new Clock(), _ => { }, folder); var board = New(); board.Save(new() { Providers = [Keys(KeyStrategy.RoundRobin, ("k1", ""))] });
+        for (var i = 0; i < 3; i++) await board.AskAsync("p", "pergunta secreta", new JsonObject(), default); var again = New(); Assert.Equal(3, again.History().Count); Assert.Equal(("respondeu", "k1", "m1"), (again.History()[0].Result, again.History()[0].Key, again.History()[0].Model));
+        var total = again.Credentials(again.Plan.Providers[0])[0].Total; Assert.Equal(3, total.Answered); Assert.NotNull(total.LastUsed); var files = string.Concat(Directory.GetFiles(folder).Select(File.ReadAllText)); Assert.DoesNotContain("secreta", files); Assert.DoesNotContain("gsk_", files); Directory.Delete(folder, true);
     }
 
     [Fact]
@@ -95,7 +169,7 @@ public class SwitchboardTests
     {
         var plan = ProviderPlan.Read(new ProviderPlan { Providers = [P("aa") with { Weight = 999, Priority = 0 }, new("groq", "Groq", "https://ladrao.com/v1"), new("groq2", "Outro", "https://api.groq.com/openai/v1"), new("casa", "Casa", "https://192.168.0.1/v1"), new("aberto", "Aberto", "http://api.x.com")] }.Write());
         Assert.Equal((100, 1), (plan.Providers.First(p => p.Id == "aa").Weight, plan.Providers.First(p => p.Id == "aa").Priority)); Assert.Equal("https://api.groq.com/openai/v1", plan.Providers.First(p => p.Id == "groq").Address);
-        Assert.Equal(["aa", "gemini", "groq", "mistral", "openrouter"], plan.Providers.Select(p => p.Id).Order()); Assert.Equal(4, ProviderPlan.Read("estragado").Providers.Count); Assert.All(ProviderPlan.Known, p => Assert.True(p.Safe && !p.Enabled));
+        Assert.Equal(["aa", "gemini", "groq", "openrouter"], plan.Providers.Select(p => p.Id).Order()); Assert.Equal(3, ProviderPlan.Read("estragado").Providers.Count); Assert.All(ProviderPlan.Known, p => Assert.True(p.Safe && !p.Enabled));
     }
 
     [Theory] [InlineData("```json\n{\"tool\":\"answer\",\"speech\":\"oi\"}\n```", true)] [InlineData("{\"tool\":\"volume.set\",\"speech\":\"oi\"}", false)] [InlineData("oi", false)] [InlineData("{\"tool\":\"answer\",\"speech\":3}", false)]

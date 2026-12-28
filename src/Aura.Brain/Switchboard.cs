@@ -16,7 +16,7 @@ namespace Aura.Brain;
 public sealed partial class Switchboard(HttpClient http, Func<string, string, string?> secret, TimeProvider clock, Action<string> log, string? folder = null)
 {
     private static readonly TimeSpan Each = TimeSpan.FromSeconds(20), Whole = TimeSpan.FromSeconds(35), Longest = TimeSpan.FromHours(24);
-    private sealed class Health { public DateTimeOffset Rest; public int Falls; public readonly Dictionary<string, DateTimeOffset> Tired = []; public readonly HashSet<string> Refused = []; public int Turn; }
+    private sealed class Health { public DateTimeOffset Rest; public int Falls; public readonly Dictionary<string, DateTimeOffset> Tired = []; public readonly Dictionary<string, DateTimeOffset> Refused = []; public int Turn, KeyTurn; public readonly Queue<(DateTimeOffset At, string Model, long Tokens)> Minute = []; }
     private readonly Lock _gate = new(); private readonly Dictionary<string, Health> _health = []; private Dictionary<string, Usage>? _usage; private ProviderPlan? _plan;
     private string? PlanFile => folder is null ? null : Path.Combine(folder, "provedores.json");
     private string? UsageFile => folder is null ? null : Path.Combine(folder, "provedores-uso.json");
@@ -33,6 +33,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
             foreach (var h in _health.Values) { h.Refused.Clear(); h.Rest = default; h.Falls = 0; }
         }
     }
+    private string? HistoryFile => folder is null ? null : Path.Combine(folder, "provedores-historico.jsonl");
     private static void Replace(string file, string text) { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file + ".novo", text); File.Move(file + ".novo", file, true); }
 
     // ---- disponibilidade
@@ -43,22 +44,74 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
     /// <summary>Cada credencial cadastrada: se está em uso, esperando, recusada ou sem segredo no cofre, e o consumo dela hoje.</summary>
     public IReadOnlyList<CredentialStatus> Credentials(Provider p)
     {
-        lock (_gate) { Key(p, out var active); return [.. p.Keys.Select(k => new CredentialStatus(k, Of(p.Id).Refused.Contains(k.Id) ? "recusada" : secret(p.Id, k.Id) is not { Length: > 0 } ? "fora do cofre" : k.Id == active ? "em uso" : "reserva", Today(p.Id + "/" + k.Id)))]; }
+        lock (_gate) { var active = Pool(p); var now = clock.GetUtcNow(); var state = Look(p); var quota = string.Join("; ", p.Models.Where(m => Limits(p, m).Requests > 0).Select(m => $"{m}: {Today(p.Id + "#" + m).Asked} de {Limits(p, m).Requests} hoje"));
+            return [.. p.Keys.Select(k => new CredentialStatus(k, !k.Enabled ? "desligada" : Of(p.Id).Refused.TryGetValue(k.Id, out var until) && now < until ? "recusada, tento em " + ProviderStatus.Span(until - now) : secret(p.Id, k.Id) is not { Length: > 0 } ? "fora do cofre" : active.Contains(k) ? state.State == ProviderState.Ready ? "disponível" : state.Describe() : "reserva",
+                Today(p.Id + "/" + k.Id), Total(p.Id + "/" + k.Id), quota))]; }
+    }
+
+    /// <summary>As organizações do provedor, na ordem de prioridade, com o consumo somado das chaves de cada uma.</summary>
+    public IReadOnlyList<OrganizationStatus> Organizations(Provider p)
+    {
+        lock (_gate)
+        {
+            var pool = Pool(p); var now = clock.GetUtcNow(); var measured = p.Models.Where(m => Limits(p, m).Requests > 0).Select(m => (double)Today(p.Id + "#" + m).Asked / Limits(p, m).Requests).DefaultIfEmpty(-1).Max();
+            return [.. p.Keys.GroupBy(k => k.Organization.Trim(), StringComparer.OrdinalIgnoreCase).Select(g => new OrganizationStatus(g.Key, g.Any(k => pool.Contains(k)), g.Count(), g.Count(k => k.Enabled && now >= Of(p.Id).Refused.GetValueOrDefault(k.Id) && secret(p.Id, k.Id) is { Length: > 0 }),
+                g.Select(k => Today(p.Id + "/" + k.Id)).Aggregate(new Usage(Day), (a, u) => a with { Asked = a.Asked + u.Asked, Answered = a.Answered + u.Answered, Limited = a.Limited + u.Limited, Failed = a.Failed + u.Failed, TokensIn = a.TokensIn + u.TokensIn, TokensOut = a.TokensOut + u.TokensOut, Seconds = a.Seconds + u.Seconds }), g.Any(k => pool.Contains(k)) && measured >= 0 ? measured : null))];
+        }
     }
 
     private Health Of(string id) => _health.TryGetValue(id, out var h) ? h : _health[id] = new();
     private string? Key(Provider p, out string id)
     {
-        foreach (var k in p.Keys) if (!Of(p.Id).Refused.Contains(k.Id) && secret(p.Id, k.Id) is { Length: > 0 } s) { id = k.Id; return s; }
-        id = ""; return null;
+        var pool = Pool(p); if (pool.Length == 0) { id = ""; return null; }
+        double Slow(Credential k) => Total(p.Id + "/" + k.Id) is { Answered: > 0 } u ? u.Latency : 0;                 // sem medida: é experimentada primeiro
+        var chosen = p.Strategy switch
+        {
+            KeyStrategy.LeastUsed => pool.MinBy(k => Today(p.Id + "/" + k.Id).TokensIn + Today(p.Id + "/" + k.Id).TokensOut)!, KeyStrategy.LowestLatency => pool.MinBy(Slow)!,
+            KeyStrategy.Failover => pool[0], _ => pool[Of(p.Id).KeyTurn % pool.Length],
+        };
+        id = chosen.Id; return secret(p.Id, chosen.Id);
+    }
+    /// <summary>
+    /// As chaves que se revezam agora: as disponíveis da organização da primeira que serve. As de outra organização são reserva e só entram quando esta não tem mais chave aceita.
+    /// O limite de uso é da organização, e as regras dos serviços proíbem somar o de várias.
+    /// </summary>
+    private Credential[] Pool(Provider p)
+    {
+        var now = clock.GetUtcNow(); var usable = p.Keys.Where(k => k.Enabled && now >= Of(p.Id).Refused.GetValueOrDefault(k.Id) && secret(p.Id, k.Id) is { Length: > 0 }).ToArray();
+        return usable.Length == 0 ? [] : [.. usable.Where(k => string.Equals(k.Organization.Trim(), usable[0].Organization.Trim(), StringComparison.OrdinalIgnoreCase))];
+    }
+
+    // ---- a cota compartilhada
+
+    private readonly Dictionary<string, (int Requests, long Tokens)> _limits = [];
+    private (int Requests, long Tokens) Limits(Provider p, string model) => _limits.GetValueOrDefault(p.Id + "#" + model);
+    /// <summary>Quando este modelo pode ser usado. Conta o uso de todas as chaves juntas contra o limite que o serviço informou para uma: mais chaves não viram mais cota.</summary>
+    private DateTimeOffset Free(Provider p, string model)
+    {
+        var h = Of(p.Id); var now = clock.GetUtcNow(); var free = h.Tired.GetValueOrDefault(model); var (requests, tokens) = Limits(p, model);
+        if (requests > 0 && Today(p.Id + "#" + model).Asked >= requests) { var midnight = new DateTimeOffset(now.UtcDateTime.Date.AddDays(1), TimeSpan.Zero); if (midnight > free) free = midnight; }
+        while (h.Minute.TryPeek(out var old) && now - old.At >= TimeSpan.FromMinutes(1)) h.Minute.Dequeue();
+        if (tokens > 0 && h.Minute.Where(x => x.Model == model).Sum(x => x.Tokens) is var spent && spent >= tokens) { var next = h.Minute.First(x => x.Model == model).At + TimeSpan.FromMinutes(1); if (next > free) free = next; }
+        return free;
+    }
+    private void Learn(Provider p, string model, HttpResponseMessage answer)
+    {
+        long Read(string name) => answer.Headers.TryGetValues(name, out var v) && long.TryParse(v.FirstOrDefault(), out var n) && n > 0 ? n : 0;
+        var (requests, tokens) = (Read("x-ratelimit-limit-requests"), Read("x-ratelimit-limit-tokens")); if (requests + tokens == 0) return;
+        lock (_gate)
+        {
+            _limits[p.Id + "#" + model] = ((int)Math.Min(requests, int.MaxValue), tokens); var used = Today(p.Id + "#" + model).Asked;
+            if (requests > 0 && used == (int)Math.Ceiling(requests * OrganizationStatus.Near)) log($"{p.Name}: {model} perto do limite do dia, {used} de {requests}.");
+        }
     }
     private ProviderStatus Look(Provider p)
     {
         var h = Of(p.Id); var now = clock.GetUtcNow(); var today = Today(p.Id); ProviderStatus Is(ProviderState s, TimeSpan wait = default) => new(p, s, wait, today);
-        if (!p.Enabled || !Plan.Enabled) return Is(ProviderState.Off); if (p.Keys.Count == 0) return Is(ProviderState.NoKey); if (p.Models.Count == 0) return Is(ProviderState.NoModel);
-        if (Key(p, out _) is null) return Is(h.Refused.Count > 0 ? ProviderState.KeyRefused : ProviderState.NoKey);
+        if (!p.Enabled || !Plan.Enabled) return Is(ProviderState.Off); if (p.Keys.All(k => !k.Enabled)) return Is(ProviderState.NoKey); if (p.Models.Count == 0) return Is(ProviderState.NoModel);
+        if (Key(p, out _) is null) return Is(h.Refused.Values.Any(t => now < t) ? ProviderState.KeyRefused : ProviderState.NoKey);
         if (now < h.Rest) return Is(ProviderState.Resting, h.Rest - now); if (p.DailyLimit > 0 && today.Asked >= p.DailyLimit) return Is(ProviderState.OverBudget);
-        var free = p.Models.Min(m => h.Tired.GetValueOrDefault(m)); return now < free ? Is(ProviderState.Limited, free - now) : Is(ProviderState.Ready);
+        var free = p.Models.Min(m => Free(p, m)); return now < free ? Is(ProviderState.Limited, free - now) : Is(ProviderState.Ready);
     }
 
     /// <summary>Menor prioridade primeiro; no empate, rodízio pelo peso, espalhado em vez de em blocos.</summary>
@@ -81,7 +134,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
             foreach (var model in p.Models)
                 while (true)
                 {
-                    string? key; string id; lock (_gate) { if (Look(p).State != ProviderState.Ready || clock.GetUtcNow() < Of(p.Id).Tired.GetValueOrDefault(model)) break; key = Key(p, out id); }
+                    string? key; string id; lock (_gate) { if (Look(p).State != ProviderState.Ready || clock.GetUtcNow() < Free(p, model)) break; key = Key(p, out id); Of(p.Id).KeyTurn++; }
                     if (key is null) break; var (text, again) = await TryAsync(p, model, key, id, persona, question, schema, limit.Token, cancellation);
                     if (text is not null) return (text, p.Name + ", na internet"); if (!again) break;
                 }
@@ -91,22 +144,23 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
 
     private async Task<(string? Text, bool Again)> TryAsync(Provider p, string model, string key, string keyId, string persona, string question, JsonNode schema, CancellationToken whole, CancellationToken person)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(whole); limit.CancelAfter(Each); var watch = Stopwatch.StartNew(); void Both(Func<Usage, Usage> change) => Count(p.Id, change, keyId);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(whole); limit.CancelAfter(Each); var watch = Stopwatch.StartNew(); void Both(Func<Usage, Usage> change) => Count(p.Id, change, keyId, model);
+        void Note(string result, long tokens = 0) => Write(new(clock.GetUtcNow(), p.Name, p.Keys.FirstOrDefault(k => k.Id == keyId)?.Label ?? keyId, model, result, Math.Round(watch.Elapsed.TotalSeconds, 2), tokens));
         try
         {
             using var ask = new HttpRequestMessage(HttpMethod.Post, p.At("chat/completions")) { Content = JsonContent.Create(Body(p, model, persona, question, schema)) }; ask.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             Both(u => u with { Asked = u.Asked + 1 });
-            using var answer = await http.SendAsync(ask, limit.Token);
-            if (!answer.IsSuccessStatusCode) return (null, Refuse(p, model, keyId, answer));
+            using var answer = await http.SendAsync(ask, limit.Token); Learn(p, model, answer);
+            if (!answer.IsSuccessStatusCode) { Note($"erro {(int)answer.StatusCode}"); return (null, Refuse(p, model, keyId, answer)); }
             using var json = JsonDocument.Parse(await answer.Content.ReadAsStringAsync(limit.Token)); var root = json.RootElement;
-            var text = root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? ""; if (!Speaks(ref text)) { Fall(p, "resposta fora do formato", rest: false); return (null, false); }
+            var text = root.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? ""; if (!Speaks(ref text)) { Note("fora do formato"); Fall(p, keyId, "resposta fora do formato", rest: false); return (null, false); }
             var used = root.TryGetProperty("usage", out var u) && u.ValueKind == JsonValueKind.Object ? u : default; long Tokens(string n) => used.ValueKind == JsonValueKind.Object && used.TryGetProperty(n, out var v) && v.TryGetInt64(out var t) ? t : 0;
-            lock (_gate) Of(p.Id).Falls = 0; Both(x => x with { Answered = x.Answered + 1, Seconds = x.Seconds + watch.Elapsed.TotalSeconds, TokensIn = x.TokensIn + Tokens("prompt_tokens"), TokensOut = x.TokensOut + Tokens("completion_tokens") });
+            var tokens = Tokens("prompt_tokens") + Tokens("completion_tokens"); lock (_gate) { Of(p.Id).Falls = 0; Of(p.Id).Minute.Enqueue((clock.GetUtcNow(), model, tokens)); } Note("respondeu", tokens); Both(x => x with { Answered = x.Answered + 1, Seconds = x.Seconds + watch.Elapsed.TotalSeconds, TokensIn = x.TokensIn + Tokens("prompt_tokens"), TokensOut = x.TokensOut + Tokens("completion_tokens") });
             return (text, false);
         }
-        catch (OperationCanceledException) when (!person.IsCancellationRequested) { Fall(p, "demorou demais"); return (null, false); }
-        catch (Exception e) when (e is HttpRequestException or IOException) { Fall(p, "sem conexão"); return (null, false); }
-        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException) { Fall(p, "resposta fora do formato", rest: false); return (null, false); }
+        catch (OperationCanceledException) when (!person.IsCancellationRequested) { Note("tempo esgotado"); Fall(p, keyId, "demorou demais"); return (null, false); }
+        catch (Exception e) when (e is HttpRequestException or IOException) { Note("sem conexão"); Fall(p, keyId, "sem conexão"); return (null, false); }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException) { Note("fora do formato"); Fall(p, keyId, "resposta fora do formato", rest: false); return (null, false); }
     }
 
     /// <returns>Se vale repetir com outra chave cadastrada: só quando esta foi recusada.</returns>
@@ -121,18 +175,22 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
                 wait = wait < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait > Longest ? Longest : wait;
                 lock (_gate) Of(p.Id).Tired[model] = now + wait; Count(p.Id, u => u with { Limited = u.Limited + 1, LastTrouble = "limite" }, keyId); log($"{p.Name}: limite de {model} por {wait.TotalSeconds:0} s."); return false;
             case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
-                lock (_gate) Of(p.Id).Refused.Add(keyId); Count(p.Id, u => u with { Failed = u.Failed + 1, LastTrouble = "chave recusada" }, keyId); log($"{p.Name} recusou uma chave ({code})."); return true;
+                // 401: a chave não vale; tenta de novo só amanhã, ou quando alguém mexer no cadastro. 403: falta permissão, que o serviço pode devolver; tenta em uma hora.
+                lock (_gate) Of(p.Id).Refused[keyId] = now + (answer.StatusCode is HttpStatusCode.Unauthorized ? Longest : TimeSpan.FromHours(1)); Count(p.Id, u => u with { Failed = u.Failed + 1, LastTrouble = "chave recusada" }, keyId); log($"{p.Name} recusou uma chave ({code})."); return true;
             case HttpStatusCode.BadRequest or HttpStatusCode.NotFound or HttpStatusCode.UnprocessableEntity:
                 lock (_gate) Of(p.Id).Tired[model] = now + TimeSpan.FromHours(1); Count(p.Id, u => u with { Failed = u.Failed + 1, LastTrouble = $"erro {code}" }); log($"{p.Name}: {model} não aceitou o pedido ({code})."); return false;
-            default: Fall(p, $"erro {code}"); return false;
+            case HttpStatusCode.RequestEntityTooLarge: Count(p.Id, u => u with { Failed = u.Failed + 1, LastTrouble = "pedido grande" }, keyId); log($"{p.Name}: o pedido não coube em {model}."); return false;
+            default:
+                Fall(p, keyId, $"erro {code}"); if (answer.Headers.RetryAfter?.Delta is { } asked && asked > TimeSpan.Zero) lock (_gate) { var until = now + (asked < Longest ? asked : Longest); if (until > Of(p.Id).Rest) Of(p.Id).Rest = until; }
+                return false;
         }
     }
 
     /// <summary>Caiu: descansa, e o descanso dobra a cada queda seguida, de 30 segundos até 15 minutos.</summary>
-    private void Fall(Provider p, string why, bool rest = true)
+    private void Fall(Provider p, string keyId, string why, bool rest = true)
     {
         lock (_gate) { var h = Of(p.Id); if (rest) h.Rest = clock.GetUtcNow() + TimeSpan.FromSeconds(Math.Min(900, 30 * Math.Pow(2, h.Falls++))); }
-        Count(p.Id, u => u with { Failed = u.Failed + 1, LastTrouble = why }); log($"{p.Name}: {why}.");
+        Count(p.Id, u => u with { Failed = u.Failed + 1, LastTrouble = why }, keyId); log($"{p.Name}: {why}.");
     }
 
     private static JsonObject Body(Provider p, string model, string persona, string question, JsonNode schema)
@@ -186,12 +244,33 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
         if (_usage is null) try { _usage = UsageFile is { } f && File.Exists(f) ? JsonSerializer.Deserialize<Dictionary<string, Usage>>(File.ReadAllText(f)) ?? [] : []; } catch (Exception e) when (e is JsonException or IOException) { _usage = []; }
         return _usage.TryGetValue(id, out var u) && u?.Day == Day ? u : new(Day);
     }
-    private void Count(string id, Func<Usage, Usage> change, string? key = null)
+    private const string Ever = "sempre";
+    private Usage Total(string id) { Today(id); return _usage!.TryGetValue(Ever + ":" + id, out var u) && u is not null ? u : new(Ever); }
+    private void Count(string id, Func<Usage, Usage> change, string? key = null, string? model = null)
     {
         lock (_gate)
         {
-            _usage = new(_usage ?? []) { [id] = change(Today(id)) }; if (key is not null) _usage[id + "/" + key] = change(Today(id + "/" + key));
+            _usage = new(_usage ?? []) { [id] = change(Today(id)) }; if (model is not null) _usage[id + "#" + model] = change(Today(id + "#" + model));
+            if (key is not null) { var k = id + "/" + key; _usage[k] = change(Today(k)) with { LastUsed = clock.GetUtcNow() }; _usage[Ever + ":" + k] = change(Total(k)) with { LastUsed = clock.GetUtcNow() }; }
             try { if (UsageFile is { } f) Replace(f, JsonSerializer.Serialize(_usage)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("O consumo dos provedores não foi gravado: " + e.Message); }
+        }
+    }
+
+    private const int KeepEvents = 500; private List<Event>? _events;
+    /// <summary>Os últimos pedidos, do mais novo ao mais antigo.</summary>
+    public IReadOnlyList<Event> History() { lock (_gate) return [.. Events().AsEnumerable().Reverse()]; }
+    private List<Event> Events()
+    {
+        if (_events is not null) return _events; _events = [];
+        try { if (HistoryFile is { } f && File.Exists(f)) foreach (var line in File.ReadLines(f)) try { if (JsonSerializer.Deserialize<Event>(line) is { } e) _events.Add(e); } catch (JsonException) { /* linha cortada por uma queda de luz */ } } catch (IOException e) { log("O histórico dos provedores não foi lido: " + e.Message); }
+        return _events;
+    }
+    private void Write(Event e)
+    {
+        lock (_gate)
+        {
+            var all = Events(); all.Add(e); var trim = all.Count > KeepEvents + 100; if (trim) all.RemoveRange(0, all.Count - KeepEvents);
+            try { if (HistoryFile is { } f) { if (trim) Replace(f, string.Join('\n', all.Select(x => JsonSerializer.Serialize(x))) + "\n"); else { Directory.CreateDirectory(folder!); File.AppendAllText(f, JsonSerializer.Serialize(e) + "\n"); } } } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { log("O histórico dos provedores não foi gravado: " + x.Message); }
         }
     }
 

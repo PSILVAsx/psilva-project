@@ -161,15 +161,28 @@ flowchart LR
 |---|---|
 | `Providers.cs` | Cadastro, configuração central (`provedores.json`, sem segredos) e situação de cada um |
 | `Switchboard.cs` | Escolha, troca automática, medição e filtro do que pode sair |
-| `ProvidersForm.cs` | Janela: ligar, prioridade, peso, teto por dia, chaves, modelos, provedor novo |
+| `ProvidersForm.cs` | Janela: ligar, prioridade, peso, teto por dia, modelos, provedor novo |
+| `CredentialsForm.cs` | Janelas das chaves e organizações, e do histórico |
 
 - **Escolha:** menor prioridade primeiro; no empate, rodízio pelo peso. Peso 3 recebe o triplo de peso 1.
 - **Troca automática:** queda descansa 30 s, e o descanso dobra a cada queda seguida, até 15 min. Tudo indisponível, ou 35 s sem resposta: responde o cérebro local.
-- **Várias chaves por provedor:** uma em uso e as outras de reserva, com consumo contado por chave. A reserva entra quando a atual é recusada.
-- **Limite de uso é do provedor, não da chave.** Esgotou, ele descansa pelo tempo que o serviço pediu e a vez é do próximo. Trocar a chave não zera isso, e cada serviço tem um cadastro só. Motivo: a [política do Groq](https://console.groq.com/docs/legal/ai-policy) proíbe passar dos limites registrando várias contas ou distribuindo o uso entre organizações.
+- **Organizações e chaves:** cada chave tem nome, organização, projeto, situação, datas e consumo próprio. A organização em uso é a primeira da lista que tenha chave aceita; as outras são reserva. Dentro dela as chaves se revezam por rodízio, pela menos usada, pela mais rápida, ou sempre a primeira.
+- **O limite é da organização, não da chave.** A AURA lê o limite que o serviço informa a cada resposta (`x-ratelimit-limit-requests` e `-tokens`) e soma o uso de todas as chaves contra ele. Avisa em 80%. Esgotou: próximo modelo, próximo provedor, cérebro local. Trocar de chave, de organização ou de ordem não zera a conta.
+- **O que não existe, e por quê:** passar para outra organização quando o limite de uma acaba. A [política do Groq](https://console.groq.com/docs/legal/ai-policy) proíbe ultrapassar os limites "including by registering multiple accounts or orchestrating usage between multiple organizations". Outra organização só entra quando as chaves da atual são recusadas. Projetos também [não somam](https://console.groq.com/docs/projects): o teto é o da organização.
+
+| Problema | Tratamento |
+|---|---|
+| 429 | O modelo descansa pelo tempo pedido (`retry-after`); tenta o próximo modelo |
+| 401 | A chave sai por 24 h ou até ser editada; tenta a próxima |
+| 403 | A chave sai por 1 h; tenta a próxima |
+| 500, 502, 503, tempo esgotado, sem conexão | O provedor descansa de 30 s a 15 min, dobrando a cada queda, ou o tempo que ele pedir |
+| 400, 404, 422 | O modelo sai por 1 h |
+| 413 | Só este pedido muda de modelo |
+
+- **Histórico:** os últimos 500 pedidos, com chave (só o nome), modelo, resultado, tempo e tokens (`provedores-historico.jsonl`).
 - **Medição:** pedidos, respostas, tempo médio, limites, erros e tokens do dia (`provedores-uso.json`). Só números, nunca a pergunta.
 - **Provedor novo:** nome, endereço `https` público e chave. Vale qualquer serviço com o protocolo `chat/completions`; os modelos vêm da lista do próprio serviço.
-- **De fábrica:** Groq, Google Gemini, Mistral e OpenRouter, desligados. Só o Groq foi provado de verdade; os outros foram testados com respostas simuladas.
+- **De fábrica:** Groq, Google Gemini e OpenRouter, desligados. Só o Groq foi provado de verdade; os outros foram testados com respostas simuladas.
 - **O que vai:** o texto da pergunta e a ficha do assunto. **O que nunca vai:** som do microfone, conversa anterior, memória, arquivos, tela, e-mails, agenda e a lista de ações.
 - **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: não diga segredo em uma pergunta.
 - **O que cada um faz com os dados:** a janela mostra antes de ligar. O [Google pode usar perguntas do plano gratuito e mostrá-las a revisores](https://ai.google.dev/gemini-api/terms); o Groq [não guarda por padrão](https://console.groq.com/docs/your-data).

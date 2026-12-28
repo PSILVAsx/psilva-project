@@ -155,7 +155,7 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
             })));
         });
         if (_manage is { } manage) yield return new DelegateTool(new("brain.providers", "abrir a janela dos provedores de IA da internet", Risk.Reversible), c => { manage(); return new(true, c.Say("Abri os provedores de inteligência.", "I opened the AI providers.")); });
-        if (_outside is { } outside) yield return new DelegateTool(new("brain.usage", "mostrar consumo, velocidade e erros dos provedores de IA da internet", Risk.ReadOnly), c => Report(c, outside.Status()));
+        if (_outside is { } outside) yield return new DelegateTool(new("brain.usage", "mostrar consumo, velocidade e erros dos provedores de IA da internet", Risk.ReadOnly), c => Report(c, outside));
         yield return new DelegateTool(new("brain.mode", "trocar entre o modo automático, o rápido e o leve do cérebro", Risk.Reversible)
         { Parameters = [new("mode", "o modo") { Required = true, Allowed = ["auto", "fast", "light"] }], Timeout = TimeSpan.FromMinutes(4) }, async (c, ct) =>
         {
@@ -179,11 +179,13 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
             }))));
     }
 
-    private static ToolResult Report(ToolContext c, IReadOnlyList<ProviderStatus> all)
+    private static ToolResult Report(ToolContext c, Switchboard outside)
     {
+        var all = outside.Status();
         var on = all.Where(s => s.State is not (ProviderState.Off or ProviderState.NoKey)).ToArray();
         if (on.Length == 0) return new(true, c.Say("Nenhum provedor da internet está ligado. Quem responde tudo é o cérebro local.", "No internet provider is on. The local brain answers everything."));
         var (asked, answered, ready) = (on.Sum(s => s.Today.Asked), on.Sum(s => s.Today.Answered), on.Count(s => s.State == ProviderState.Ready)); var said = c.Say($"{ready} de {on.Length} prontos. Hoje, {asked} pedidos e {answered} respostas.", $"{ready} of {on.Length} ready. Today, {asked} requests and {answered} answers.");
+        if (all.SelectMany(s => outside.Organizations(s.Provider)).FirstOrDefault(o => o.Full >= OrganizationStatus.Near) is { } near) said += c.Say($" Já usei {Math.Min(100, near.Full!.Value * 100):0} por cento do limite do dia em um modelo.", $" I have used {Math.Min(100, near.Full!.Value * 100):0} percent of the daily limit on one model.");
         return new(true, said) { Panel = new("providers", c.Say("Provedores de IA", "AI providers"), [new RowsBlock([.. on.Select(s => new Row(s.Provider.Name, null, $"{s.Describe()}; {s.Today.Asked} pedidos, {s.Today.Answered} respostas, {s.Today.Latency:0.0} s em média, {s.Today.Limited} limites, {s.Today.Failed} erros, {s.Today.TokensIn + s.Today.TokensOut} tokens"))])]) };
     }
 

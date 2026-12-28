@@ -31,7 +31,7 @@ internal sealed class ProvidersForm : Form
         _grid.CellValueChanged += (_, e) => Edited(e.RowIndex, e.ColumnIndex); _grid.SelectionChanged += (_, _) => Explain();
         _all.CheckedChanged += (_, _) => { if (!_filling) Keep(_board.Plan with { Enabled = _all.Checked }); };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-        foreach (var (text, act) in new (string, Action)[] { ("Adicionar chave...", () => _ = AddKeyAsync()), ("Remover chave...", RemoveKey), ("Modelos...", () => _ = PickModelsAsync()), ("Novo provedor...", AddProvider), ("Remover provedor", RemoveProvider), ("Fechar", Close) })
+        foreach (var (text, act) in new (string, Action)[] { ("Chaves...", ManageKeys), ("Modelos...", () => _ = PickModelsAsync()), ("Novo provedor...", AddProvider), ("Remover provedor", RemoveProvider), ("Histórico...", () => { using var form = new HistoryForm(_board); form.ShowDialog(this); }), ("Fechar", Close) })
         { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(14), ColumnCount = 1, RowCount = 5 }; table.RowStyles.Add(new(SizeType.AutoSize)); table.RowStyles.Add(new(SizeType.Percent, 100)); for (var i = 0; i < 3; i++) table.RowStyles.Add(new(SizeType.AutoSize));
         table.Controls.Add(_all); table.Controls.Add(_grid); table.Controls.Add(_note); table.Controls.Add(_status); table.Controls.Add(buttons); Controls.Add(table);
@@ -64,8 +64,7 @@ internal sealed class ProvidersForm : Form
         Explain();
     }
 
-    private void Explain() => _note.Text = Chosen is not { } p ? "" : $"{p.Name}: {p.Notice}\nModelos, do preferido ao último: {(p.Models.Count == 0 ? "nenhum; clique em Modelos" : string.Join(", ", p.Models))}.\n{Keys(p)}A reserva entra se a chave em uso for recusada. Quando o limite acaba, a vez é do próximo provedor.";
-    private string Keys(Provider p) => p.Keys.Count == 0 ? "" : "Chaves: " + string.Join("; ", _board.Credentials(p).Select(k => $"{k.Key.Label}, {k.State}, {k.Today.Asked} pedidos hoje")) + ".\n";
+    private void Explain() => _note.Text = Chosen is not { } p ? "" : $"{p.Name}: {p.Notice}\nModelos, do preferido ao último: {(p.Models.Count == 0 ? "nenhum; clique em Modelos" : string.Join(", ", p.Models))}.\nQuando o limite acaba, a vez é do próximo modelo e, depois, do próximo provedor.";
 
     private bool Keep(ProviderPlan plan)
     {
@@ -82,28 +81,10 @@ internal sealed class ProvidersForm : Form
         if (Keep(_board.Plan.With(p))) Say("Guardado."); Measure();
     }
 
-    private async Task AddKeyAsync()
+    private void ManageKeys()
     {
-        if (Chosen is not { } p) return;
-        using var ask = new AskForm("Nova chave: " + p.Name, p.Notice + "\nUse só uma chave que seja sua ou que você tenha autorização para usar.", p.KeysPage, ("Apelido", "principal", false), ("Chave", "", true));
-        if (ask.ShowDialog(this) != DialogResult.OK) return; var (label, secret) = (ask.Values[0], ask.Values[1]); if (secret.Length < 8 || secret.Any(char.IsWhiteSpace)) { Say("Confira a chave: ela parece incompleta."); return; }
-        await TryAsync(async () =>
-        {
-            if (await _board.ModelsAsync(p, secret, _closing.Token) is not { } models) { Say($"{p.Name} não aceitou a chave."); return; }
-            var key = new Credential(Guid.NewGuid().ToString("n")[..8], label.Length > 0 ? label : "chave"); ProviderKeys.Save(p.Id, key, secret);
-            var now = _board.Plan.Providers.FirstOrDefault(x => x.Id == p.Id) ?? p; now = now with { Keys = [.. now.Keys, key], Enabled = now.Models.Count > 0 || now.Enabled };
-            if (!Keep(_board.Plan.With(now))) { ProviderKeys.Delete(p.Id, key.Id); return; }
-            Fill(p.Id); if (now.Models.Count == 0) { Say("Chave guardada no cofre do Windows. Agora escolha os modelos."); PickModels(now, models); } else Say("Chave guardada no cofre do Windows. Provedor ligado.");
-        });
-    }
-
-    private void RemoveKey()
-    {
-        if (Chosen is not { } p) return; if (p.Keys.Count == 0) { Say("Este provedor não tem chave."); return; }
-        using var pick = new PickForm("Remover chaves: " + p.Name, "Marque as que devem sair deste computador.", [.. p.Keys.Select(k => k.Label)], [], order: false); if (pick.ShowDialog(this) != DialogResult.OK) return;
-        try { foreach (var i in pick.Indexes) ProviderKeys.Delete(p.Id, p.Keys[i].Id); if (Keep(_board.Plan.With(p with { Keys = [.. p.Keys.Where((_, i) => !pick.Indexes.Contains(i))] }))) Say("Chave removida deste computador."); }
-        catch (System.ComponentModel.Win32Exception e) { Say("O Windows não deixou remover. " + e.Message); }
-        Fill(p.Id);
+        if (Chosen is not { } p) return; using var form = new CredentialsForm(_board, p.Id); form.ShowDialog(this); Fill(p.Id);
+        if (_board.Plan.Providers.FirstOrDefault(x => x.Id == p.Id) is { Keys.Count: > 0, Models.Count: 0 }) Say("Chave guardada. Agora escolha os modelos.");
     }
 
     private async Task PickModelsAsync()
@@ -148,7 +129,7 @@ internal sealed class ProvidersForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e) { _tick.Dispose(); _closing.Cancel(); base.OnFormClosed(e); }
 
-    private abstract class SmallForm : Form
+    internal abstract class SmallForm : Form
     {
         protected void Build(string title, string note, Control[] rows)
         {
@@ -159,7 +140,7 @@ internal sealed class ProvidersForm : Form
         protected static Label Line(string t) => new() { Text = t, AutoSize = true, MaximumSize = new(470, 0), Margin = new(3, 6, 3, 2) };
     }
 
-    private sealed class AskForm : SmallForm
+    internal sealed class AskForm : SmallForm
     {
         private readonly TextBox[] _boxes; public string[] Values => [.. _boxes.Select(b => b.Text.Trim())];
         public AskForm(string title, string note, string page, params (string Label, string Text, bool Secret)[] fields)
