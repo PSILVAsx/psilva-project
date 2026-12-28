@@ -127,6 +127,9 @@ public sealed class SumsTests
 
     [Theory, InlineData("1 * (80 - t_final) = 3 * (t_final - 20)", "= 35"), InlineData("5 * x + 12 = 2 * x + 30", "= 6"), InlineData("x = 4 * 5", "= 20"), InlineData("100 / x = 8", "= 12.5"), InlineData("x ^ 2 = 144", "= 12"), InlineData("11 + 3 = 14 (que é ré)", "11 + 3 = 14\n"), InlineData("32 - 5 = 99", "= 27")]
     public void SolvesAnEquation(string expression, string want) { var sum = Sum(("a", expression)); Assert.Contains(want, Sums.Solve(sum)); Assert.DoesNotContain("não pôde ser calculado", Sums.Solve(sum)); }
+    [Theory, InlineData("2^(32-n) - 2 >= 30", "prefixo da rede", "27"), InlineData("2^(32-n) - 2 >= 50", "prefixo da rede", "26"), InlineData("2^(32-n) - 2 > 30", "prefixo da rede", "26"), InlineData("n * 1.5 >= 13.2", "quantas caixas comprar", "9"), InlineData("n * 40 <= 500", "quantos cabem", "12"), InlineData("p * 0.8 >= 30", "o preço", "37,5")]
+    public void SolvesALimit(string expression, string what, string want) { var sum = Labelled(what, ("n", what, expression)); Assert.Equal(want, Sums.Figure(Sums.Solve(sum))); Assert.DoesNotContain("não pôde", Sums.Doubt(sum)); }
+    [Fact] public void ACheckIsNotAStep() { var sum = Sum(("total", "2^6 - 2"), ("serve", "total >= 30")); Assert.Contains("= 62", Sums.Solve(sum)); Assert.DoesNotContain("não pôde", Sums.Doubt(sum)); }
     [Theory, InlineData("x + y = 3"), InlineData("x = x + 1"), InlineData("x ^ 2 = 0 - 4"), InlineData("a = b = c")]
     public void LeavesAnEquationWithoutAnswer(string expression) => Assert.Equal("", Sums.Solve(Sum(("s", expression))));
     [Fact] public void TheUnknownCanBeUsedLater() { var sum = Sum(("perdido", "80 - t"), ("t_igual", "80 - t = 3 * (t - 20)"), ("dobro", "t * 2")); Assert.Contains("= 70", Sums.Solve(sum)); Assert.DoesNotContain("não pôde", Sums.Solve(sum)); }

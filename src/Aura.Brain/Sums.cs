@@ -217,10 +217,12 @@ internal static partial class Sums
                 copies.Add((expression.Trim(), $"({real})")); expression = real;
             }
             if (time && Rest().IsMatch(expression)) continue; if (time && Hours().Match(expression) is { Success: true } hours) expression = hours.Groups[1].Value;
-            var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var sides = expression.Split('='); var value = Reckon(sides[0]);
+            // "2^(32-n) - 2 >= 30": resolve como igualdade e fica com o inteiro que ainda atende. Sem nada a descobrir, é só uma conferência, e não um passo.
+            var limit = Bound().Match(expression); var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var sides = limit.Success ? [expression[..limit.Index], expression[(limit.Index + limit.Length)..]] : expression.Split('='); var value = Reckon(sides[0]);
+            if (limit.Success && value is not null && Reckon(sides[1]) is not null) continue;
             // "11 + 3 = 14 (ré)": vale a conta, e não o que ele escreveu como resultado.
-            if (sides.Length > 1 && value is not null) expression = sides[0].Trim();
-            else if (sides.Length == 2) { Reckon(sides[1]); if (unknown.Count == 1 && Balance(sides[0], sides[1], unknown.First()) is { } x) { value = x; results[unknown.First()] = x; found.Add(unknown.First()); } }
+            if (!limit.Success && sides.Length > 1 && value is not null) expression = sides[0].Trim();
+            else if (sides.Length == 2) { Reckon(sides[1]); if (unknown.Count == 1 && Balance(sides[0], sides[1], unknown.First()) is { } x && (!limit.Success || Fits(x) is { } fit && (x = fit) == fit)) { value = x; results[unknown.First()] = x; found.Add(unknown.First()); } }
             if (value is not { } done) { failed?.Add(expression); continue; } results[name] = done; steps.Add(new(name, LocalMind.Clean(s.GetProperty("what").GetString()), expression, done));
             // Só vale quando ele mesmo diz que o passo é o resultado do anterior, e o número não é do pedido.
             string? Repeated(string label, string number, Step before)
@@ -235,6 +237,13 @@ internal static partial class Sums
                 var ready = Word().Replace(Comma().Replace(part, ";"), m => m.Value.ToLowerInvariant() is "sqrt" or "raiz" or "ceil" or "floor" or "max" or "min" or "pow" ? m.Value.ToLowerInvariant() : m.Value.Equals(free, StringComparison.OrdinalIgnoreCase) ? $"({at.ToString(CultureInfo.InvariantCulture)})" : results.TryGetValue(m.Value, out var r) ? $"({r.ToString(CultureInfo.InvariantCulture)})" : Fact(m.Value) is { } f ? $"({f.ToString(CultureInfo.InvariantCulture)})" : Lost(m.Value));
                 return lost ? null : Calculator.Solve(ready);
                 string Lost(string word) { lost = true; unknown.Add(word); return "?"; }
+            }
+            // No limite exato fica o próprio valor; o que se conta em inteiros vai para o vizinho que atende.
+            decimal? Fits(decimal at)
+            {
+                var near = Math.Round(at); if (Math.Abs(at - near) < 0.000001m) at = near;
+                if (!Counted().IsMatch(expression + " " + s.GetProperty("what").GetString() + " " + (root.TryGetProperty("asked", out var q) ? q.GetString() : ""))) return at;
+                return new[] { at == near ? at : Math.Floor(at), Math.Ceiling(at), at + 1, at - 1 }.Where(v => v == Math.Floor(v)).Cast<decimal?>().FirstOrDefault(v => Reckon(sides[0], unknown.First(), v!.Value) is { } l && Reckon(sides[1], unknown.First(), v.Value) is { } m && limit.Value switch { ">=" or "≥" => l >= m, "<=" or "≤" => l <= m, ">" => l > m, _ => l < m });
             }
             // Procura o valor que iguala os dois lados: "1 * (80 - t) = 3 * (t - 20)" dá 35. Isolar o desconhecido de cabeça era onde ele errava.
             decimal? Balance(string left, string right, string free)
@@ -267,6 +276,8 @@ internal static partial class Sums
     }
     [GeneratedRegex(@"\bresultado\b|\bconta anterior\b|\bpasso anterior\b|\bvalor (?:calculado|numérico|obtido|encontrado|bruto|d[ao] (?:base|conta|soma|produto|passo|divisão|multiplicação))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Result();
     [GeneratedRegex(@"\b(?:limite|máxim[oa]|maximo|mínim[oa]|minimo|teto|piso|prazo|taxa)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Limit();
+    [GeneratedRegex(@">=|<=|[<>≥≤]", RegexOptions.CultureInvariant)] private static partial Regex Bound();
+    [GeneratedRegex(@"\b(?:quant[oa]s|prefixo|número de|quantidade|bits?|how many|menor inteiro)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Counted();
     private static string Tight(string expression) => expression.Replace(" ", "", StringComparison.Ordinal);
     [GeneratedRegex(@"[-+*/^]", RegexOptions.CultureInvariant)] private static partial Regex Operator();
     [GeneratedRegex(@"\d+(?:\.\d+)?", RegexOptions.CultureInvariant)] private static partial Regex Number();

@@ -12,7 +12,7 @@ public class SwitchboardTests
     private sealed class Web(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {
         public List<(Uri To, string? Auth, string Body)> Sent { get; } = [];
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c) { Sent.Add((r.RequestUri!, r.Headers.Authorization?.ToString(), r.Content is null ? "" : await r.Content.ReadAsStringAsync(c))); return answer(r); }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c) { var body = r.Content is null ? "" : await r.Content.ReadAsStringAsync(c); lock (Sent) Sent.Add((r.RequestUri!, r.Headers.Authorization?.ToString(), body)); return answer(r); }
     }
     private sealed class Local(params string[] answers) : ILanguageModel
     {

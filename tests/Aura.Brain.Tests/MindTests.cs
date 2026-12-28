@@ -303,6 +303,22 @@ public class MindTests
         Assert.Equal(offered, m.Seen[0].Schema.ToJsonString().Contains("programs.open")); Assert.Contains("windows.close", m.Seen[0].Schema.ToJsonString());
     }
 
+    [Theory]
+    [InlineData("será que tem algum programa espião rodando", true)] [InlineData("esse negócio está comendo minha memória toda, quem é", true)] [InlineData("será que meu computador foi invadido", true)]
+    [InlineData("minha memória está ruim, o que eu posso comer", false)] [InlineData("o que é um vírus de computador", false)] [InlineData("qual filme de espião vale a pena", false)] [InlineData("quem gasta mais no projeto", false)]
+    public void LooksForTheCulpritInsteadOfGuessing(string said, bool looks)
+    {
+        ToolDefinition[] tools = [new("system.processes", "programas", Risk.ReadOnly), new("system.security", "segurança", Risk.ReadOnly)]; Assert.Equal(looks, LocalMind.MustLook(said, tools));
+    }
+
+    [Theory]
+    [InlineData("fecha o contrato ou espero mais um pouco", "document.read", false)] [InlineData("lê o contrato e me diz se assino ou não", "document.read", true)] [InlineData("some com o navegador", "programs.review", false)] [InlineData("tira os programas que eu não uso", "programs.review", true)]
+    public async Task OffersOnlyWhatTheSentenceCanMean(string said, string tool, bool offered)
+    {
+        ToolDefinition[] tools = [new("document.read", "ler", Risk.ReadOnly), new("programs.review", "programas", Risk.ReadOnly), new("windows.close", "fechar", Risk.Sensitive)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said);
+        Assert.Equal(offered, m.Seen[0].Schema["anyOf"]!.AsArray().Any(w => (string?)w!["properties"]!["tool"]!["const"] == tool));
+    }
+
     [Fact]
     public async Task NewsAboutACardGoesToTheBoardNotToMemory()
     {
