@@ -91,6 +91,8 @@ Cada ficha tem palavras próprias do assunto (`quando`), que pesam o dobro das q
 
 Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e errou a multiplicação. Quando o pedido precisa ser pensado e traz números, ele agora só monta o problema: a regra que vale e os passos, cada um com a sua expressão. A calculadora da Aura resolve os passos com exatidão, e ele explica o resultado. Expressão que não pode ser resolvida é deixada de fora, nunca estimada. Nenhuma resposta fica guardada: muda só quem faz a aritmética (`src/Aura.Brain/Sums.cs`).
 
+**Conferência antes de falar.** A sexta prova inédita deu 24 de 30 no corretor e 22 de 30 na leitura. Três erros vinham de uma conta montada torta: "/26" virou 2^26, o custo final do projeto saiu menor do que o orçamento com o projeto gastando demais, e onze e quarenta da noite virou 11:40. Agora o cérebro diz, antes da conta, se o resultado deve sair maior ou menor do que um número do pedido. `Sums.Doubt` compara, vê também se algum passo foi calculado e esquecido e, se algo não fecha, pede a conta de novo, uma vez. O aviso não diz qual é a resposta. Horas do relógio e dinheiro com centavos são lidos por regra em `Said`. Quem mede agora é a sétima prova, `ineditas7`.
+
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 
 ### Como a placa é usada

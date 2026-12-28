@@ -160,6 +160,10 @@ public class MindTests
 
     [Theory, InlineData("beleza, escreve uma mensagem curta pra eu mandar pra eles"), InlineData("tá, e se eu fizer isso só com dois")]
     public void FillersDoNotHideARequest(string said) => Assert.True(LocalMind.Asks(said));
+    [Theory] [InlineData("math.calc", "somei um centavo cem vezes e o total não deu um real certinho", true)] [InlineData("math.calc", "quanto é três vezes oito", false)] [InlineData("pc.preset", "não abre o Chrome, abre o Edge", true)] [InlineData("pc.set", "abre o bloco e liga o modo escuro", false)] [InlineData("memory.suggest", "então que parte do trabalho fica descoberta", true)] [InlineData("memory.suggest", "que bom que a Ana voltou de férias", false)]
+    public void ActionsThatCannotAnswerStayOut(string tool, string said, bool hidden) => Assert.Equal(hidden, LocalMind.Misplaced(tool, said, []));
+    [Theory] [InlineData("## Notas: ré, fá# e lá", "Notas: ré, fá sustenido e lá")] [InlineData("use C# e `git`", "use C# e git")] [InlineData("**Um**\n# Dois", "Um Dois")]
+    public void KeepsTheSharp(string text, string want) => Assert.Equal(want, LocalMind.Clean(text));
     [Theory, InlineData("deixa mais leve, tá muito formal"), InlineData("um pouco mais curto")]
     public void AskingForAnotherToneIsAboutTheLastAnswer(string said) => Assert.True(LocalMind.RefersBack(said));
 

@@ -138,7 +138,12 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             {
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
                 var deep = Request(heard, usable, deep: true); var solved = ""; var numbers = Said.Reminder(heard.Text);
-                if (Able.Counts(heard.Text)) solved = Sums.Solve(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask)], Schema = Sums.Schema, MaxTokens = 700 }, null, flow.Token));
+                if (Able.Counts(heard.Text))
+                {
+                    async Task<string> Mount(string doubt) => await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = Sums.Schema, MaxTokens = 700 }, null, flow.Token);
+                    var first = await Mount(""); solved = Sums.Solve(first);
+                    if (Sums.Doubt(first) is { Length: > 0 } doubt && Sums.Solve(await Mount(doubt)) is { Length: > 0 } again) solved = again;
+                }
                 // Com a conta montada e resolvida, falta só dizer: pensar tudo de novo levaria o dobro do tempo.
                 if (solved.Length > 0) deep = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + solved)], Schema = new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) }, MaxTokens = 900 };
                 read = Read(await model.CompleteAsync(deep, flow.Feed, flow.Token), heard.Language, usable);
@@ -166,11 +171,18 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private static partial Regex Letter();
     /// <summary>Ligar e desligar contas ficam fora da escolha quando a frase não fala disso: "chegou algo no meu e-mail?" com a conta já ligada é ver e-mails.</summary>
     internal static bool Misplaced(string tool, string said, IReadOnlyList<ToolDefinition> usable) =>
-        tool == "volume.set" ? !Able.Sized(said) : tool.EndsWith(".disconnect", StringComparison.Ordinal) ? !Unlinking().IsMatch(said)
+        tool == "math.calc" && Mismatch().IsMatch(said) ? true : tool.StartsWith("pc.", StringComparison.Ordinal) && Bare().IsMatch(said) ? true : tool.StartsWith("memory.", StringComparison.Ordinal) && Which().IsMatch(said) ? true
+        : tool == "volume.set" ? !Able.Sized(said) : tool.EndsWith(".disconnect", StringComparison.Ordinal) ? !Unlinking().IsMatch(said)
         : tool is "mail.list" or "mail.read" or "mail.write" or "chat.show" ? OnlyOpens(said) && Program().IsMatch(said) && !Messages().IsMatch(said)   // "abre o Outlook" é o programa; "abre o e-mail da Ana" é a mensagem
         : tool.EndsWith(".connect", StringComparison.Ordinal) && (OnlyOpens(said) || !Joining().IsMatch(said) && usable.Any(t => t.Name == tool switch { "gmail.connect" => "mail.list", "microsoft.connect" => said.Contains("teams", StringComparison.OrdinalIgnoreCase) ? "chat.show" : "mail.list", "calendar.connect" => "calendar.show", _ => "" }));
     [GeneratedRegex(@"\b(?:re)?(?:conect|vincul|integr|lig(?:a|ar|ue|o)\b|configur|sincroniz|autoriz|adicion|cadastr|connect|link|sync|set up|add\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Joining();
+    /// <summary>Fez a conta e estranhou o resultado: quer saber por quê, e repetir a conta não explica.</summary>
+    [GeneratedRegex(@"\b(?:não|nunca) (?:deu|dá|dava|bate|bateu|fecha|fechou|fica|ficou)\b.{0,25}\b(?:cert\w*|exat\w*|redond\w*|iguais|igual|real|reais)\b|\b(?:total|soma|conta|resultado) (?:não|nunca) (?:bate|bateu|fecha|fechou|deu)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Mismatch();
+    /// <summary>"Não abre o Chrome, abre o Edge": a frase inteira é abrir ou fechar programas, e nenhum ajuste do Windows cabe nela.</summary>
+    [GeneratedRegex(@"^(?:(?:não|aura|por favor)[, ]+)*(?:abr[ae]|fech[ae]|open|close) (?:só )?(?:[oa] )?[\p{L}\d]+(?: [\p{L}\d]+)?(?:[,;]| e| and) *(?:(?:não|depois) )*(?:abr[ae]|fech[ae]|open|close) (?:só )?(?:[oa] )?[\p{L}\d]+(?: [\p{L}\d]+)?[.!]?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bare();
+    /// <summary>"Então que parte fica descoberta": pergunta com "que" na frente. Guardar a frase não responde.</summary>
+    [GeneratedRegex(@"^(?:(?:e|então|mas|aí|and|so)[, ]+)*(?:n[ao]|com|de|em|para|por )?\s*que (?:parte|dia|hora|tipo|pessoa|coisa|time|área|módulo|risco|tarefa|semana|mês|ano|jeito|lado)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Which();
     [GeneratedRegex(@"\b(?:outlook|gmail|teams)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Program();
     [GeneratedRegex(@"\b(?:e-?mails?|mensage(?:m|ns)|conversas?|caixa|resposta|inbox|messages?|chats?)\b|\b(?:d[aeo]|com|from|with) (?!outlook|gmail|teams|computador|empresa)\p{L}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Messages();
     [GeneratedRegex(@"\b(?:desconect|desvincul|deslig|desfaz|remov|tir[ae]|apag|esque[cç]|cancel|revog|par[ae]|sai[ar]?\b|não quero|não precisa|sem acesso|disconnect|unlink|remove|stop|forget|sign out|log ?out|don't want|no longer)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -435,5 +447,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     }
 
     // Marcas de formatação lidas em voz alta viram ruído.
-    internal static string Clean(string? s) => (s ?? "").Replace("**", "").Replace("`", "").Replace("#", "").ReplaceLineEndings(" ").Trim();
+    internal static string Clean(string? s) => (s ?? "").Replace("**", "").Replace("`", "").ReplaceLineEndings("\n") is var text ? Sharp().Replace(Heading().Replace(text, ""), "$1 sustenido").ReplaceLineEndings(" ").Trim() : "";
+    /// <summary>Só o "#" de título sai. Tirar todos transformava "fá#" em "fá" e "C#" em "C".</summary>
+    [GeneratedRegex(@"^\s*#{1,6}\s+", RegexOptions.Multiline | RegexOptions.CultureInvariant)] private static partial Regex Heading();
+    [GeneratedRegex(@"\b(dó|ré|mi|fá|sol|lá|si) ?#", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Sharp();
 }

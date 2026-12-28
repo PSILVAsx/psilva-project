@@ -4,7 +4,7 @@ description: Git e controle de versão
 quando: git, commit na branch, repositorio publico, commit*, branch*, merge*, rebase, repositorio*, pull request, stash, cherry*, push
 tambem: controle de versao, github, gitlab, conflito de merge, versionar
 ---
-- Primeira pergunta: já foi enviado (push)? Se não foi, dá para reescrever à vontade; se foi e outros usam, prefira git revert, que desfaz com um commit novo.
+- Primeira pergunta: já foi enviado (push)? Se não foi, dá para reescrever à vontade; se foi e outros usam, use git revert com o código do commit: ele desfaz com um commit novo e não mexe no histórico de ninguém. O que estraga o trabalho dos outros é git reset com push forçado.
 - Levar commit para outra branch: vá até a certa (git switch), copie com git cherry-pick e o código dele, volte à errada e tire com git reset --hard HEAD~1. Antes do --hard, confira com git status que não há trabalho sem commit, pois ele apaga.
 - Desfazer mantendo as mudanças: git reset --soft HEAD~1. Guardar mudanças de lado: git stash.
 - Perdeu um commit: git reflog mostra por onde a branch passou, e quase sempre dá para recuperar.

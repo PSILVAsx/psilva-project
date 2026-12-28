@@ -8,6 +8,6 @@ tambem: filtro, coluna*, grafico, duplicad*, access, csv, porcentagem na planilh
 - Total por mês, por pessoa ou por qualquer grupo: SELECT com SUM ou COUNT e GROUP BY no campo do grupo; no mês, agrupe por ano e mês juntos. Quem pede uma consulta quer o comando pronto, com nomes de exemplo.
 - Linhas repetidas depois de um JOIN: a chave se repete num dos lados. Ache a chave repetida e resuma esse lado antes de juntar; DISTINCT só esconde.
 - UPDATE e DELETE: rode antes um SELECT com o mesmo WHERE.
-- Excel em português: PROCX busca em qualquer direção (Microsoft 365 e 2021 em diante); PROCV só acha à direita da coluna procurada; ÍNDICE com CORRESP serve em qualquer versão. Use correspondência exata. SOMASES e CONT.SES somam e contam por critério; SEERRO trata a falta.
+- Excel em português: PROCX(o que procuro; coluna onde procuro; coluna que devolve; "não achou") busca em qualquer direção, nesta ordem (Microsoft 365 e 2021 em diante); PROCV só acha à direita da coluna procurada; ÍNDICE com CORRESP serve em qualquer versão. Use correspondência exata. SOMASES e CONT.SES somam e contam por critério; SEERRO trata a falta.
 - Dê a fórmula inteira com células de exemplo, em points, com ponto e vírgula. Cifrão trava a referência ao copiar.
 - Muitos dados para resumir: tabela dinâmica antes de fórmula.
