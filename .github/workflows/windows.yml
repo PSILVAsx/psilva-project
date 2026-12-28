@@ -39,6 +39,17 @@ jobs:
           $mb = [math]::Round((Get-ChildItem AURA -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
           "Tamanho do aplicativo: $mb MB" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           exit $p.ExitCode
+      # As janelas novas como aviso da verificação, para dar para olhar sem baixar o arquivo. São telas de exemplo, sem dado de ninguém.
+      - name: Telas dos provedores
+        if: always()
+        run: |
+          foreach ($t in 'provedores','credenciais','historico') {
+            $f = "$PWD/prova/tela-$t.png"; if (-not (Test-Path $f)) { "sem $t"; continue }
+            Add-Type -AssemblyName System.Drawing; $img = [Drawing.Image]::FromFile($f); $m = New-Object IO.MemoryStream
+            $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'; $q = New-Object Drawing.Imaging.EncoderParameters 1; $q.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), ([long]45)
+            $img.Save($m, $jpg, $q); $img.Dispose(); $b = [Convert]::ToBase64String($m.ToArray()); "$t $($b.Length)"
+            for ($i = 0; $i * 60000 -lt $b.Length -and $i -lt 3; $i++) { Write-Output "::notice title=tela-$t-$i::$($b.Substring($i * 60000, [Math]::Min(60000, $b.Length - $i * 60000)))" }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

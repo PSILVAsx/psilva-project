@@ -135,6 +135,20 @@ public class SwitchboardTests
     private sealed class ToHere(int port) : DelegatingHandler(new HttpClientHandler { UseProxy = false }) { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c) { r.RequestUri = new($"http://127.0.0.1:{port}{r.RequestUri!.AbsolutePath}"); return base.SendAsync(r, c); } }
 
     [Fact]
+    public async Task TheWatchFindsAndRecoversKeys()
+    {
+        var bad = true; var web = new Web(r => r.Headers.Authorization!.Parameter!.EndsWith("k1", StringComparison.Ordinal) && bad ? Status(401) : new(HttpStatusCode.OK) { Content = new StringContent("""{"data":[{"id":"m1"}]}""") }); var board = Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "outra")));
+        await board.WatchAsync(default); Assert.All(web.Sent, s => Assert.EndsWith("/models", s.To.AbsolutePath)); Assert.Equal([false, true], board.Organizations(board.Plan.Providers[0]).Select(o => o.Active)); Assert.Equal(0, board.Status()[0].Today.Asked);
+        bad = false; await board.WatchAsync(default); Assert.Equal([true, false], board.Organizations(board.Plan.Providers[0]).Select(o => o.Active)); Assert.All(board.Credentials(board.Plan.Providers[0]), k => Assert.NotNull(k.Checked));
+    }
+
+    [Fact]
+    public async Task AFallenServiceDoesNotCondemnTheKeys()
+    {
+        var board = Board(new Web(_ => Status(503)), new(), null, Keys(KeyStrategy.RoundRobin, ("k1", ""))); await board.WatchAsync(default); Assert.True(board.Ready);
+    }
+
+    [Fact]
     public async Task TheConversationSurvivesAKeyChange()
     {
         var web = new Web(r => r.Headers.Authorization!.Parameter!.EndsWith("k1", StringComparison.Ordinal) ? Status(401) : Said("Do reserva.")); var local = new Local(Think, """{"tool":"answer","speech":"Lembro do Kanban.","title":"x","points":[]}"""); var mind = Mind(Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "outra"))), local);

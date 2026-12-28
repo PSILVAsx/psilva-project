@@ -99,7 +99,11 @@ public sealed record Usage(string Day)
 public enum ProviderState { Off, NoKey, NoModel, Ready, Limited, Resting, KeyRefused, OverBudget }
 /// <param name="Total">Desde o cadastro.</param>
 /// <param name="Quota">O limite que o serviço informou na última resposta, por modelo.</param>
-public sealed record CredentialStatus(Credential Key, string State, Usage Today, Usage Total, string Quota);
+public sealed record CredentialStatus(Credential Key, string State, Usage Today, Usage Total, string Quota)
+{
+    /// <summary>Quando a vigilância conferiu esta chave pela última vez.</summary>
+    public DateTimeOffset? Checked { get; init; }
+}
 /// <summary>Uma organização cadastrada: as chaves dela e o consumo somado.</summary>
 /// <param name="Active">É a que está sendo usada. As outras são reserva, na ordem do cadastro.</param>
 /// <param name="Full">Quanto do limite diário já foi, de 0 a 1, no modelo mais usado. Nulo: o serviço ainda não informou o limite.</param>

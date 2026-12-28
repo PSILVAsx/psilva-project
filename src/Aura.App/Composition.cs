@@ -97,6 +97,7 @@ public sealed class Composition : IDisposable
         });
         var agenda = new CalendarTools(calendars, () => [.. WorkKeys.Calendars().Select(calendars.Of), .. company.Connected ? new ICalendarSource[] { company } : []], new Explorer(), () => shell.Connect("calendar"), WorkKeys.Delete, clock);
         Far = new(Own(new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })), ProviderKeys.Load, clock, Log.Write, Settings.Folder);
+        var watching = Own(new Stop()); _ = Task.Run(() => Far.KeepWatchAsync(TimeSpan.FromMinutes(15), watching.Token));
         var brain = Own(new LocalBrain(BrainFiles, () => executor!.Definitions.Where(d => WorkTools.Offered(d, work!.Connected) && CalendarTools.Offered(d, agenda.Connected) && mail.Offered(d) && studio.Offered(d)), clock, TimeSpan.FromMinutes(Math.Clamp(settings.BrainRestMinutes, 0.5, 120)), Math.Clamp(Environment.ProcessorCount / 2, 1, 8), Math.Clamp(settings.BrainLayers, Aura.Brain.Graphics.Automatic, 99), Log.Write, ChildProcesses.Adopt, database.Brief, layers => Settings.Change(s => s with { BrainLayers = layers }), WindowsScreen.Now, () => board.Shown ? board.Current : null, Far, () => shell.Connect("providers")) { Notice = t => display.Send(new CaptionMessage("notice", t)) }); pen = brain;
         (Brain, Probe) = (brain, probe);
         work = new WorkTools([new Trello(workWeb, WorkKeys.Trello), new Jira(workWeb, WorkKeys.Jira)], board, database, new Explorer(), choices, shell.Connect, WorkKeys.Delete, settings.Board, p => Settings.Change(s => s with { Board = p }), clock);
@@ -122,6 +123,9 @@ public sealed class Composition : IDisposable
         return [.. DesktopTools.Sound(new WindowsVolume()), .. DesktopTools.Media(new WindowsMedia()), .. DesktopTools.Programs(programs, choices), .. DesktopTools.Windows(new WindowsWindows()), .. DesktopTools.Settings(opener),
             .. FileTools.Create(new FileFinder([.. folders.Select(f => f.Path)], clock), folders, opener, choices, clock), InstallTools.Create(new WinGet())];
     }
+
+    /// <summary>Encerra a vigilância dos provedores junto com o programa.</summary>
+    private sealed class Stop : IDisposable { private readonly CancellationTokenSource _s = new(); public CancellationToken Token => _s.Token; public void Dispose() => _s.Cancel(); }
 
     public static string Greeting(string name, DateTime now)
     {

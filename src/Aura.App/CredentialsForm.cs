@@ -14,7 +14,7 @@ internal sealed class CredentialsForm : Form
     {
         (_board, _id) = (board, id); Text = "Chaves: " + Provider.Name; Font = new Font("Segoe UI", 10); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new(1040, 440); MinimumSize = new(760, 360); StartPosition = FormStartPosition.CenterParent; MinimizeBox = false;
         _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Ligada" });
-        foreach (var (name, title) in new[] { ("label", "Nome"), ("org", "Organização"), ("project", "Projeto"), ("state", "Situação"), ("today", "Pedidos hoje"), ("total", "Total"), ("tokens", "Tokens"), ("fails", "Erros"), ("time", "Tempo médio"), ("last", "Último uso"), ("added", "Cadastro"), ("key", "Identificador") })
+        foreach (var (name, title) in new[] { ("label", "Nome"), ("org", "Organização"), ("project", "Projeto"), ("state", "Situação"), ("today", "Pedidos hoje"), ("total", "Total"), ("tokens", "Tokens"), ("fails", "Erros"), ("time", "Tempo médio"), ("last", "Último uso"), ("checked", "Conferida"), ("added", "Cadastro"), ("key", "Identificador") })
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = title, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable });
         _grid.CurrentCellDirtyStateChanged += (_, _) => { if (_grid.CurrentCell is DataGridViewCheckBoxCell && _grid.IsCurrentCellDirty) _grid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         _grid.CellValueChanged += (_, e) => { if (!_filling && e.RowIndex >= 0 && _grid.Columns[e.ColumnIndex].Name == "on" && Chosen is { } k) Change(k with { Enabled = _grid.Rows[e.RowIndex].Cells["on"].Value is true }); };
@@ -22,7 +22,7 @@ internal sealed class CredentialsForm : Form
         _how.SelectedIndexChanged += (_, _) => { if (!_filling) Keep(Provider with { Strategy = (KeyStrategy)_how.SelectedIndex }); };
         var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill }; top.Controls.Add(new Label { Text = "Como as chaves se revezam", AutoSize = true, Margin = new(3, 7, 3, 3) }); top.Controls.Add(_how);
         var note = new Label { AutoSize = true, MaximumSize = new(980, 0), Margin = new(3, 6, 3, 6), Text = "Revezam-se as chaves da mesma organização, dividindo o limite dela. Chave de outra organização fica de reserva e entra se as atuais forem recusadas; limite esgotado não troca de organização." };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true }; foreach (var (text, act) in new (string, Action)[] { ("Adicionar...", () => _ = EditAsync(null)), ("Editar...", () => { if (Chosen is { } k) _ = EditAsync(k); }), ("Testar", () => _ = TestAsync()), ("Subir", Raise), ("Priorizar organização", First), ("Remover", Remove), ("Fechar", Close) }) { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true }; foreach (var (text, act) in new (string, Action)[] { ("Adicionar...", () => _ = EditAsync(null)), ("Editar...", () => { if (Chosen is { } k) _ = EditAsync(k); }), ("Testar", () => _ = TestAsync()), ("Conferir todas", () => _ = TryAsync(async () => { await _board.WatchAsync(_closing.Token); Measure(); Say("Todas conferidas."); })), ("Subir", Raise), ("Priorizar organização", First), ("Remover", Remove), ("Fechar", Close) }) { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
         Controls.Add(Stack(1, top, _grid, _orgs, note, _status, buttons)); Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
     }
 
@@ -54,7 +54,7 @@ internal sealed class CredentialsForm : Form
         foreach (DataGridViewRow row in _grid.Rows)
             if (row.Tag is string id && all.TryGetValue(id, out var k))
             {
-                foreach (var (name, value) in new[] { ("state", k.State), ("today", $"{k.Today.Asked}"), ("total", $"{k.Total.Asked}"), ("tokens", $"{k.Total.TokensIn + k.Total.TokensOut:N0}"), ("fails", $"{k.Total.Failed + k.Total.Limited}"), ("time", k.Total.Answered == 0 ? "" : $"{k.Total.Latency:0.0} s"), ("last", k.Total.LastUsed is { } at ? $"{at.ToLocalTime():dd/MM HH:mm}" : "") }) if (row.Cells[name].Value as string != value) row.Cells[name].Value = value;
+                foreach (var (name, value) in new[] { ("state", k.State), ("today", $"{k.Today.Asked}"), ("total", $"{k.Total.Asked}"), ("tokens", $"{k.Total.TokensIn + k.Total.TokensOut:N0}"), ("fails", $"{k.Total.Failed + k.Total.Limited}"), ("time", k.Total.Answered == 0 ? "" : $"{k.Total.Latency:0.0} s"), ("last", k.Total.LastUsed is { } at ? $"{at.ToLocalTime():dd/MM HH:mm}" : ""), ("checked", k.Checked is { } seen ? $"{seen.ToLocalTime():HH:mm}" : "") }) if (row.Cells[name].Value as string != value) row.Cells[name].Value = value;
                 row.Cells["state"].ToolTipText = k.Quota.Length > 0 ? "Limite da organização: " + k.Quota : "O limite aparece depois da primeira resposta.";
             }
     }

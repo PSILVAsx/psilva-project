@@ -47,7 +47,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
     {
         lock (_gate) { var active = Pool(p); var now = clock.GetUtcNow(); var state = Look(p); var quota = string.Join("; ", p.Models.Where(m => Limits(p, m).Requests > 0).Select(m => $"{m}: {Today(p.Id + "#" + m).Asked} de {Limits(p, m).Requests} hoje"));
             return [.. p.Keys.Select(k => new CredentialStatus(k, !k.Enabled ? "desligada" : Of(p.Id).Refused.TryGetValue(k.Id, out var until) && now < until ? "recusada, tento em " + ProviderStatus.Span(until - now) : secret(p.Id, k.Id) is not { Length: > 0 } ? "fora do cofre" : active.Contains(k) ? state.State == ProviderState.Ready ? "disponível" : state.Describe() : "reserva",
-                Today(p.Id + "/" + k.Id), Total(p.Id + "/" + k.Id), quota))]; }
+                Today(p.Id + "/" + k.Id), Total(p.Id + "/" + k.Id), quota) { Checked = _checked.TryGetValue(p.Id + "/" + k.Id, out var seen) ? seen : null })]; }
     }
 
     /// <summary>As organizações do provedor, na ordem de prioridade, com o consumo somado das chaves de cada uma.</summary>
@@ -260,6 +260,35 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
         using var json = JsonDocument.Parse(await answer.Content.ReadAsStringAsync(limit.Token));
         return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
             ? [.. data.EnumerateArray().Select(m => m.ValueKind == JsonValueKind.Object && m.TryGetProperty("id", out var i) ? i.GetString() : null).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).Take(400)] : [];
+    }
+
+    private readonly Dictionary<string, DateTimeOffset> _checked = [];
+    /// <summary>
+    /// Confere cada chave de cada organização ligada, sem gastar pergunta: só pede a lista de modelos. Chave que voltou a valer volta sozinha para a fila; a que deixou de valer sai antes de atrapalhar uma resposta.
+    /// </summary>
+    public async Task WatchAsync(CancellationToken cancellation)
+    {
+        foreach (var p in Plan.Enabled ? Plan.Providers.Where(p => p.Enabled).ToArray() : [])
+            foreach (var k in p.Keys.Where(k => k.Enabled))
+            {
+                if (secret(p.Id, k.Id) is not { Length: > 0 } key) continue;
+                try
+                {
+                    var good = await ModelsAsync(p, key, cancellation) is not null;
+                    lock (_gate)
+                    {
+                        var h = Of(p.Id); var id = p.Id + "/" + k.Id; _checked[id] = clock.GetUtcNow(); var out_ = h.Refused.ContainsKey(k.Id);
+                        if (good && h.Refused.Remove(k.Id)) log($"{p.Name}: uma chave voltou a ser aceita."); else if (!good) { h.Refused[k.Id] = clock.GetUtcNow() + Longest; if (!out_) log($"{p.Name}: uma chave deixou de ser aceita."); }
+                        Keep();
+                    }
+                }
+                catch (Exception e) when (e is HttpRequestException or IOException or JsonException || e is OperationCanceledException && !cancellation.IsCancellationRequested) { break; }   // serviço fora do ar não é culpa da chave
+            }
+    }
+    /// <summary>A vigilância contínua, enquanto o programa estiver aberto.</summary>
+    public async Task KeepWatchAsync(TimeSpan every, CancellationToken cancellation)
+    {
+        try { using var timer = new PeriodicTimer(every, clock); do await WatchAsync(cancellation); while (await timer.WaitForNextTickAsync(cancellation)); } catch (OperationCanceledException) { }
     }
 
     // ---- consumo

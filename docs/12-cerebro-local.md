@@ -179,6 +179,7 @@ flowchart LR
 | 400, 404, 422 | O modelo sai por 1 h |
 | 413 | Só este pedido muda de modelo |
 
+- **Vigilância contínua:** a cada 15 minutos ela confere todas as chaves de todas as organizações, sem gastar pergunta. A que volta a valer retorna sozinha.
 - **Reiniciar não zera nada:** limites lidos, descansos e chaves recusadas ficam em `provedores-estado.json`, sem segredos.
 - **O que gasta a cota:** pergunta de conhecimento, conselho ou conta. Comentário, cumprimento e ação ficam no cérebro local.
 - **Histórico:** os últimos 500 pedidos, com chave (só o nome), modelo, resultado, tempo e tokens (`provedores-historico.jsonl`).
