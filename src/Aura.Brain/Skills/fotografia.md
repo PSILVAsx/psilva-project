@@ -1,7 +1,7 @@
 ---
 name: fotografia
 description: Fotografia e câmera
-quando: fotograf*, foto noturna, iso, abertura, obturador, tripe, via lactea, lente*, foco, desfoc*, retrato, exposicao, camera comum
+quando: fotograf*, foto noturna, iso, abertura, obturador, tripe, via lactea, lente*, foco, desfoc*, retrato, exposicao, camera comum, foto, fotos, borrad*, tremid*, escura, flash, luz natural, zoom, ensaio, camera
 ---
 - Três ajustes mandam na luz: abertura (número menor, mais luz e fundo desfocado), tempo (mais longo, mais luz e borrão), ISO (mais alto, mais claro e com ruído). Mexeu em um, compense em outro.
 - Movimento: 1/500 s ou menos para congelar esporte. À mão, tempo de pelo menos 1 / distância focal.

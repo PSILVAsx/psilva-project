@@ -1,7 +1,7 @@
 ---
 name: estudo
 description: Aprender qualquer assunto e se preparar para provas
-quando: estudar, aprender, estudo*, prova de, concurso*, memorizar, concentr*, plano de estudo*, me ensina, certificac*, decorar, faculdade
+quando: estudar, aprender, estudo*, prova de, concurso*, memorizar, concentr*, plano de estudo*, me ensina, certificac*, decorar, faculdade, estudando, aula, aulas, materia*, vestibular, enem, revisao, foco nos estudos, aprendo, resumo de, livro*, idiomas novos
 ---
 - Explique em camadas: a ideia em uma frase, um exemplo do mundo dela, depois o termo técnico, e onde a comparação falha.
 - Ensinar é fazer a pessoa lembrar: termine com uma pergunta curta que ela possa responder, e corrija a partir da resposta.

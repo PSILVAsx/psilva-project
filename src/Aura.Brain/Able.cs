@@ -34,7 +34,7 @@ internal static partial class Able
     /// <returns>Texto para juntar ao pedido, ou vazio.</returns>
     internal static string For(string said, IReadOnlyCollection<ToolDefinition> usable)
     {
-        var story = Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 8;
+        var story = Skills.Careful(said) && Asked().IsMatch(said) || Quantity().Count(said) >= 2 && Amount().IsMatch(said) && said.Count(c => c == ' ') >= 8;
         var notes = Notes.Where(n => n.About.IsMatch(said) && !(n.Note.Contains("abrir e ler arquivos", StringComparison.Ordinal) && General(said)) && usable.Any(t => t.Name == n.Tool)).Take(2).Select(n => n.Note)
             .Concat(story ? ["É um problema para raciocinar, e a primeira conta que vem à cabeça costuma estar errada: use think, a não ser que seja uma ordem, um horário ou uma conta direta com a operação já dita."] : [])
             .Concat(Mended().IsMatch(said) ? ["A pessoa se corrigiu ou disse o que não quer: vale só o que ela quer por último. É um pedido para você: não use ignore."] : [])
@@ -58,6 +58,7 @@ internal static partial class Able
 
     [GeneratedRegex(@"\b(?:guard|salv|registr|grav|captur|save|clip)\w*\b.*\b(?:lance|jogada|momento|clipe?|replay|gol|kill|play|moment)\b", Loose)] private static partial Regex Moment();
     [GeneratedRegex(@"\be\b|\band\b|\bdepois\b", Loose)] private static partial Regex Also();
+    [GeneratedRegex(@"\b(?:quais|qual|quant[oa]s?|que|vira|viram|dá|posso|what|which|how)\b|\?", Loose)] private static partial Regex Asked();
     [GeneratedRegex(@"\b(?:máximo|mínimo|tudo|todo|talo|zero|em uma?|no uma?|quinto|quarto|max|min|full|half|percent|por cento)\b|%", Loose)] private static partial Regex Limit();
     [GeneratedRegex(@"\b(?:vê|veja|olha|confere|confira|checa|cheque|verifica|dá uma olhada|check|look)\b(?: (?:aí|lá|isso|já|it))*(?: (?:pra|para|for) (?:mim|me))?[.!?]*$", Loose)] private static partial Regex Check();
     [GeneratedRegex(@"\bcritérios? de aceit\w+|\bacceptance criteria\b", Loose)] private static partial Regex Acceptance();

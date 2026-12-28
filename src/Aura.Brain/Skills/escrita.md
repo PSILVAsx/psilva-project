@@ -1,7 +1,7 @@
 ---
 name: escrita
 description: Escrever e-mails, mensagens e textos
-quando: escrev*, redig*, texto para, mensagem para, mensagem pra, e-mail para, email para, reescrev*, revis* o texto, mais formal, menos formal, legenda para, discurso, resumir o texto
+quando: escrev*, redig*, texto para, mensagem para, mensagem pra, e-mail para, email para, reescrev*, revis* o texto, mais formal, menos formal, legenda para, discurso, resumir o texto, e-mail, mensagem, carta, comunicado, post, legenda, titulo para, melhora esse texto, melhora essa frase, resposta para, resposta pro, convite
 ---
 - Antes: quem lê, o que essa pessoa precisa fazer depois, e o tom. Ponha o pedido na primeira ou segunda frase.
 - Uma ideia por parágrafo, frase curta, verbo no lugar de substantivo, data e responsável explícitos. Corte abertura vazia e adjetivo que não informa.

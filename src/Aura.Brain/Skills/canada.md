@@ -1,7 +1,7 @@
 ---
 name: canada
 description: Emprego, vistos e mudança para o Canadá
-quando: canada, canadense*, express entry, ircc, lmia, visto*, imigr*, work permit, permissao de trabalho, residencia permanente, toronto, vancouver, montreal, quebec, job bank, pgwp
+quando: canada, canadense*, express entry, ircc, lmia, visto*, imigr*, work permit, permissao de trabalho, residencia permanente, toronto, vancouver, montreal, quebec, job bank, pgwp, morar fora, trabalhar fora, imigrante*, vancouver, ontario, alberta, calgary, quebec, estudar fora, nota de corte
 ---
 - Separe os caminhos: permissão de trabalho (temporária, em geral com oferta e muitas vezes LMIA do empregador), estudo, e residência permanente (Express Entry, programas das províncias, Quebec com regras próprias).
 - Express Entry pontua idade, estudo, inglês ou francês e experiência. Nota de idioma é o que mais depende da pessoa. Diploma do Brasil precisa de avaliação (ECA).

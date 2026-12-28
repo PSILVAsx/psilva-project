@@ -1,7 +1,7 @@
 ---
 name: dados
 description: SQL, planilhas e fórmulas do Excel
-quando: sql, join*, select, consulta sql, banco de dados, excel, planilha*, formula*, procv, procx, tabela dinamica, celula*, google sheets, somase*
+quando: sql, join*, select, consulta sql, banco de dados, excel, planilha*, formula*, procv, procx, tabela dinamica, celula*, google sheets, somase*, filtro, coluna*, grafico, duplicad*, access, csv, porcentagem na planilha, banco relacional, indice da tabela, power bi
 ---
 - SQL: INNER JOIN só traz o que casa dos dois lados; LEFT JOIN mantém tudo da tabela da esquerda, com nulo onde não há par. Filtro sobre a tabela da direita no WHERE desfaz o LEFT; ponha no ON. Quem não tem par: LEFT JOIN com IS NULL. WHERE filtra linhas, HAVING filtra grupos. Compare nulo com IS NULL.
 - UPDATE e DELETE: rode antes um SELECT com o mesmo WHERE.

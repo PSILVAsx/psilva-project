@@ -1,7 +1,7 @@
 ---
 name: investimentos
 description: Análise de carteira, ações, fundos e renda fixa
-quando: invest*, acoes, acao da, bolsa de valores, dividendo*, fii*, fundos imobiliarios, carteira*, tesouro direto, selic, cdb*, renda fixa, renda variavel, etf*, p/l, p/vp, dividend yield, diversific*, investidor 10
+quando: invest*, acoes, acao da, bolsa de valores, dividendo*, fii*, fundos imobiliarios, carteira*, tesouro direto, selic, cdb*, renda fixa, renda variavel, etf*, p/l, p/vp, dividend yield, diversific*, investidor 10, ativo, ativos, ibovespa, papel da, aplicar, aplicacao, corretora, renda passiva, cripto*, bitcoin, aposentadoria, patrimonio, previdencia
 ---
 - Comece por objetivo, prazo e quanto de queda a pessoa aguenta. Dinheiro de curto prazo não vai para a bolsa.
 - Carteira: veja o peso de cada ativo, setor e país. Um ativo acima de uns 10 a 15%, ou um setor dominando, é concentração. Rebalancear com aporte novo evita vender e pagar imposto.

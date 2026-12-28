@@ -1,7 +1,7 @@
 ---
 name: decisao
 description: Decidir, comparar opções e negociar
-quando: vale a pena, vale mais a pena, devo, o que voce faria, melhor opcao, pros e contras, negoci*, decid*, escolher entre, compens*, proposta de, comparar
+quando: vale a pena, vale mais a pena, devo, o que voce faria, melhor opcao, pros e contras, negoci*, decid*, escolher entre, compens*, proposta de, comparar, compro, comprar, troco, trocar, melhor, qual dos dois, aceito, recuso, desisto, arrepend*, contrato, alugar ou, continuar ou, sera que, consertar
 ---
 - Descubra o que está em jogo: objetivo, prazo, o que não pode acontecer, e se dá para voltar atrás. Decisão reversível se toma rápido e se testa; a irreversível merece mais dados.
 - Compare com a opção de não fazer nada e com o melhor outro uso do dinheiro ou do tempo. Gasto passado não entra na conta.
