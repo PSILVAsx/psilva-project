@@ -78,6 +78,10 @@ public sealed class LlamaServer : IDisposable
         throw new TimeoutException("O cérebro demorou demais para abrir.");
     }
 
+    /// <summary>O trabalho de cada passada do motor: peças lidas e escritas. Vale para comparar mudanças em qualquer máquina, com ou sem placa.</summary>
+    public Action<Pass>? Measured { get; set; }
+    public readonly record struct Pass(int Read, double ReadMs, int Written, double WrittenMs);
+
     public bool Alive => !_process.HasExited;
     /// <summary>As camadas que de fato foram para a placa, depois de tentar.</summary>
     public int Layers { get; private init; }
@@ -157,6 +161,7 @@ public sealed class LlamaServer : IDisposable
             if (line == "data: [DONE]") return text.ToString();
             using var json = JsonDocument.Parse(line.AsMemory(6));
             if (json.RootElement.TryGetProperty("error", out _)) throw new InvalidOperationException("O motor do cérebro interrompeu a resposta.");
+            if (Measured is { } tell && json.RootElement.TryGetProperty("timings", out var t)) tell(new(t.GetProperty("prompt_n").GetInt32(), t.GetProperty("prompt_ms").GetDouble(), t.GetProperty("predicted_n").GetInt32(), t.GetProperty("predicted_ms").GetDouble()));
             if (json.RootElement.GetProperty("choices") is { } c && c.GetArrayLength() > 0 && c[0].GetProperty("delta").TryGetProperty("content", out var piece) && piece.GetString() is { Length: > 0 } added) { text.Append(added); partial?.Invoke(text.ToString()); }
         }
         throw new InvalidOperationException("O motor do cérebro parou no meio da resposta.");

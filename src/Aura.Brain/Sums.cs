@@ -18,13 +18,30 @@ internal static partial class Sums
 
         [Não responda ainda. Primeiro monte a conta deste pedido:
         - "asked": o que exatamente a pessoa quer saber, e em que unidade a resposta serve para ela;
-        - "facts": cada número do pedido, em "number" com a unidade, e em "means" o que ele é nesta história: quem gastou, o que já ficou pronto, de quando é, o que falta, o que só começa depois de quê. Se um "mil" ou um "por cento" foi dito uma vez e vale para dois números, complete. Inclua o que o pedido manda tirar ou juntar, mesmo sem número;
+        - "facts": cada número do pedido, em pares: ["o número com a unidade","o que ele é nesta história: quem gastou, o que já ficou pronto, de quando é, o que falta, o que só começa depois de quê"]. Se um "mil" ou um "por cento" foi dito uma vez e vale para dois números, complete. Inclua o que o pedido manda tirar ou juntar, mesmo sem número;
         - "relation": em poucas palavras, o que foi pedido e a regra ou fórmula que vale nesse caso, com tudo o que o pedido manda tirar ou somar e o que a lei ou a ficha acrescenta. Desconfie da primeira ideia. Não diga o resultado: você ainda não o tem;
-        - "sums": os passos da conta, na ordem. Em "what", o que o passo descobre, com a unidade. Em "expression", só números, ponto decimal, + - * / ^, sqrt(x), ceil(x) para arredondar para cima, ceil(x; 10; 16; 20) para o primeiro valor da lista que não é menor que x, min(x; y), max(x; y) e parênteses. Cada passo tem em "name" um nome curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão.
+        - "sums": os passos da conta, na ordem, cada um assim: ["nome","o que o passo descobre, com a unidade","expressão"]. Na expressão, só números, ponto decimal, + - * / ^, sqrt(x), ceil(x) para arredondar para cima, ceil(x; 10; 16; 20) para o primeiro valor da lista que não é menor que x, min(x; y), max(x; y) e parênteses. O nome é curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão.
         Não gaste passo para repetir um número do pedido: use-o direto. O último passo dá exatamente o que está em "asked", já somado, descontado e convertido: confira que nenhum pedaço ficou de fora e que as unidades combinam (giga são mil mega; um byte são 8 bits; uma hora são 3600 segundos); hora do relógio se conta em minutos desde a meia-noite; hora ou demora, pare nos minutos, porque as horas saem prontas deles; o que se compra ou se conta inteiro usa ceil.
         Por cento é dividir por 100: 5% é 0.05. Desconto, aumento e variação em por cento se medem sobre o valor de antes. Taxa e tempo na mesma unidade. Produção = quantos trabalham x o que um só faz por unidade de tempo x tempo. O que corre ao mesmo tempo dura o tempo do mais demorado; o que corre em sequência se soma: some primeiro cada caminho inteiro e só então pegue o maior.
         Não calcule de cabeça: escreva a expressão e ela será resolvida exatamente. Se o pedido é um conselho, uma escolha ou uma explicação, sem conta que ajude, deixe "sums" vazio.]
         """;
+
+    // Uma linha de textos na ordem combinada: repetir "name", "what" e "expression" em cada passo era quase metade do que ela escrevia antes de poder falar.
+    private static JsonObject Row(params int[] letters) => new() { ["type"] = "array", ["prefixItems"] = new JsonArray([.. letters.Select(n => (JsonNode)new JsonObject { ["type"] = "string", ["maxLength"] = n })]) };
+
+    /// <summary>Devolve os nomes às linhas curtas que o cérebro escreveu.</summary>
+    internal static string Named(string text)
+    {
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject root) return text;
+            foreach (var (list, names) in new[] { ("facts", new[] { "number", "means" }), ("sums", ["name", "what", "expression"]) })
+                if (root[list] is JsonArray rows) root[list] = new JsonArray([.. rows.Select(r => r is JsonArray cells && cells.Count == names.Length ? new JsonObject(names.Select((n, i) => KeyValuePair.Create(n, cells[i]?.DeepClone()))) : r?.DeepClone())]);
+            return root.ToJsonString(Plain);
+        }
+        catch (JsonException) { return text; }
+    }
+    private static readonly JsonSerializerOptions Plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static JsonObject Schema => new()
     {
@@ -32,11 +49,11 @@ internal static partial class Sums
         ["properties"] = new JsonObject
         {
             ["tool"] = new JsonObject { ["const"] = "sums" }, ["asked"] = new JsonObject { ["type"] = "string", ["maxLength"] = 160 },
-            ["facts"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["maxItems"] = Most, ["items"] = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("number", "means"), ["properties"] = new JsonObject { ["number"] = new JsonObject { ["type"] = "string", ["maxLength"] = 24 }, ["means"] = new JsonObject { ["type"] = "string", ["maxLength"] = 80 } } } }, ["relation"] = new JsonObject { ["type"] = "string", ["maxLength"] = 400 },
+            ["facts"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["maxItems"] = Most, ["items"] = Row(24, 80) }, ["relation"] = new JsonObject { ["type"] = "string", ["maxLength"] = 400 },
             ["sums"] = new JsonObject
             {
                 ["type"] = "array", ["maxItems"] = Most,
-                ["items"] = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("name", "what", "expression"), ["properties"] = new JsonObject { ["name"] = new JsonObject { ["type"] = "string", ["maxLength"] = 16 }, ["what"] = new JsonObject { ["type"] = "string", ["maxLength"] = 80 }, ["expression"] = new JsonObject { ["type"] = "string", ["maxLength"] = 120 } } },
+                ["items"] = Row(16, 80, 120),
             },
         },
     };

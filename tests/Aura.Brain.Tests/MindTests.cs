@@ -170,6 +170,21 @@ public class MindTests
     public void AStoryExplainsItsOwnPronoun(string said, bool back) => Assert.Equal(back, LocalMind.RefersBack(said));
 
     [Fact]
+    public async Task SaysWhatItWillCheckBeforeThinking()
+    {
+        var m = new Model("""{"tool":"think","opening":"Deixa eu comparar o que cada um atrasa."}""", """{"tool":"answer","speech":"Comece pelo pagamento.","title":"Prioridade","points":[]}""");
+        var t = await new LocalMind(m, () => [], TimeProvider.System).ThinkAsync(new("o que eu priorizo entre o login e o pagamento", "pt"), _ => { }, default); var said = new List<string>();
+        while (await t.Answer!.Flow!.NextAsync(default) is { } part) said.Add(part);
+        Assert.Equal("Deixa eu comparar o que cada um atrasa. Comece pelo pagamento.", string.Join(" ", said));
+    }
+
+    [Theory, InlineData("Vou somar os três meses."), InlineData("Dá uns 40 reais, deixa eu conferir."), InlineData("Vou ver.")]
+    public void AnOpeningWithANumberIsNotSaid(string opening) => Assert.Equal(opening.StartsWith("Vou somar", StringComparison.Ordinal) || opening.Contains('4') || opening.Length < 12 ? "" : opening, LocalMind.Ahead(Aura.Core.Assistant.Thought.NotForMe with { Opening = opening }));
+
+    [Theory, InlineData("me explica o que é inflação", true), InlineData("qual a diferença entre latência e banda", true), InlineData("vale a pena trocar de emprego", false), InlineData("por que meu computador está lento", false), InlineData("abre o navegador", false)]
+    public void WhoWantsToUnderstandIsAnsweredRightAway(string said, bool direct) => Assert.Equal(direct, LocalMind.Explains(said));
+
+    [Fact]
     public async Task RemembersTheConversationForAWhile()
     {
         var m = new Model([.. Enumerable.Repeat("""{"tool":"ignore"}""", 3)]); var mind = Mind(m);

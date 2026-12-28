@@ -121,6 +121,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         {
             var usable = Usable();
             var ask = Request(heard, usable, deep: false); var held = false; var guessed = false; var may = Far(heard.Text); var far = may && (Able.Weighs(heard.Text) || Asks(heard.Text) || Skills.For(heard.Text).Length > 0);   // comentário e cumprimento não gastam a cota
+            if (!far && Explains(heard.Text) && ask.Schema["anyOf"] is JsonArray { Count: > 1 } ways && ways.FirstOrDefault(w => (string?)w?["properties"]?["tool"]?["const"] == "think") is { } slow) ways.Remove(slow);
             // Com um provedor da internet por perto, o cérebro local só reconhece a pergunta difícil; quem a responde é o maior.
             if (far) ask = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + "\n[Pergunta de conhecimento, técnica, conselho ou conta: use think. Ação continua sendo ação.]")] };
             // Sobre arquivo, tela ou texto copiado, espera a resposta inteira: a negação às vezes vinha só na segunda frase, já falada a primeira.
@@ -145,27 +146,36 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             if (read.Deep)
             {
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
+                if (!far && Ahead(read.Thought) is { Length: > 0 } opening) flow.Open(opening);
                 var deep = Request(heard, usable, deep: true); var solved = ""; var numbers = Said.Reminder(heard.Text);
                 if (Able.Weighs(heard.Text))
                 {
-                    async Task<string> Mount(string doubt) => await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = Sums.Schema, MaxTokens = 1100 }, null, flow.Token);
+                    async Task<string> Mount(string doubt) => Sums.Named(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = Sums.Schema, MaxTokens = 1100 }, null, flow.Token));
                     var first = await Mount(""); solved = Sums.Solve(first);
                     if (Sums.Doubt(first) is { Length: > 0 } doubt && Sums.Solve(await Mount(doubt)) is { Length: > 0 } again) solved = again;
                 }
                 // Com a conta montada e resolvida, falta só dizer: pensar tudo de novo levaria o dobro do tempo.
                 if (solved.Length > 0) deep = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + solved)], Schema = new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) }, MaxTokens = 900 };
                 // O número falado tem de ser o calculado: "1126,83" chegou a sair como "mil e doze reais". Se não bate, diz de novo, uma vez.
-                var off = false; var told = await model.CompleteAsync(deep, soFar => { off = off || !flow.Started.IsCompleted && Sums.Off(solved, SpeechFlow.Ready(soFar)); if (!off) flow.Feed(soFar); }, flow.Token);
-                if (off && !flow.Started.IsCompleted) told = await model.CompleteAsync(deep with { Messages = [.. deep.Messages.Take(deep.Messages.Count - 1), new("user", deep.Messages[^1].Content + $"\n[O resultado é {Sums.Figure(solved)}. Diga exatamente isso.]")], Schema = new JsonObject { ["anyOf"] = new JsonArray(Told(Sums.Figure(solved))) } }, flow.Feed, flow.Token);
-                read = Read(told, heard.Language, usable);
+                var off = false; var told = await model.CompleteAsync(deep, soFar => { off = off || !flow.Answering && Sums.Off(solved, SpeechFlow.Ready(soFar)); if (!off) flow.Feed(soFar); }, flow.Token);
+                if (off && !flow.Answering) told = await model.CompleteAsync(deep with { Messages = [.. deep.Messages.Take(deep.Messages.Count - 1), new("user", deep.Messages[^1].Content + $"\n[O resultado é {Sums.Figure(solved)}. Diga exatamente isso.]")], Schema = new JsonObject { ["anyOf"] = new JsonArray(Told(Sums.Figure(solved))) } }, flow.Feed, flow.Token);
+                read = Read(told, heard.Language, usable); flow.Close(read.Thought.Answer?.Speech ?? "");
             }
             read = (Ground(heard, read.Thought), false); if (read.Thought.Look.Count > 0) notice(Lang.Pick(heard.Language, "Vou verificar.", "Let me check."));
             var panel = read.Thought.Answer?.Panel;
             lock (_gate) if (!flow.Token.IsCancellationRequested) _shown = panel is null ? null : (Cut(heard.Text), Written(panel));
             flow.Finish(panel); return read.Thought;
         }
-        catch { flow.Finish(null); throw; }
+        catch (Exception e) { if (e is not OperationCanceledException) flow.Close(Lang.Pick(heard.Language, "Não consegui terminar essa. Pode pedir de novo?", "I couldn't finish that one. Could you ask again?")); flow.Finish(null); throw; }
     }
+
+    /// <summary>Quer entender algo, e não uma decisão nem uma conta: a resposta sai direto. Pensar antes custava centenas de palavras de silêncio.</summary>
+    internal static bool Explains(string said) => Explaining().IsMatch(said) && !Able.Weighs(said) && !Weighs(said);
+    [GeneratedRegex(@"\b(?:me explic\w+|expli(?:ca|que|car)|o que (?:é|são|significa|quer dizer)|(?:qual|quais) (?:é |são )?as? diferenças?|(?:pra|para) que serve|como funciona\w*|what (?:is|are|does)|explain|the difference between|how does)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Explaining();
+
+    /// <summary>O que ela disse que vai verificar. Um número aqui seria palpite, antes da conta.</summary>
+    internal static string Ahead(Thought thought) => thought.Opening is { Length: >= 12 } text && !text.Any(char.IsDigit) && !Said.Numbers(text).Any(n => n.Value > 2) ? text[^1] is '.' or '!' or '?' ? text : text + "." : "";
 
     /// <summary>A pergunta se sustenta sozinha e pode sair do computador. O que depende da conversa, de um documento ou da tela fica aqui.</summary>
     private bool Far(string said)
@@ -399,7 +409,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
 
     private static string Choices(IEnumerable<ToolDefinition> usable)
     {
-        var s = new StringBuilder("\nEscolha em \"tool\" o que fazer:\n- answer: responder ou conversar;\n- think: pedido de análise, plano, priorização, texto elaborado ou decisão, que merece ser pensado com calma; problema com números para resolver; e assunto técnico em que um engano atrapalha a pessoa (código, computador, rede, elétrica, dinheiro, lei, saúde);\n- plan: a pessoa pediu duas ou mais ações da lista na mesma frase; ponha todas em \"steps\", na ordem;\n" + (usable.Any(Finding.Allowed) ? "- look: a pessoa quer uma conclusão, um motivo ou uma recomendação que depende de dados reais (do computador, dos lembretes, dos projetos, do quadro, do tempo, das notícias); ponha em \"steps\" de uma a três consultas e você lê o resultado antes de responder. Nunca suponha como está o computador, o dia ou o quadro dela: olhe. Exemplos: por que está lento, vale a pena trocar uma peça, o que fazer primeiro hoje, qual dia é melhor para sair. Se ela só quer ver ou saber um dado, use direto a ação;\n" : "") + "- ignore: a frase não faz sentido ou é conversa com outra pessoa;\n- ou uma ação no computador, só se a pessoa pediu para agir ou consultar o computador:\n");
+        var s = new StringBuilder("\nEscolha em \"tool\" o que fazer:\n- answer: responder ou conversar;\n- think: pedido de análise, plano, priorização, texto elaborado ou decisão, que merece ser pensado com calma; problema com números para resolver; e assunto técnico em que um engano atrapalha a pessoa (código, computador, rede, elétrica, dinheiro, lei, saúde); em \"opening\", uma frase curta e natural dizendo o que você vai ver para ela neste caso, sem a resposta e sem número;\n- plan: a pessoa pediu duas ou mais ações da lista na mesma frase; ponha todas em \"steps\", na ordem;\n" + (usable.Any(Finding.Allowed) ? "- look: a pessoa quer uma conclusão, um motivo ou uma recomendação que depende de dados reais (do computador, dos lembretes, dos projetos, do quadro, do tempo, das notícias); ponha em \"steps\" de uma a três consultas e você lê o resultado antes de responder. Nunca suponha como está o computador, o dia ou o quadro dela: olhe. Exemplos: por que está lento, vale a pena trocar uma peça, o que fazer primeiro hoje, qual dia é melhor para sair. Se ela só quer ver ou saber um dado, use direto a ação;\n" : "") + "- ignore: a frase não faz sentido ou é conversa com outra pessoa;\n- ou uma ação no computador, só se a pessoa pediu para agir ou consultar o computador:\n");
         foreach (var t in usable)
             s.Append("- ").Append(t.Name).Append(": ").Append(t.Description).Append(Shown(t) is { Length: > 0 } p ? $" ({string.Join("; ", p.Select(Explain))})" : "").Append(";\n");
         return s.Append((usable.Any(t => t.Name == "memory.suggest") ? "Se a pessoa fizer uma pergunta e a resposta estiver no que você guardou, use answer e responda direto. Se ela contar uma novidade que vai importar em outros dias (decisão, risco, impedimento, exigência do cliente, gosto dela), use memory.suggest em vez de comentar. Pedaço de conversa com outra pessoa, contando o que \"ele\" ou \"ela\" disse sem explicar quem, é ignore: nunca guarde. Dúvida entre opções, pergunta e pedido de conselho são answer ou think, nunca memory.suggest: ajude a decidir. Se ela não quer esquecer de algo e diz a hora ou o dia, use reminder.add.\n" : "") + "A pessoa fala do jeito que quiser: entenda a intenção, não as palavras. Se nenhuma ação da lista faz exatamente o que foi pedido, use answer: diga que isso você ainda não faz e ajude como puder; nunca troque por uma ação parecida. Receita, conselho, opinião, saúde do dia a dia, piada e texto você responde com o que sabe, sem consultar. Se uma ação da lista resolve ou adianta o que a pessoa quer, faça em vez de explicar como se faz. Se ela pedir uma ação que não está na lista, use answer e diga que ainda não sabe fazer. Se ela pedir para fechar ou instalar, escolha a ação: a confirmação é feita depois.").ToString();
@@ -432,7 +442,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     /// <param name="sources">De onde sai o que dá para consultar, quando alguma consulta não pode ser usada sozinha.</param>
     internal static JsonNode Schema(IEnumerable<ToolDefinition> usable, bool several = false, IReadOnlyList<ToolDefinition>? sources = null) => new JsonObject
     {
-        ["anyOf"] = new JsonArray([.. several ? [] : new JsonNode[] { Answer(3), Object(("tool", Only("think"), true)) }, Object(("tool", Only("ignore"), true)), .. several ? [] : usable.Select(Action),
+        ["anyOf"] = new JsonArray([.. several ? [] : new JsonNode[] { Answer(3), Object(("tool", Only("think"), true), ("opening", Text(100), true)) }, Object(("tool", Only("ignore"), true)), .. several ? [] : usable.Select(Action),
             .. !several && (sources ?? usable).Any(Finding.Allowed) ? new JsonNode[] { Look(sources ?? usable) } : [],
             .. usable.Any() ? new JsonNode[] { Object(("tool", Only("plan"), true), ("steps", new JsonObject { ["type"] = "array", ["minItems"] = 2, ["maxItems"] = 4, ["items"] = new JsonObject { ["anyOf"] = new JsonArray([.. usable.Select(Action)]) } }, true)) } : []]),
     };
@@ -453,7 +463,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         try
         {
             using var json = JsonDocument.Parse(text); var root = json.RootElement; var tool = root.GetProperty("tool").GetString();
-            if (tool == "think") return (lost, true);
+            if (tool == "think") return (lost with { Opening = root.TryGetProperty("opening", out var o) ? Clean(o.GetString()) : null }, true);
             if (tool == "ignore") return (Thought.NotForMe, false);
             if (tool == "answer")
             {

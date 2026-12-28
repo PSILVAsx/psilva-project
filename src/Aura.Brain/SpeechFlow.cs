@@ -16,6 +16,15 @@ internal sealed class SpeechFlow : ISpeechFlow
     public Task<Panel?> Panel => _panel.Task;
     public void Cancel() => _stop.Cancel();
 
+    /// <summary>Já saiu alguma frase da resposta. O aviso de que vai pensar não conta.</summary>
+    public bool Answering => _taken > 0;
+    public bool Opened { get; private set; }
+
+    /// <summary>Uma frase solta, antes da resposta: o que ela vai verificar, escrito na hora para este pedido.</summary>
+    public void Open(string text) { if (Opened || Answering) return; Opened = true; _sentences.Writer.TryWrite(text); _started.TrySetResult(); }
+    /// <summary>Já avisou que ia pensar e a resposta não veio pelo caminho de sempre: diz assim mesmo, em vez de ficar muda.</summary>
+    public void Close(string text) { if (!Opened || Answering || text.Length == 0) return; _sentences.Writer.TryWrite(text); }
+
     /// <param name="json">Tudo o que o modelo escreveu até agora.</param>
     public void Feed(string json)
     {

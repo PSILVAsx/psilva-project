@@ -174,6 +174,22 @@ if (part == "documento")
     { watch.Restart(); var r = await mind.StudyAsync(new(said, "pt"), new(title, text), default); var start = watch.Elapsed.TotalSeconds; if (r?.Flow is { } f) await f.Panel; Console.WriteLine($"{start,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {said} -> {probe.All[^1]}"); }
     Console.WriteLine("ACERTOS conferir lendo"); return;
 }
+// O atraso, em peças de texto: o que é lido e escrito antes de ela agir ou falar. Os segundos daqui são os de um processador sem placa.
+if (part == "atraso")
+{
+    var passes = new List<LlamaServer.Pass>(); server.Measured = passes.Add; const double read = 1500, write = 50; var sum = 0d;   // suposição para a RTX 3070 com o cérebro inteiro nela; medir no computador de verdade
+    string[] phrases = ["abre o navegador e entra no youtube", "o que você acha de reunião diária em pé", "me explica o que é inflação", "qual é a diferença entre latência e banda", "como eu falo pro meu chefe que vou atrasar a entrega", "tô cansado hoje", "comprei três camisas de quarenta e cinco reais com dez por cento de desconto, quanto deu", "trabalhei seis horas num domingo e minha hora é trinta reais, sem folga, quanto eu recebo", "vale mais a pena pagar a dívida do cartão ou investir", "quantos computadores cabem numa rede barra vinte e seis"];
+    if (args.Length > 3) phrases = [.. phrases.Where(p => args[3].Split('|').Any(p.Contains))];
+    foreach (var said in phrases)
+    {
+        passes.Clear(); probe.Pieces.Clear(); probe.Openings.Clear(); mind.ForgetTalk(); watch.Restart(); var t = await mind.ThinkAsync(new(said, "pt"), _ => { }, default); var start = watch.Elapsed.TotalSeconds; var wrote = probe.Pieces.ToArray(); if (t.Answer?.Flow is { } f) await f.Panel; var opened = probe.Openings.FirstOrDefault() ?? "";
+        for (var i = 0; i < wrote.Length - 1 && i < passes.Count; i++) wrote[i] = passes[i].Written;   // as anteriores terminaram, e o pensamento conta
+        if (wrote.Length > 1 && passes.Count >= wrote.Length && passes[wrote.Length - 1].Written > probe.Pieces[^1]) wrote[^1] += passes[wrote.Length - 1].Written - probe.Pieces[^1];   // o que ela pensou antes do texto
+        var reads = passes.Take(wrote.Length).Sum(p => p.Read); var guess = reads / read + wrote.Sum() / write; sum += guess;
+        Console.WriteLine($"{start,6:0.0}s aqui, ~{guess:0.0}s na placa | leu {reads}, escreveu {wrote.Sum()} em {wrote.Length} passada(s) [{string.Join('+', wrote)}] | {said} -> {(opened.Length > 0 ? $"[{opened}] " : "")}{Entire(probe.All[^1])[..Math.Min(170, probe.All[^1].Length)]}");
+    }
+    Console.WriteLine($"MEDIA ~{sum / phrases.Length:0.00}s na placa (estimado)"); return;
+}
 // O que está na janela aberta: carteira, formulário e vaga, todos inventados.
 if (part == "tela")
 {
@@ -360,10 +376,12 @@ sealed class Heard(Probe probe) : DelegatingHandler(new HttpClientHandler { Allo
 
 sealed class Probe(LlamaServer server) : ILanguageModel
 {
-    public List<string> All { get; } = []; public string? Sum { get; private set; }
+    public List<string> All { get; } = []; public List<int> Pieces { get; } = []; public List<string> Openings { get; } = []; public string? Sum { get; private set; }
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
         if (!r.Reason) { All.Clear(); if (!r.Messages[^1].Content.Contains("Contas resolvidas", StringComparison.Ordinal)) Sum = null; } else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio" or "estudio" or "ajustes")) return """{"tool":"ignore"}""";
-        var text = await server.CompleteAsync(r, partial, c); if (text.Contains("\"sums\"", StringComparison.Ordinal)) Sum = text; All.Add(text); return text;
+        Pieces.Add(0); var text = await server.CompleteAsync(r, soFar => { Pieces[^1]++; partial?.Invoke(soFar); }, c); if (text.Contains("\"sums\"", StringComparison.Ordinal)) Sum = text; All.Add(text);
+        if (text.Contains("\"opening\"", StringComparison.Ordinal)) Openings.Add(System.Text.Json.JsonDocument.Parse(text).RootElement.GetProperty("opening").GetString()!);
+        return text;
     }
 }

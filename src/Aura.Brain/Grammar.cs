@@ -32,6 +32,7 @@ internal static class Grammar
             "string" when s["pattern"] is not null => throw new NotSupportedException("Use \"has\" no lugar de \"pattern\"."),
             "string" when (string?)s["has"] is { } inside => $"\"\\\"\" [^\"\\\\0-9\\x7F\\x00-\\x1F]{{4,140}} {Literal(JsonValue.Create(inside).ToJsonString(Plain)[1..^1])} char{{0,300}} \"\\\"\"",
             "string" => $"\"\\\"\" char{((int?)s["maxLength"] is { } most ? $"{{0,{most}}}" : "*")} \"\\\"\"",
+            "array" when s["prefixItems"] is JsonArray cells => "\"[\" " + string.Join(" \",\" ", cells.Select(c => Rule(c!, named))) + " \"]\"",
             "array" when (int?)s["maxItems"] is { } most => List(s, most, named),
             "object" => Fields(s, named),
             var other => throw new NotSupportedException($"Formato sem tradução: {other}"),

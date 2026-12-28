@@ -5,6 +5,14 @@ namespace Aura.Brain.Tests;
 public sealed class SumsTests
 {
     [Fact]
+    public void ShortRowsBecomeTheSameSum()
+    {
+        var full = Sums.Named("""{"tool":"sums","asked":"total em reais","facts":[["3","camisas"],["45","reais cada"]],"relation":"some e desconte","sums":[["cheio","preço das três","3 * 45"],["total","com desconto","cheio * 0.9"]]}""");
+        Assert.Contains("121.5", Sums.Solve(full)); Assert.Equal("121,5", Sums.Figure(Sums.Solve(full))); Assert.Equal("", Sums.Doubt(full)); Assert.Equal("quebrado", Sums.Named("quebrado"));
+        Assert.Contains("\"[\"", Grammar.From(Sums.Schema));
+    }
+
+    [Fact]
     public void ComputesWhatTheBrainWroteAndCarriesResults()
     {
         var s = Sums.Solve("""{"tool":"sums","relation":"juros sobre juros","sums":[{"name":"fator","what":"fator","expression":"1.01^12"},{"name":"total","what":"total em reais","expression":"1000*fator"},{"name":"ganho","what":"ganho","expression":"total-1000"}]}""");
@@ -14,7 +22,7 @@ public sealed class SumsTests
     [Theory] [InlineData("""{"tool":"sums","relation":"x","sums":[]}""")] [InlineData("""{"tool":"sums","relation":"x","sums":[{"name":"a","what":"a","expression":"c+1"}]}""")] [InlineData("""{"tool":"sums","relation":"x","sums":[{"name":"a","what":"a","expression":"1/0"},{"name":"b","what":"b","expression":"a*2"}]}""")] [InlineData("nada")]
     public void NeverGuessesWhatCannotBeComputed(string text) => Assert.Equal("", Sums.Solve(text));
 
-    [Fact] public void FormatFitsTheEngine() => Assert.Contains("means", Grammar.From(Sums.Schema));
+    [Fact] public void FormatFitsTheEngine() => Assert.Contains("relation", Grammar.From(Sums.Schema));
     [Fact] public void RefusesALimitItCannotKeep() => Assert.Throws<NotSupportedException>(() => Grammar.From(new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["pattern"] = "^a$" }));
 
     [Theory]

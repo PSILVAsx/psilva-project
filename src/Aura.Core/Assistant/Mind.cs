@@ -11,6 +11,8 @@ public sealed record Thought(ToolCall? Call, ToolResult? Answer)
     public IReadOnlyList<ToolCall> Then { get; init; } = [];
     /// <summary>Consultas que o cérebro quer ler antes de responder. Só vale o que está em <see cref="Finding.Sources"/>.</summary>
     public IReadOnlyList<ToolCall> Look { get; init; } = [];
+    /// <summary>Vai pensar com calma: o que ela diz enquanto isso, escrito na hora para este pedido.</summary>
+    public string? Opening { get; init; }
     public static Thought NotForMe { get; } = new(null, null);
 }
 

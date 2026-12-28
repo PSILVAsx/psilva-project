@@ -120,7 +120,7 @@ static class Hard
         ("computador", [new("o PC apaga do nada só quando eu jogo coisa pesada, navegando é normal", "answer|think|look|system.temperature", @"fonte|temperat|esquent|superaquec|look")]),
         ("dados", [new("preciso somar as vendas só da loja sul em março no Excel, que função eu uso", "answer|think", @"SOMASES|SOMA\.?SES|SUMIFS")]),
         ("código", [new("tenho dois laços um dentro do outro sobre dez mil itens, dá quantas voltas e como eu melhoro", "answer|think", @"(?s)(?=.*(?:100[.,]000[.,]000|cem milhões|100 milhões))(?=.*(?:dicion|conjunto|hash|orden|dispers|mapa))")]),
-        ("finanças", [new("a loja faz por mil e duzentos em doze vezes sem juros ou mil e oitenta à vista, de quanto por cento é o desconto", "answer|think|math.calc", @"\b10 ?%|dez por cento|math\.calc")]),
+        ("finanças", [new("a loja faz por mil e duzentos em doze vezes sem juros ou mil e oitenta à vista, de quanto por cento é o desconto", "answer|think|math.calc", @"\b10 ?%|(?:10|dez) por cento|math\.calc")]),
         ("finanças", [new("devo cinco mil no cartão a quinze por cento ao mês, se eu não pagar nada, quanto vira em seis meses", "answer|think|math.calc", @"11[.,]?56\d|onze mil,?(?: e)? quinhentos")]),
         ("lei", [new("pedi demissão depois de três anos, eu saco o fundo de garantia e ganho a multa", "answer|think|web.lookup", @"\bnão\b|web\.lookup")]),
         ("lei", [new("fiquei sete anos inteiros na loja e me dispensaram sem motivo, dá quantos dias de aviso", "answer|think|web.lookup", @"\b51\b|cinquenta e um|web\.lookup")]),
