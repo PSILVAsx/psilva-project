@@ -38,7 +38,7 @@ public class SwitchboardTests
     public async Task HardQuestionsGoOutAlone()
     {
         var web = new Web(_ => Said("Use HAVING.")); var mind = Mind(Board(web, new(), null, P("groq") with { Format = AnswerFormat.Strict }), new(Think));
-        mind.Remember("meu segredo é azul", "guardado"); Assert.Equal("Use HAVING.", await Speech(mind, "como acho valores repetidos em SQL"));
+        mind.Remember("meu segredo é azul", "guardado"); Assert.Equal("Use HAVING.", await Speech(mind, "como é que eu acho os valores repetidos de uma tabela em SQL"));
         var (to, auth, body) = Assert.Single(web.Sent); Assert.Equal("api.groq.com", to.Host); Assert.StartsWith("Bearer " + Key, auth);
         Assert.DoesNotContain("azul", body); Assert.DoesNotContain("volume.set", body); Assert.DoesNotContain("maxLength", body); Assert.DoesNotContain(Key, body); Assert.True(body.Length < 9000, "o limite por minuto é pequeno");
     }
@@ -111,6 +111,13 @@ public class SwitchboardTests
     public async Task PrivateThingsNeverLeave(string said)
     {
         var web = new Web(_ => Said("não")); await Speech(Mind(Board(web, new(), null, P("aa")), memory: _ => "- a mãe faz aniversário em maio"), said); Assert.Empty(web.Sent);
+    }
+
+    [Fact]
+    public async Task ShortFollowUpsStayWithTheConversation()
+    {
+        var web = new Web(_ => Said("Do Groq.")); var mind = Mind(Board(web, new(), null, P("aa"))); mind.Remember("a festa vai ter quarenta pessoas e cada uma come trezentos gramas", "Anotado."); Assert.Equal("Resposta daqui.", await Speech(mind, "quantos quilos eu compro")); Assert.Empty(web.Sent);
+        await Speech(mind, "me explica qual é a diferença entre o protocolo tcp e o protocolo udp"); Assert.Single(web.Sent);
     }
 
     [Fact] public void WithoutAKeyNothingChanges() => Assert.False(new Switchboard(new(), (_, _) => null, new Clock(), _ => { }).Ready);

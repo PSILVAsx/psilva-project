@@ -173,6 +173,7 @@ flowchart LR
 - **O que vai:** o texto da pergunta e a ficha do assunto. **O que nunca vai:** som do microfone, conversa anterior, memória, arquivos, tela, e-mails, agenda e a lista de ações.
 - **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: não diga segredo em uma pergunta.
 - **O que cada um faz com os dados:** a janela mostra antes de ligar. O [Google pode usar perguntas do plano gratuito e mostrá-las a revisores](https://ai.google.dev/gemini-api/terms); o Groq [não guarda por padrão](https://console.groq.com/docs/your-data).
+- **Quanto ajuda:** na nona prova inédita, lida resposta por resposta, 29 de 31 com o Groq e 25 de 31 só com o cérebro local. Erros com o Groq: o domingo pago em dobro e uma pergunta curta que saiu sem o assunto da conversa; por isso, frase curta no meio de uma conversa agora fica aqui.
 - **Só fala:** a resposta de fora não consegue pedir ação nenhuma. As chaves ficam no cofre do Windows e nunca aparecem no registro.
 
 ## Segurança

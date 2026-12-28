@@ -171,7 +171,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private bool Far(string said)
     {
         if (outside is not { Ready: true } || Switchboard.Private(said) || RefersBack(said) || Continues(said) || Follows().IsMatch(said) || MustLook(said, Usable()) || Switchboard.About(said, knowledge?.Invoke(said) ?? "")) return false;
-        lock (_gate) return _document is not { } doc || clock.GetUtcNow() - doc.At >= Forget;
+        // Frase curta no meio de uma conversa costuma depender dela: "quantos quilos eu compro" saiu sem a festa e voltou sem resposta.
+        lock (_gate) return (_document is not { } doc || clock.GetUtcNow() - doc.At >= Forget) && !(_talk.Count > 0 && clock.GetUtcNow() - _talk[^1].At < Chat && said.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 10);
     }
     private async Task<Thought?> FarAsync(Utterance heard, IReadOnlyList<ToolDefinition> usable, SpeechFlow flow)
     {
