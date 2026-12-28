@@ -9,7 +9,7 @@ public sealed class SumsTests
     {
         var full = Sums.Named("""{"tool":"sums","asked":"total em reais","facts":[["3","camisas"],["45","reais cada"]],"relation":"some e desconte","sums":[["cheio","preço das três","3 * 45"],["total","com desconto","cheio * 0.9"]]}""");
         Assert.Contains("121.5", Sums.Solve(full)); Assert.Equal("121,5", Sums.Figure(Sums.Solve(full))); Assert.Equal("", Sums.Doubt(full)); Assert.Equal("quebrado", Sums.Named("quebrado"));
-        Assert.Contains("[a-z] [a-z_]{0,15}", Grammar.From(Sums.Schema));
+        Assert.Contains("[a-z] [a-z_]{0,31}", Grammar.From(Sums.Schema));
     }
 
     [Fact]
@@ -117,4 +117,11 @@ public sealed class SumsTests
     [Theory, InlineData("1000 * (1 + (1/100)^12)", true), InlineData("1 + 0.01 ^ 12", true), InlineData("1000 * (1 + 1/100) ^ 12", false), InlineData("1000 * (1 + 0.01) ^ 12", false)]
     public void TheParenthesisHoldsTheWholeRate(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Money(expression)).Contains("eleva só a taxa", StringComparison.Ordinal));
     [Fact] public void RoundsDownToo() => Assert.Contains("= 62", Sums.Solve(Money("floor(2^(32-26)-1.5)")));
+
+    [Fact] public void AStepWrittenAnotherWayIsNotForgotten() => Assert.DoesNotContain("nenhum passo seguinte", Sums.Doubt(Sum(("nao", "1 - 1/6"), ("nenhum", "(1 - 1/6)^4"), ("chance", "1 - (5/6)^4"))));
+    private static string Trip(string there, string back) => $$"""{"tool":"sums","asked":"velocidade média de ida e volta","facts":[{"number":"60 km/h","means":"velocidade na ida"},{"number":"40 km/h","means":"velocidade na volta"}],"relation":"distância total dividida pelo tempo total","sums":[{"name":"ida","what":"tempo da ida","expression":"{{there}}"},{"name":"volta","what":"tempo da volta","expression":"{{back}}"},{"name":"media","what":"velocidade média","expression":"2 / (ida + volta)"}]}""";
+    [Theory, InlineData("60 / 1000 / 60", "40 / 1000 / 60", true), InlineData("1 / 60", "1 / 40", false)]
+    public void AnAverageStaysBetweenItsParts(string there, string back, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Trip(there, back)).Contains("entre a menor e a maior", StringComparison.Ordinal));
+    [Theory, InlineData("caixas de um metro e meio quadrado", "um metro e meio quadrado = 1.5 metro quadrados de área"), InlineData("custa dois milhões e meio", "dois milhões e meio = 2500000"), InlineData("um cano de três metros e meio", "três metros e meio = 3.5 metros")]
+    public void AHalfBelongsToTheNumber(string text, string want) => Assert.Contains(want, Said.Reminder(text));
 }

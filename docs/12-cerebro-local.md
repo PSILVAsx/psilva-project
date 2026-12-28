@@ -141,6 +141,21 @@ O que mudou:
 - **Não relê as instruções.** A lista de ações e as regras são sempre as mesmas. Depois da primeira leitura, ficam prontas em um arquivo de cerca de 200 MB na pasta do motor. Ele só contém as instruções, nada do que você disse, e é apagado por "apaga o cérebro".
 - **Escreve sem enfeite.** Quebras de linha e recuos do formato custavam tempo. O espaço depois dos dois-pontos ficou: sem ele, o modelo errou 3 de 10.
 
+- **Conta em formato curto.** Cada passo é uma linha de textos em ordem fixa, sem repetir o nome dos campos.
+- **Avisa antes de pensar.** Quando a pergunta pede raciocínio, ela diz primeiro o que vai fazer ("Vou calcular o valor com o desconto") e pensa enquanto fala.
+
+Medido em 28/12/2026 com o `IQ4_XS` de 5 GB, ainda em avaliação, na mesma máquina sem placa, até a primeira fala:
+
+| Pergunta | Antes | Agora | Na placa (estimado) |
+|---|---|---|---|
+| Explicar o que é inflação | 145 s | 16 s | 1,1 s |
+| Avisar o chefe do atraso | 148 s | 13 s | 0,8 s |
+| Três camisas com desconto | 113 s | 19 s | 1,1 s |
+| Domingo trabalhado | 72 s | 15 s | 0,9 s |
+| Computadores numa rede /26 | 82 s | 13 s | 3,7 s |
+
+Nas quatro últimas linhas, a primeira fala é o aviso; a resposta vem depois. A estimativa supõe 1.500 símbolos lidos e 50 escritos por segundo, e falta medir na RTX 3070. O acerto não caiu: contas 21 de 24, como antes; escolha de ação 16 de 16; nona prova, 26 de 31 (antes 25).
+
 ## Provedores da internet, opcionais
 
 Desligados até você cadastrar uma chave. O cérebro local continua ouvindo, decidindo e agindo; só a pergunta difícil vai para um modelo maior. A administração fica no ícone perto do relógio, em **Provedores de IA...**, ou por voz: "abre os provedores", "como estão os provedores".

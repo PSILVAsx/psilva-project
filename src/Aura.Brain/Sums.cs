@@ -29,7 +29,8 @@ internal static partial class Sums
     // Uma linha de textos na ordem combinada: repetir "name", "what" e "expression" em cada passo era quase metade do que ela escrevia antes de poder falar.
     private static JsonObject Row(params int[] letters) => new() { ["type"] = "array", ["prefixItems"] = new JsonArray([.. letters.Select(n => (JsonNode)new JsonObject { ["type"] = "string", ["maxLength"] = n })]) };
 
-    private static JsonObject StepRow() { var row = Row(16, 80, 120); row["prefixItems"]![0]!["word"] = true; return row; }
+    // Com 16 letras o nome era cortado no meio ("nenhum_seis_quat") e as linhas seguintes saíam sem descrição e sem conta.
+    private static JsonObject StepRow() { var row = Row(32, 80, 120); row["prefixItems"]![0]!["word"] = true; return row; }
 
     /// <summary>Devolve os nomes às linhas curtas que o cérebro escreveu.</summary>
     internal static string Named(string text)
@@ -75,10 +76,15 @@ internal static partial class Sums
             var joined = string.Join(" ; ", steps.Select(s => s.Expression)); if ((Up().IsMatch(joined) && Down().IsMatch(joined) || steps.Any(s => Up().Count(s.Expression) > 1)) && Bits().IsMatch(text)) wrong.Add("a conversão por 8 entrou duas vezes: um byte são 8 bits, e só um dos lados se converte");
             if (steps.Select(s => Uneven().Match(Word().Replace(s.Expression, m => steps.FirstOrDefault(o => o.Name.Equals(m.Value, StringComparison.OrdinalIgnoreCase)) is { Name: not null } o ? o.Value.ToString("0.######", CultureInfo.InvariantCulture) : m.Value))).FirstOrDefault(m => m.Success) is { } apart) wrong.Add($"\"{apart.Value}\" junta números de tamanhos muito diferentes: um \"mil\" dito uma vez costuma valer para os outros valores da frase");
             if (steps.Any(s => Bare().IsMatch(Word().Replace(s.Expression, m => steps.FirstOrDefault(o => o.Name.Equals(m.Value, StringComparison.OrdinalIgnoreCase)) is { Name: not null } o ? o.Value.ToString("0.######", CultureInfo.InvariantCulture) : m.Value)))) wrong.Add("\"1 + taxa ^ n\" eleva só a taxa: em juros sobre juros o parêntese abraça a soma, (1 + taxa) ^ n");
+            if (root.TryGetProperty("asked", out var goal) && Average().IsMatch(goal.GetString() ?? "") && steps.Count > 0 && root.TryGetProperty("facts", out var facts))
+            {
+                var speeds = facts.EnumerateArray().Select(f => f.GetProperty("number").GetString() + " " + f.GetProperty("means").GetString()).Where(f => Speed().IsMatch(f)).SelectMany(f => Figures(f).Take(1)).ToArray();
+                if (speeds.Length > 1 && (steps[^1].Value < speeds.Min() || steps[^1].Value > speeds.Max())) wrong.Insert(0, $"deu {steps[^1].Value.ToString("0.##", CultureInfo.InvariantCulture)}, e uma velocidade média fica sempre entre a menor e a maior: tempo é distância dividida pela velocidade");
+            }
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
             {
                 if (!Operator().IsMatch(s.Expression)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
-                if (after.Any(e => Word().Matches(e).Any(w => w.Value.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) || Tight(e).Contains(Tight(s.Expression), StringComparison.Ordinal) || Number().Matches(e).Any(m => m.Value == s.Value.ToString("0.######", CultureInfo.InvariantCulture)))) continue;
+                if (after.Any(e => Word().Matches(e).Any(w => w.Value.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) || Tight(e).Contains(Tight(s.Expression), StringComparison.Ordinal) || Inside(e, s.Value) || Number().Matches(e).Any(m => m.Value == s.Value.ToString("0.######", CultureInfo.InvariantCulture)))) continue;
                 var own = Number().Matches(s.Expression).Select(m => m.Value).ToHashSet(); // "32 - 26 = 6" e, no passo seguinte, "2 ^ 8": o 8 não veio do pedido, da regra nem de passo nenhum.
                 var known = Figures(Listed().Match(text) is { Success: true } list ? text[..list.Index] : text); var told = known.Count > 0; foreach (var o in steps) known.Add(o.Value);
                 var stray = told && after.Any(e => Number().Matches(e).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).Any(n => n > 2 && !known.Contains(n)));
@@ -88,6 +94,24 @@ internal static partial class Sums
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    /// <summary>O valor do passo está dentro da conta, escrito de outro jeito: "1 - (5/6)^4" usa "(1 - 1/6)^4". Avisar aí fez trocar uma conta certa por uma errada.</summary>
+    private static bool Inside(string expression, decimal value)
+    {
+        foreach (var signs in (string[])["+-", "*/"])
+        {
+            var depth = 0; var from = 0; var parts = new List<string>();
+            for (var i = 0; i < expression.Length; i++)
+            {
+                if (expression[i] == '(') depth++; else if (expression[i] == ')') depth--;
+                else if (depth == 0 && signs.Contains(expression[i], StringComparison.Ordinal)) { parts.Add(expression[from..i]); from = i + 1; }
+            }
+            parts.Add(expression[from..]);
+            if (parts.Count > 1 && parts.Any(p => Operator().IsMatch(p) && Calculator.Solve(p) is { } v && Math.Abs(v - value) < 0.0000001m)) return true;
+        }
+        return false;
+    }
+    [GeneratedRegex(@"\bvelocidade média\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Average();
+    [GeneratedRegex(@"km/h|\b(?:quilômetros )?por hora\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Speed();
     [GeneratedRegex(@"(?<![\d.])1 *\+ *(?:0?\.\d+|\( *\d+(?:\.\d+)? */ *100 *\)|\( *0?\.\d+ *\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Bare();
     [GeneratedRegex(@"%|\b(?:por cento|percentual|porcentagem|percent)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Rated();
     [GeneratedRegex("\"sums\"\\s*:\\s*\\[", RegexOptions.CultureInvariant)] private static partial Regex Listed();

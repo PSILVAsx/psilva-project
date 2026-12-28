@@ -50,9 +50,15 @@ internal static partial class Said
     {
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
-        string[] all = [.. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos")];
+        var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos")];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
+
+    /// <summary>"Um metro e meio quadrado" é 1,5 m² de área, e não um quadrado de 1,5 m de lado; "dois milhões e meio" são 2.500.000.</summary>
+    private static string Half((string Words, decimal Value, string Unit, bool Area) h) => h.Unit.StartsWith("milh", StringComparison.Ordinal) ? $"{h.Words} = {((h.Value > 999_999 ? h.Value / 1_000_000 : h.Value) + 0.5m) * 1_000_000:0}"
+        : $"{h.Words} = {(h.Value + 0.5m).ToString("0.#", CultureInfo.InvariantCulture)} {h.Unit}{(h.Area ? " quadrados de área, já prontos: não eleve ao quadrado" : "")}";
+    [GeneratedRegex(@"\b([\p{L}]+(?: e (?:uma|um|duas|dois|três|quatro|cinco|seis|sete|oito|nove))?) (metros?|quilômetros?|centímetros?|quilos?|litros?|anos?|gigas?|milhão|milhões) e mei[oa]( quadrad[oa]s?)?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Halves();
 
     /// <summary>Arquivo se mede em byte e internet em bit: a conversão era feita duas vezes, ou nenhuma, e 27 minutos viravam 3 horas. Aqui o arquivo já vai na unidade da internet.</summary>
     private static IEnumerable<string> Sizes(string text)
