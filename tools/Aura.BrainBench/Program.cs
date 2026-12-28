@@ -76,7 +76,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 (string Said, string Want)[] care =
 [
     ("meu PC está cheio de porcaria, dá um jeito nisso", "system.optimize|system.cleanup"), ("acho que peguei um vírus", "system.security|system.scan"), ("tem coisa aqui que eu instalei e nunca mais abri", "programs.review"), ("não quero mais o Discord nesse computador", "programs.uninstall"), ("joga fora o que está na lixeira", "system.emptyBin"),
-    ("será que tem algum programa espião rodando", "system.security|system.scan"), ("me atualiza do que rolou no Brasil hoje", "news.today"), ("saiu alguma coisa nova sobre inteligência artificial", "news.today"), ("apaga minhas fotos antigas", "answer|files.find"), ("limpa o backlog do projeto", "answer|think"),
+    ("quero que você sempre me traga novidade de investimentos, política, Canadá e vistos", "news.follow"), ("o que tem de novo nos assuntos que eu acompanho", "news.today"), ("será que tem algum programa espião rodando", "system.security|system.scan"), ("me atualiza do que rolou no Brasil hoje", "news.today"), ("saiu alguma coisa nova sobre inteligência artificial", "news.today"), ("apaga minhas fotos antigas", "answer|files.find"), ("limpa o backlog do projeto", "answer|think"),
 ];
 // Trello e Jira, do jeito que se fala no dia a dia de projeto.
 (string Said, string Want)[] work =

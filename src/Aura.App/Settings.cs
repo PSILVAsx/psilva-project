@@ -21,6 +21,8 @@ public sealed record Settings
     public Aura.Core.Work.WorkPlace? Board { get; init; }
     /// <summary>Avisar sozinha de calor, memória, disco ou erro grave. "Para de vigiar o computador" desliga e guarda aqui.</summary>
     public bool GuardPc { get; init; } = true;
+    /// <summary>Assuntos de notícia que a pessoa pediu para acompanhar.</summary>
+    public string[] NewsTopics { get; init; } = [];
     public int VoiceThreads { get; init; } = 4;
     /// <summary>Como ela chama você na saudação. Vazio: não usa nome.</summary>
     public string UserName { get; init; } = "";

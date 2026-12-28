@@ -78,4 +78,22 @@ public sealed class NewsTests
     [InlineData("o que está acontecendo no mundo", "news.today", "mundo")] [InlineData("what's the latest news", "news.today", null)] [InlineData("mais notícias", "news.next", null)] [InlineData("fala mais da segunda", "news.more", "segunda")] [InlineData("conta mais sobre a notícia do Banco Central", "news.more", "banco central")]
     [InlineData("abre a notícia", "news.open", null)] [InlineData("abre a terceira notícia", "news.open", "terceira")] [InlineData("fecha as notícias", "ui.remove", "news")] [InlineData("tenho uma notícia ruim para dar ao cliente", null, null)] [InlineData("como dar uma notícia ruim", null, null)] [InlineData("notícias do projeto", null, null)] [InlineData("me lembra de ver as notícias às oito", "reminder.add", null)]
     public void UnderstandsOnlyClearRequests(string said, string? tool, string? value) { var c = new IntentRouter().Interpret(said, "pt"); Assert.Equal(tool, c?.Tool); if (value is not null) Assert.Equal(value, IntentRouter.Normalize((string)c!.Arguments.Values.First())); else Assert.True(c is null || c.Arguments.Count == 0); }
+
+    [Fact]
+    public async Task FollowsTheTopicsThatWereAsked()
+    {
+        IReadOnlyList<string> kept = []; var tools = new NewsTools(_web, _opener, _choices, _clock, () => kept, v => kept = v).Create().ToArray();
+        Task<ToolResult> Do(string tool, params (string, string)[] with) => tools.First(t => t.Definition.Name == tool).ExecuteAsync(new("pt", with.ToDictionary(w => w.Item1, w => (object)w.Item2)), default);
+        Assert.False((await Do("news.today", ("topic", "meus"))).Ok); Assert.Empty(_web.Asked);
+        Assert.Contains("política, trabalho, Canadá e vistos", (await Do("news.follow", ("topics", "política, trabalho, o Canadá e vistos"), ("mode", "add"))).Speech); await Do("news.follow", ("topics", "Politica"), ("mode", "add")); Assert.Equal(4, kept.Count);
+        _web.Xml[Sites.G1] = Feed(Item("Senado vota projeto na quarta"), Item("Câmara instala comissão especial")); _web.Xml[Sites.Search] = Feed(Item("Emprego cresce em dezembro - Valor", by: "Valor"), Item("Ottawa muda regra de entrada - CBC", by: "CBC"));
+        var r = await Do("news.today", ("topic", "meus")); Assert.StartsWith("Política: Senado vota projeto na quarta. Trabalho: Emprego cresce em dezembro. Canadá: Ottawa muda regra de entrada. Fonte", r.Speech); Assert.EndsWith("Nada recente sobre vistos.", r.Speech);
+        Assert.Contains(_web.Asked, a => a.Contains("g1/politica", StringComparison.Ordinal)); Assert.Contains(_web.Asked, a => a.Contains("q=visto%20imigra", StringComparison.Ordinal)); Assert.StartsWith("Política, ", Assert.IsType<RowsBlock>(r.Panel!.Blocks.Single()).Items[0].Detail);
+        Assert.Contains("Ottawa", (await Do("news.more", ("which", "terceira"))).Speech);
+        Assert.False((await Do("news.follow", ("topics", "futebol"), ("mode", "remove"))).Ok); await Do("news.follow", ("topics", "vistos e trabalho"), ("mode", "remove")); Assert.Equal(["política", "Canadá"], kept);
+        Assert.False((await Do("news.follow", ("topics", "arte, moda, carros, filmes, jogos, livros, vinhos"), ("mode", "add"))).Ok); Assert.Equal(2, kept.Count);
+    }
+
+    [Theory, InlineData("notícias dos meus assuntos", "news.today", "meus"), InlineData("me mostra as notícias dos meus interesses hoje", "news.today", "meus"), InlineData("acompanha as notícias do Canadá", "news.follow", "canada"), InlineData("acompanha notícias de política e trabalho", "news.follow", "politica e trabalho"), InlineData("para de acompanhar notícias de política", "news.follow", "politica"), InlineData("acompanha notícias de investimentos, política e Canadá", null, null)]
+    public void KnowsTheFollowedTopics(string said, string? tool, string? value) { var c = new IntentRouter().Interpret(said, "pt"); Assert.Equal(tool, c?.Tool); if (value is not null) Assert.Equal(value, IntentRouter.Normalize((string)c!.Arguments.Values.First())); }
 }

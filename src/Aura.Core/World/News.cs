@@ -80,32 +80,47 @@ public static partial class Rss
 }
 
 /// <summary>As notícias do dia, por voz: três manchetes faladas, o resto na tela, e detalhes só do que a pessoa quiser.</summary>
-public sealed class NewsTools(IFeeds web, IOpener opener, Choices choices, TimeProvider clock)
+/// <param name="followed">Os assuntos que a pessoa pediu para acompanhar. Só entram quando ela pede.</param>
+public sealed partial class NewsTools(IFeeds web, IOpener opener, Choices choices, TimeProvider clock, Func<IReadOnlyList<string>>? followed = null, Action<IReadOnlyList<string>>? keep = null)
 {
-    private const int Spoken = 3, Shown = 6; private static readonly TimeSpan Keep = TimeSpan.FromMinutes(30), Each = TimeSpan.FromSeconds(7);
+    private const int Spoken = 3, Shown = 6; internal const int MostTopics = 8; private static readonly TimeSpan Keep = TimeSpan.FromMinutes(30), Each = TimeSpan.FromSeconds(7);
     private sealed record Feed(string Name, string Host, string Path);
-    private IReadOnlyList<Story> _all = []; private int _from; private int _focus; private DateTimeOffset _at; private string _title = "";
+    private IReadOnlyList<Story> _all = []; private int _from; private int _focus; private DateTimeOffset _at; private string _title = ""; private IReadOnlyDictionary<Story, string> _about = new Dictionary<Story, string>();
     private IReadOnlyList<Story> Current => clock.GetUtcNow() - _at < Keep ? _all : [];
 
     private static readonly (string Id, string Pt, string En, string Pattern)[] Sections =
     [
-        ("politica", "política", "politics", "politica|eleicoes|governo|politics"), ("economia", "economia", "business", "economia|negocios|mercado|financas|business|economy"), ("mundo", "mundo", "world", "mundo|internacional|internacionais|exterior|world"),
+        ("politica", "política", "politics", "politica|eleicoes|governo|politics"), ("economia", "economia", "business", "economia|negocios|mercado|financas|investimentos?|business|economy"), ("mundo", "mundo", "world", "mundo|internacional|internacionais|exterior|world"),
         ("tecnologia", "tecnologia", "technology", "tecnologia|tech|technology"), ("ciencia", "ciência", "science", "ciencia|science"), ("saude", "saúde", "health", "saude|health"),
     ];
 
     public IEnumerable<ITool> Create()
     {
         yield return new DelegateTool(new("news.today", "ler as notícias de hoje, gerais ou sobre um assunto", Risk.Network)
-        { Hosts = Sites.News, Parameters = [new("topic", "assunto que a pessoa citou, como economia, futebol ou o nome de uma empresa; vazio para as principais") { MaxLength = 80 }], Timeout = TimeSpan.FromSeconds(30) }, async (c, ct) =>
+        { Hosts = Sites.News, Parameters = [new("topic", "assunto que a pessoa citou, como economia, futebol ou o nome de uma empresa; vários vão separados por vírgula; meus, para os que a pessoa acompanha; vazio para as principais") { MaxLength = 160 }], Timeout = TimeSpan.FromSeconds(30) }, async (c, ct) =>
         {
+            if (c.Text("topic") is { } wanted && Several(wanted) is { } many) return many.Count == 0 ? new(false, c.Say("Você ainda não me pediu para acompanhar nenhum assunto. Diga, por exemplo: acompanha notícias de política e do Canadá.", "You haven't asked me to follow any topic yet. Say, for example: follow news about politics and Canada.")) : await RoundAsync(c, many, ct);
             var topic = Subject(c.Text("topic")); var section = Sections.FirstOrDefault(s => topic is not null && Regex.IsMatch(topic, $"^(?:{s.Pattern})$")).Id;
             var feeds = Feeds(c.Language, topic is null ? "" : section, c.Text("topic")); var read = await Task.WhenAll(feeds.Select(f => ReadAsync(f, ct)));
             if (read.All(r => r is null)) return new(false, c.Say("Os sites de notícias não responderam. Confira a conexão e tente de novo daqui a pouco.", "The news sites didn't respond. Check the connection and try again shortly."));
             var stories = Rss.Merge(read.OfType<IReadOnlyList<Story>>(), clock.GetUtcNow(), topic is null || section is not null ? TimeSpan.FromHours(36) : TimeSpan.FromDays(7));
             if (stories.Count == 0) return new(false, topic is null ? c.Say("Não veio nenhuma notícia recente.", "No recent news came in.") : c.Say($"Não achei notícia recente sobre {c.Text("topic")}.", $"I found no recent news about {c.Text("topic")}."));
-            _all = stories; _at = clock.GetUtcNow(); _from = 0; _focus = 0;
+            _about = new Dictionary<Story, string>(); _all = stories; _at = clock.GetUtcNow(); _from = 0; _focus = 0;
             _title = topic is null ? c.Say("Notícias", "News") : c.Say("Notícias: ", "News: ") + (Sections.FirstOrDefault(s => s.Id == section) is { Id: not null } known ? c.Say(known.Pt, known.En) : c.Text("topic"));
             return Page(c, topic is null ? c.Say("As principais de agora. ", "Top stories right now. ") : "");
+        });
+
+        yield return new DelegateTool(new("news.follow", "guardar ou tirar assuntos de notícia que a pessoa quer acompanhar sempre", Risk.Reversible)
+        { Parameters = [new("topics", "os assuntos, separados por vírgula") { Required = true, MaxLength = 200 }, new("mode", "add para acompanhar, remove para parar") { Allowed = ["add", "remove"] }] }, c =>
+        {
+            var now = followed?.Invoke() ?? []; var said = Split(c.Text("topics") ?? ""); if (said.Length == 0) return new(false, c.Say("Qual assunto?", "Which topic?")) { AskMind = c.Heard };
+            if (c.Text("mode") == "remove")
+            {
+                var left = now.Where(t => !said.Any(s => Key(s) == Key(t))).ToArray(); if (left.Length == now.Count) return new(false, c.Say($"Eu não estava acompanhando {Join(said, " e ")}.", $"I wasn't following {Join(said, " and ")}."));
+                keep?.Invoke(left); return new(true, left.Length == 0 ? c.Say("Parei. Não acompanho mais nenhum assunto.", "Done. I'm not following any topic now.") : c.Say($"Parei. Continuo com {Join(left, " e ")}.", $"Done. I'm still following {Join(left, " and ")}."));
+            }
+            var all = now.Concat(said).DistinctBy(Key).ToArray(); if (all.Length > MostTopics) return new(false, c.Say($"Acompanho até {MostTopics} assuntos. Diga um para eu tirar antes.", $"I follow up to {MostTopics} topics. Tell me one to drop first."));
+            keep?.Invoke(all); return new(true, c.Say($"Certo, acompanho {Join(all, " e ")}. Quando quiser, diga: notícias dos meus assuntos.", $"All right, I follow {Join(all, " and ")}. Whenever you like, say: news on my topics."));
         });
 
         yield return new DelegateTool(new("news.next", "ler as próximas manchetes da lista", Risk.ReadOnly), c =>
@@ -126,11 +141,40 @@ public sealed class NewsTools(IFeeds web, IOpener opener, Choices choices, TimeP
             Current.Count == 0 ? Nothing(c) : Find(c.Text("which")) is { } at ? Open(c, _all[at]) : Nothing(c));
     }
 
+    /// <summary>Uma manchete de cada assunto, e depois a segunda de cada um: ninguém fica de fora porque outro teve mais notícia.</summary>
+    private async Task<ToolResult> RoundAsync(ToolContext c, IReadOnlyList<string> topics, CancellationToken cancellation)
+    {
+        var found = await Task.WhenAll(topics.Select(async t =>
+        {
+            var clean = Subject(t) ?? ""; var section = Sections.FirstOrDefault(s => Regex.IsMatch(clean, $"^(?:{s.Pattern})$")).Id; var read = await Task.WhenAll(Feeds(c.Language, section, t).Select(f => ReadAsync(f, cancellation)));
+            return (Down: read.All(r => r is null), Stories: Rss.Merge(read.OfType<IReadOnlyList<Story>>(), clock.GetUtcNow(), section is null ? TimeSpan.FromDays(7) : TimeSpan.FromHours(36)));
+        }));
+        if (found.All(f => f.Down)) return new(false, c.Say("Os sites de notícias não responderam. Confira a conexão e tente de novo daqui a pouco.", "The news sites didn't respond. Check the connection and try again shortly."));
+        var all = new List<Story>(); var about = new Dictionary<Story, string>(ReferenceEqualityComparer.Instance); var titles = new HashSet<string>(StringComparer.Ordinal);
+        for (var turn = 0; turn < Shown; turn++)
+            foreach (var (stories, topic) in found.Zip(topics, (f, t) => (f.Stories, t)))
+                if (stories.Where(s => !titles.Contains(IntentRouter.Normalize(s.Title))).FirstOrDefault() is { } next && about.Values.Count(v => v == topic) == turn) { titles.Add(IntentRouter.Normalize(next.Title)); all.Add(next); about[next] = topic; }
+        if (all.Count == 0) return new(false, c.Say("Não veio notícia recente de nenhum desses assuntos.", "No recent news came in on any of those topics."));
+        _all = all; _about = about; _at = clock.GetUtcNow(); _from = 0; _focus = 0; _title = c.Say("Notícias dos seus assuntos", "News on your topics");
+        var quiet = topics.Where(t => !about.ContainsValue(t)).ToArray(); var page = Page(c, "");
+        return quiet.Length == 0 ? page : page with { Speech = page.Speech + c.Say($" Nada recente sobre {Join(quiet, " e ")}.", $" Nothing recent about {Join(quiet, " and ")}.") };
+    }
+
+    /// <returns>Nulo se é um assunto só; vazio se pediu os dela e ainda não há nenhum.</returns>
+    private IReadOnlyList<string>? Several(string topic) => Mine().IsMatch(IntentRouter.Normalize(topic)) ? followed?.Invoke() ?? [] : topic.Contains(',', StringComparison.Ordinal) && Split(topic) is { Length: > 1 } many ? [.. many.Take(MostTopics)] : null;
+    internal static string[] Split(string text) => [.. Between().Split(text).Select(t => Rss.Plain(Article().Replace(t.Trim().TrimEnd('.', '!', '?'), ""), 40)).Where(t => t.Length > 1).DistinctBy(Key).Take(MostTopics)];
+    [GeneratedRegex(@"^\s*(?:vistos?|visas?)\s*$", RegexOptions.IgnoreCase)] private static partial Regex Visa();
+    private static string Key(string t) => IntentRouter.Normalize(t);
+    private static string Lead(string t) => char.ToUpper(t[0], CultureInfo.InvariantCulture) + t[1..];
+    [GeneratedRegex(@"^(?:(?:dos|de|os|as|sobre|on|about) )?(?:meus?|minhas?|my)(?: (?:assuntos?|temas?|interesses|topicos|topics?|interests))?$")] private static partial Regex Mine();
+    [GeneratedRegex(@"\s*[,;]\s*(?:e\s+|and\s+)?|\s+(?:e|and)\s+", RegexOptions.IgnoreCase)] private static partial Regex Between();
+    [GeneratedRegex(@"^(?:(?:de|do|da|dos|das|sobre|a|o|as|os|the|about|on|notícias?|news)\s+)+", RegexOptions.IgnoreCase)] private static partial Regex Article();
+
     private ToolResult Page(ToolContext c, string opening)
     {
-        var page = _all.Skip(_from).Take(Shown).ToArray(); Offer(); var names = page.Take(Spoken).SelectMany(s => s.Sources).Distinct().Take(4).ToArray();
-        return new(true, opening + string.Join(" ", page.Take(Spoken).Select(s => End(s.Title))) + c.Say($" Fonte: {Join(names, " e ")}.", $" Source: {Join(names, " and ")}.") + (page.Length > Spoken ? c.Say(" As outras estão na tela.", " The others are on screen.") : ""))
-        { Panel = new("news", _title, [new RowsBlock([.. page.Select((s, i) => new Row($"{i + 1}. {s.Title}", Detail: string.Join(", ", s.Sources.Take(3)) + (Ago(c, s) is { Length: > 0 } ago ? ", " + ago : "")))])]) { Updated = clock.GetLocalNow().ToString("HH:mm", Lang.Culture(c.Language)) } };
+        var page = _all.Skip(_from).Take(Shown).ToArray(); Offer(); var loud = _about.Count > 0 && _from == 0 ? Math.Min(Shown, _about.Values.Distinct().Count()) : Spoken; var names = page.Take(loud).SelectMany(s => s.Sources).Distinct().Take(4).ToArray();
+        return new(true, opening + string.Join(" ", page.Take(loud).Select(s => (_about.TryGetValue(s, out var on) ? Lead(on) + ": " : "") + End(s.Title))) + c.Say($" Fonte: {Join(names, " e ")}.", $" Source: {Join(names, " and ")}.") + (page.Length > loud ? c.Say(" As outras estão na tela.", " The others are on screen.") : ""))
+        { Panel = new("news", _title, [new RowsBlock([.. page.Select((s, i) => new Row($"{i + 1}. {s.Title}", Detail: (_about.TryGetValue(s, out var on) ? Lead(on) + ", " : "") + string.Join(", ", s.Sources.Take(3)) + (Ago(c, s) is { Length: > 0 } ago ? ", " + ago : "")))])]) { Updated = clock.GetLocalNow().ToString("HH:mm", Lang.Culture(c.Language)) } };
     }
 
     // "Abre a segunda" e "abre essa" valem também para as notícias.
@@ -161,6 +205,7 @@ public sealed class NewsTools(IFeeds web, IOpener opener, Choices choices, TimeP
     private static Feed[] Feeds(string language, string? section, string? topic)
     {
         var english = language == Lang.English; var region = english ? "hl=en-US&gl=US&ceid=US:en" : "hl=pt-BR&gl=BR&ceid=BR:pt-419";
+        if (section is null && Visa().IsMatch(topic!)) topic = english ? "visa immigration" : "visto imigração"; // "vistos" sozinho traz também o verbo ver
         if (section is null) return [new("Google Notícias", Sites.Search, $"/rss/search?q={Uri.EscapeDataString(topic!.Trim() + " when:7d")}&{region}")];
         if (english) return [new("BBC News", Sites.Bbc, "/news" + section switch { "politica" => "/politics", "economia" => "/business", "mundo" => "/world", "tecnologia" => "/technology", "ciencia" => "/science_and_environment", "saude" => "/health", _ => "" } + "/rss.xml"), new("Google News", Sites.Search, Top())];
         Feed google = new("Google Notícias", Sites.Search, Top());

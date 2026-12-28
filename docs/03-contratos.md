@@ -49,6 +49,7 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `settings.open` | Abre uma página das Configurações | Reversível |
 | `programs.install` | Instala pelo WinGet | **Sensível** |
 | `news.today`, `next`, `more` | Notícias, só leitura | Internet |
+| `news.follow` | Guarda ou tira assuntos que você acompanha, só a pedido | Reversível |
 | `news.open` | Abre a notícia no navegador, só sites da lista | Reversível |
 | `programs.review`, `system.security` | Programas parados, suspeitos e antivírus | Só leitura |
 | `system.scan` | Verificação rápida do Windows Defender | Reversível |

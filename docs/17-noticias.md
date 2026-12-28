@@ -8,6 +8,10 @@ Três manchetes por voz, até seis na tela, com a fonte e há quanto tempo saiu.
 |---|---|
 | "Notícias do dia" | Lê as principais de agora |
 | "Notícias de tecnologia", "saiu algo novo sobre inteligência artificial?" | Busca o assunto |
+| "Notícias de política, trabalho e Canadá" | Uma manchete de cada assunto |
+| "Acompanha notícias de investimentos, política, trabalho, Canadá e vistos" | Guarda os assuntos, até oito |
+| "Notícias dos meus assuntos" | Uma manchete de cada um, e as segundas na tela |
+| "Para de acompanhar notícias de política" | Tira da lista |
 | "Fala mais da segunda", "conta mais sobre a do Banco Central" | Lê o resumo daquela |
 | "Abre a notícia", "abre a terceira" | Abre no navegador |
 | "Mais notícias" | As próximas da lista |
@@ -36,4 +40,4 @@ A história publicada por mais de um veículo vem primeiro, e a repetida é cont
 - O texto que vem de fora é só lido. Nada nele vira ação.
 - Só abre endereços `https` dos sites da lista em `src/Aura.Core/World/Web.cs`.
 - O assunto que você busca vai para o Google Notícias, sem conta e sem identificação sua.
-- Nada fica guardado em disco.
+- As notícias não ficam guardadas em disco. Só os nomes dos assuntos que você pediu para acompanhar, nas preferências do programa.
