@@ -42,6 +42,13 @@ internal sealed class SpeechFlow : ISpeechFlow
         return from;
     }
 
+    /// <summary>O formato limita o tamanho da fala, e uma resposta longa parava no meio da frase: vai só até a última inteira. Tira também a chave que às vezes sobra no fim.</summary>
+    internal static string Whole(string speech)
+    {
+        var text = speech.TrimEnd(); if (text.Length > 2 && (text[^1] is '}' or ']') && (text[^2] is '.' or '!' or '?')) text = text[..^1];
+        return text.Length < 480 || text[^1] is '.' or '!' or '?' or '…' or '"' or ')' ? text : LastSentence(text, 0) is > 0 and var end ? text[..end] : text;
+    }
+
     /// <summary>O campo "speech" até onde já foi escrito, só quando a escolha foi responder.</summary>
     internal static (string Text, bool Closed) Speech(string json)
     {
@@ -51,7 +58,7 @@ internal sealed class SpeechFlow : ISpeechFlow
         var text = new StringBuilder();
         for (var i = at + 1; i < json.Length; i++)
         {
-            if (json[i] == '"') return (text.ToString(), true);
+            if (json[i] == '"') return (Whole(text.ToString()), true);
             if (json[i] != '\\') { text.Append(json[i]); continue; }
             if (++i >= json.Length) break;
             if (json[i] == 'u') { if (i + 4 >= json.Length || !ushort.TryParse(json.AsSpan(i + 1, 4), System.Globalization.NumberStyles.HexNumber, null, out var code)) break; text.Append((char)code); i += 4; }

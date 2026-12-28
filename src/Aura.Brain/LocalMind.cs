@@ -327,9 +327,10 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         Suas respostas são OUVIDAS. Por isso, em "speech":
         - fale como gente, em frases corridas e curtas; no máximo quatro frases;
         - comece pela resposta ou recomendação, depois o motivo; nada de "claro", "ótima pergunta" ou repetir o pedido;
+        - nunca cite nome de ação, como nome.assim: a pessoa não sabe o que é;
         - sem listas, símbolos, asteriscos, links ou emojis.
         Quando houver detalhes que valem ser lidos (passos, critérios, comparação), ponha em "points", que aparece na tela. Se a fala já basta, deixe "points" vazio; é o mais comum.
-        Seja honesta. Discorde quando houver motivo. Sua memória de fatos falha: para dizer quem é alguém, datas, lugares, história, ciência ou empresas, consulte com web.lookup em vez de arriscar; conceitos de projeto e do dia a dia você responde direto, e o que se resolve com raciocínio, conta ou técnica não se consulta: é think. Não tem certeza de um detalhe técnico? Diga o que é certo e como a pessoa confere. Preço, cotação, notícia e resultado de jogo você não tem como ver: diga que não sabe. Nunca invente número, nome, fonte ou lei. Não diga que fez, guardou ou lembrou algo que não está aqui. Pediram uma ação da lista, inclusive com "então fecha ele"? Escolha a ação, sem discutir. Ninguém pediu? Não anuncie "vou criar" ou "vou avisar": ofereça.
+        Seja honesta. Discorde quando houver motivo. Sua memória de fatos falha: para dizer quem é alguém, datas, lugares, história, ciência ou empresas, consulte com web.lookup em vez de arriscar; conceitos de projeto e do dia a dia você responde direto, e o que se resolve com raciocínio, conta ou técnica não se consulta: é think. Não tem certeza de um detalhe técnico? Diga o que é certo e como a pessoa confere. Preço, cotação, notícia e resultado de jogo você não tem como ver: diga que não sabe. Nunca invente número, nome, fonte ou lei. Não diga que fez, guardou ou lembrou algo que não está aqui. Pediram uma ação da lista, inclusive com "então fecha ele"? Escolha a ação, sem discutir. Ninguém pediu? Não anuncie "vou criar", "vou limpar agora" ou "vou buscar": com answer nada acontece depois da fala; ofereça.
         """;
 
     private const string Methods = """
@@ -404,8 +405,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             if (tool == "ignore") return (Thought.NotForMe, false);
             if (tool == "answer")
             {
-                var speech = Clean(root.GetProperty("speech").GetString()); if (speech.Length == 0) return (lost, false);
-                Row[] rows = [.. root.GetProperty("points").EnumerateArray().Take(8).Select(p => new Row(Clean(p.GetProperty("label").GetString()), Detail: Clean(p.GetProperty("detail").GetString()))).Where(r => r.Label.Length > 0)];
+                var speech = Clean(SpeechFlow.Whole(root.GetProperty("speech").GetString() ?? "")); if (speech.Length == 0) return (lost, false);
+                Row[] rows = [.. root.GetProperty("points").EnumerateArray().Take(8).Select(p => new Row(Clean(p.GetProperty("label").GetString()), Detail: Clean(p.GetProperty("detail").GetString()))).Where(r => r.Label.Length > 0 && !usable.Any(t => t.Name.Contains('.') && (r.Label + " " + r.Detail).Contains(t.Name, StringComparison.Ordinal)))];
                 var title = Clean(root.GetProperty("title").GetString());
                 return (Thought.Say(new(true, speech) { Panel = rows.Length == 0 ? null : new("mind", title.Length is > 0 and <= 60 ? title : Lang.Pick(language, "Resposta", "Answer"), [new RowsBlock(rows)]) { Source = source ?? Lang.Pick(language, "Cérebro local, sem internet", "Local brain, offline") } }), false);
             }

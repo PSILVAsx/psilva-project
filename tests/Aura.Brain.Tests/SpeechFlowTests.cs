@@ -50,4 +50,13 @@ public class SpeechFlowTests
         var model = new Slow(new()); var mind = new LocalMind(model, () => [], TimeProvider.System);
         var flow = (await mind.ThinkAsync(Said, _ => { }, default)).Answer!.Flow!; flow.Cancel(); Assert.Null(await flow.Panel); Assert.True(model.Stopped);
     }
+
+    [Fact]
+    public async Task ALongAnswerStopsAtAWholeSentence()
+    {
+        var whole = string.Join(" ", Enumerable.Repeat("Esta frase tem começo, meio e fim.", 14)); var cut = whole + " Já esta aqui não se transfere para";
+        Assert.Equal(whole, SpeechFlow.Whole(cut)); Assert.Equal("Sem ponto no fim", SpeechFlow.Whole("Sem ponto no fim")); Assert.Equal("Só ajuste a saída.", SpeechFlow.Whole("Só ajuste a saída.}"));
+        var flow = new SpeechFlow(); flow.Feed("{\"tool\":\"answer\",\"speech\":\"" + whole); flow.Feed("{\"tool\":\"answer\",\"speech\":\"" + cut + "\""); flow.Finish(null);
+        Assert.DoesNotContain("transfere", await flow.NextAsync(default));
+    }
 }

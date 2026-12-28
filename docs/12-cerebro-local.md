@@ -73,11 +73,15 @@ Versões menores do modelo foram testadas e recusadas:
 
 ### Habilidades
 
-Um cérebro pequeno sabe um pouco de tudo e erra o detalhe técnico com firmeza. As habilidades são 27 fichas curtas, uma por assunto, em `src/Aura.Brain/Skills/`, no formato aberto SKILL.md. Cada uma traz regras e modo de pensar, sem respostas prontas. A Aura só lê uma ficha (no máximo duas) quando a frase toca no assunto, então as instruções fixas não crescem.
+Um cérebro pequeno sabe um pouco de tudo e erra o detalhe técnico com firmeza. As habilidades são 28 fichas curtas, uma por assunto, em `src/Aura.Brain/Skills/`, no formato aberto SKILL.md. Cada uma traz regras e modo de pensar, sem respostas prontas. A Aura só lê uma ficha (no máximo duas) quando a frase toca no assunto, então as instruções fixas não crescem.
 
 As fichas foram escritas para este projeto. As coleções públicas de habilidades serviram para ver que assuntos existem; nenhum texto nem programa delas foi copiado.
 
-Para não medir decoreba, a prova `transferencia` usa casos que nenhuma ficha cita, e nunca se muda uma ficha por causa dela. Com `AURA_SEM_FICHAS=1` a mesma prova roda sem fichas, para comparar.
+Para não medir decoreba, a prova `transferencia` usa casos que nenhuma ficha cita, e nunca se muda uma ficha por causa dela. A partir daí, cada prova `ineditas` só mede enquanto é a mais nova: quando os erros dela viram correção, ela passa a treino e outra é escrita. Com `AURA_SEM_FICHAS=1` a mesma prova roda sem fichas, para comparar.
+
+Cada ficha tem palavras próprias do assunto (`quando`), que pesam o dobro das que só costumam aparecer nele (`tambem`). Ordem curta para o computador e pedido de lembrete não recebem ficha.
+
+**Nota perfeita é suspeita.** A quinta prova inédita deu 27 de 27 no corretor automático, que se contentava com uma palavra do assunto. Lidas uma a uma, 5 respostas estavam erradas: 22 de 27. O corretor agora exige a conclusão certa, recusa o erro típico e reprova resposta que cita nome interno de ação.
 
 ### Carteira, formulário e vaga abertos na tela
 
@@ -86,6 +90,8 @@ Para não medir decoreba, a prova `transferencia` usa casos que nenhuma ficha ci
 ### Quem faz a conta
 
 Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e errou a multiplicação. Quando o pedido precisa ser pensado e traz números, ele agora só monta o problema: a regra que vale e os passos, cada um com a sua expressão. A calculadora da Aura resolve os passos com exatidão, e ele explica o resultado. Expressão que não pode ser resolvida é deixada de fora, nunca estimada. Nenhuma resposta fica guardada: muda só quem faz a aritmética (`src/Aura.Brain/Sums.cs`).
+
+Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 
 ### Como a placa é usada
 

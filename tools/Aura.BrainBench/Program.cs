@@ -17,7 +17,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
     DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new Aura.Core.Day.DayTools(null!, null!, null!, null!).Create(), new WorldTools(null!, null!, null!, null!, null!).Create(), new Aura.Core.Reminders.FocusTools(null!, TimeProvider.System).Create(), new WatchTools(null!, null!, TimeProvider.System).Create(), new Aura.Core.Meetings.MinutesTools("", null!, null!, TimeProvider.System).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Work.WorkTools([], null, null!, null!, null!, null!, null!, null, null!, TimeProvider.System).Create(), new Aura.Core.Care.CareTools(null!, null!, "", [], (_, _) => { }, TimeProvider.System).Create(),
     // A prova "correio" finge que há contas ligadas: sem elas, o cérebro nem vê essas ferramentas.
     new Aura.Core.Tuning.PcTuning(null!, () => null, _ => { }, _ => { }).Create(),
-    args.Any(a => a is "estudio" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4" or "ineditas5") ? new Aura.Core.Studio.ObsTools(() => new("", 0), null!, null!, null!, null!).Create() : [],
+    args.Any(a => a is "estudio" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4" or "ineditas5" or "ineditas6") ? new Aura.Core.Studio.ObsTools(() => new("", 0), null!, null!, null!, null!).Create() : [],
     args.Contains("correio") ? new Aura.Core.Mail.MailTools([], null!, null!, null!, null!, [], TimeProvider.System).Create() : [],
 }.SelectMany(t => t).Select(t => t.Definition)];
 (string Said, string Want)[] routes =
@@ -280,16 +280,18 @@ if (part == "ata")
     return;
 }
 Skills.Off = Environment.GetEnvironmentVariable("AURA_SEM_FICHAS") == "1";
-if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4" or "ineditas5")
+if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferencia" or "ineditas2" or "ineditas3" or "ineditas4" or "ineditas5" or "ineditas6")
 {
     var good = 0; var total = 0; var number = 0; const System.Text.RegularExpressions.RegexOptions loose = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
-    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, "transferencia" => Hard.Transfer, "ineditas2" => Hard.Fresh, "ineditas3" => Hard.Fresh3, "ineditas4" => Hard.Fresh4, "ineditas5" => Hard.Fresh5, _ => Hard.Practice })
+    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, "transferencia" => Hard.Transfer, "ineditas2" => Hard.Fresh, "ineditas3" => Hard.Fresh3, "ineditas4" => Hard.Fresh4, "ineditas5" => Hard.Fresh5, "ineditas6" => Hard.Fresh6, _ => Hard.Practice })
     {
         number++; if (args.ElementAtOrDefault(3) is { } only_ && !only_.Split('|').Contains(number.ToString())) continue; mind.ForgetTalk();
         foreach (var turn in turns)
         {
             await Ask(turn.Said); var last = probe.All[^1]; using var j = System.Text.Json.JsonDocument.Parse(probe.All[0]); var got = j.RootElement.GetProperty("tool").GetString()!; if (got == "sums") got = "think";   // montou a conta, viu que não havia e pensou
-            var ok = (turn.Want.Length == 0 || turn.Want.Split('|').Contains(got)) && (turn.Must.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(last, turn.Must, loose)) && (turn.Never.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(last, turn.Never, loose));
+            if (got == "math.calc" && Aura.Core.World.Calculator.Solve(j.RootElement.GetProperty("expression").GetString()!) is { } worth) last = last[..last.LastIndexOf('}')] + $",\"resultado\": \"{worth.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}\"}}";   // a calculadora diz este número
+            var leaked = got is "answer" or "think" && tools.Any(t => t.Name.Contains('.') && last.Contains(t.Name, StringComparison.Ordinal));   // nome de ação na resposta não quer dizer nada para a pessoa
+            var ok = !leaked && (turn.Want.Length == 0 || turn.Want.Split('|').Contains(got)) && (turn.Must.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(last, turn.Must, loose)) && (turn.Never.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(last, turn.Never, loose));
             if (probe.Sum is { } sums) Console.WriteLine("      conta: " + sums.ReplaceLineEndings(" "));
             var counts = turn.Want.Length + turn.Must.Length > 0; if (counts) { total++; if (ok) good++; }
             Console.WriteLine($"{(!counts ? "-- " : ok ? "ok " : "ERR")} {number,2} {kind} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {turn.Said} -> {(got == "think" ? "[pensou] " : "")}{last}");
