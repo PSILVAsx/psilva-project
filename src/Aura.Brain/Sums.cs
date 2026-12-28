@@ -59,12 +59,16 @@ internal static partial class Sums
             {
                 if (!Operator().IsMatch(s.Expression)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
                 if (after.Any(e => Word().Matches(e).Any(w => w.Value.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) || Tight(e).Contains(Tight(s.Expression), StringComparison.Ordinal) || Number().Matches(e).Any(m => m.Value == s.Value.ToString("0.######", CultureInfo.InvariantCulture)))) continue;
-                var own = Number().Matches(s.Expression).Select(m => m.Value).ToHashSet(); if (after.Any(e => Number().Matches(e).Any(m => own.Contains(m.Value)))) wrong.Add($"o passo \"{s.What}\" deu {s.Value.ToString("0.######", CultureInfo.InvariantCulture)} e nenhum passo seguinte usou esse valor");
+                var own = Number().Matches(s.Expression).Select(m => m.Value).ToHashSet(); // "32 - 26 = 6" e, no passo seguinte, "2 ^ 8": o 8 não veio do pedido, da regra nem de passo nenhum.
+                var known = Figures(Listed().Match(text) is { Success: true } list ? text[..list.Index] : text); var told = known.Count > 0; foreach (var o in steps) known.Add(o.Value);
+                var stray = told && after.Any(e => Number().Matches(e).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).Any(n => n > 2 && !known.Contains(n)));
+                if (stray || after.Any(e => Number().Matches(e).Any(m => own.Contains(m.Value)))) wrong.Add($"o passo \"{s.What}\" deu {s.Value.ToString("0.######", CultureInfo.InvariantCulture)} e nenhum passo seguinte usou esse valor");
             }
             return wrong.Count == 0 ? "" : $"\n[Você montou antes: {string.Join("; ", root.GetProperty("sums").EnumerateArray().Select(s => s.GetProperty("expression").GetString()))}. Confira, porque {string.Join("; ", wrong.Take(2))}. Se estava certo, monte igual.]";
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    [GeneratedRegex("\"sums\"\\s*:\\s*\\[", RegexOptions.CultureInvariant)] private static partial Regex Listed();
     [GeneratedRegex(@"\* *8(?:000)*(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Up();
     [GeneratedRegex(@"/ *8(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Down();
     [GeneratedRegex(@"\b\p{L}*(?:bits?|bytes?|mbps|gb|mb)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bits();

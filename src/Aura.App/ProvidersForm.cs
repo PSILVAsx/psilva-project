@@ -18,6 +18,7 @@ internal sealed class ProvidersForm : Form
     private readonly Switchboard _board; private readonly CancellationTokenSource _closing = new(); private bool _filling;
     private readonly DataGridView _grid = new() { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.None, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells };
     private readonly Label _note = new() { AutoSize = true, MaximumSize = new(900, 0), Margin = new(3, 8, 3, 4) }, _status = new() { AutoSize = true, MaximumSize = new(900, 0), Margin = new(3, 4, 3, 4) };
+    private readonly CheckBox _free = new() { Text = "Só gratuito: nenhum serviço pago recebe pergunta", AutoSize = true };
     private readonly CheckBox _all = new() { Text = "Usar provedores da internet nas perguntas difíceis", AutoSize = true };
     private readonly System.Windows.Forms.Timer _tick = new() { Interval = 3000 };
 
@@ -29,12 +30,13 @@ internal sealed class ProvidersForm : Form
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = title, ReadOnly = !open, SortMode = DataGridViewColumnSortMode.NotSortable });
         _grid.CurrentCellDirtyStateChanged += (_, _) => { if (_grid.CurrentCell is DataGridViewCheckBoxCell && _grid.IsCurrentCellDirty) _grid.CommitEdit(DataGridViewDataErrorContexts.Commit); };
         _grid.CellValueChanged += (_, e) => Edited(e.RowIndex, e.ColumnIndex); _grid.SelectionChanged += (_, _) => Explain();
+        _free.CheckedChanged += (_, _) => { if (!_filling) { Keep(_board.Plan with { FreeOnly = _free.Checked }); Measure(); } };
         _all.CheckedChanged += (_, _) => { if (!_filling) Keep(_board.Plan with { Enabled = _all.Checked }); };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
         foreach (var (text, act) in new (string, Action)[] { ("Chaves...", ManageKeys), ("Modelos...", () => _ = PickModelsAsync()), ("Novo provedor...", AddProvider), ("Remover provedor", RemoveProvider), ("Histórico...", () => { using var form = new HistoryForm(_board); form.ShowDialog(this); }), ("Fechar", Close) })
         { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(14), ColumnCount = 1, RowCount = 5 }; table.RowStyles.Add(new(SizeType.AutoSize)); table.RowStyles.Add(new(SizeType.Percent, 100)); for (var i = 0; i < 3; i++) table.RowStyles.Add(new(SizeType.AutoSize));
-        table.Controls.Add(_all); table.Controls.Add(_grid); table.Controls.Add(_note); table.Controls.Add(_status); table.Controls.Add(buttons); Controls.Add(table);
+        var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new(0) }; top.Controls.Add(_all); top.Controls.Add(_free); table.Controls.Add(top); table.Controls.Add(_grid); table.Controls.Add(_note); table.Controls.Add(_status); table.Controls.Add(buttons); Controls.Add(table);
         Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
     }
 
@@ -46,7 +48,7 @@ internal sealed class ProvidersForm : Form
         select ??= _grid.CurrentRow?.Tag as string; _filling = true;
         try
         {
-            _all.Checked = _board.Plan.Enabled; _grid.Rows.Clear();
+            _all.Checked = _board.Plan.Enabled; _free.Checked = _board.Plan.FreeOnly; _grid.Rows.Clear();
             foreach (var s in _board.Status()) { var p = s.Provider; var row = _grid.Rows[_grid.Rows.Add(p.Enabled, p.Name, p.Priority, p.Weight, p.DailyLimit)]; row.Tag = p.Id; if (p.Id == select) _grid.CurrentCell = row.Cells["name"]; }
         }
         finally { _filling = false; }

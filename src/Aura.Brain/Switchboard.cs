@@ -136,9 +136,10 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
     {
         var h = Of(p.Id); var now = clock.GetUtcNow(); var today = Today(p.Id); ProviderStatus Is(ProviderState s, TimeSpan wait = default) => new(p, s, wait, today);
         if (!p.Enabled || !Plan.Enabled) return Is(ProviderState.Off); if (p.Keys.All(k => !k.Enabled)) return Is(ProviderState.NoKey); if (p.Models.Count == 0) return Is(ProviderState.NoModel);
+        var models = Allowed(p); if (models.Length == 0) return Is(ProviderState.Blocked);
         if (Key(p, out _) is null) return Is(h.Refused.Values.Any(t => now < t) ? ProviderState.KeyRefused : ProviderState.NoKey);
         if (now < h.Rest) return Is(ProviderState.Resting, h.Rest - now); if (p.DailyLimit > 0 && today.Asked >= p.DailyLimit) return Is(ProviderState.OverBudget);
-        var free = p.Models.Min(m => Free(p, m)); return now < free ? Is(ProviderState.Limited, free - now) : Is(ProviderState.Ready);
+        var free = models.Min(m => Free(p, m)); return now < free ? Is(ProviderState.Limited, free - now) : Is(ProviderState.Ready);
     }
 
     /// <summary>Menor prioridade primeiro; no empate, rodízio pelo peso, espalhado em vez de em blocos.</summary>
@@ -158,7 +159,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
         while (!limit.IsCancellationRequested)
         {
             Provider? p; lock (_gate) p = Next(tried); if (p is null) return null; tried.Add(p.Id);
-            foreach (var model in p.Models)
+            foreach (var model in Allowed(p))
                 while (true)
                 {
                     string? key; string id; lock (_gate) { if (Look(p).State != ProviderState.Ready || clock.GetUtcNow() < Free(p, model)) break; key = Key(p, out id); Of(p.Id).KeyTurn++; if (key is not null) Count(p.Id, u => u with { Asked = u.Asked + 1 }, id, model); }   // conta junto com a escolha: dois pedidos ao mesmo tempo não usam a mesma vaga
@@ -261,6 +262,8 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
         return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
             ? [.. data.EnumerateArray().Select(m => m.ValueKind == JsonValueKind.Object && m.TryGetProperty("id", out var i) ? i.GetString() : null).OfType<string>().Order(StringComparer.OrdinalIgnoreCase).Take(400)] : [];
     }
+
+    private string[] Allowed(Provider p) => [.. p.Models.Where(m => !Plan.FreeOnly || !p.Costs(m))];
 
     private readonly Dictionary<string, DateTimeOffset> _checked = [];
     /// <summary>

@@ -180,7 +180,8 @@ flowchart LR
 | 413 | Só este pedido muda de modelo |
 
 - **Vigilância contínua:** a cada 15 minutos ela confere todas as chaves de todas as organizações, sem gastar pergunta. A que volta a valer retorna sozinha.
-- **Meta Muse:** entra quando o Groq não pode atender. Usa a API oficial (`muse-ember-1.1`, [US$ 0,07 por milhão de tokens de entrada e US$ 0,35 de saída](https://dev.meta.ai/docs/pricing-rate-limits)), com teto de fábrica de 100 perguntas por dia. O saldo da assinatura Muse Code [só funciona dentro do Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions). Testado com respostas simuladas; falta provar com uma chave. Os modelos abertos da Meta não cabem no limite de 5 GB: o menor arquivo tem 10,7 GB.
+- **Só gratuito:** trava ligada de fábrica. Serviço ou modelo pago não recebe pergunta, mesmo com chave. Vale para o Muse e para os modelos do OpenRouter sem `:free`. Um provedor cadastrado à mão não tem como ser conferido.
+- **Meta Muse:** bloqueado pela trava, porque é pago. Sem ela, entraria quando o Groq não pudesse atender. Usa a API oficial (`muse-ember-1.1`, [US$ 0,07 por milhão de tokens de entrada e US$ 0,35 de saída](https://dev.meta.ai/docs/pricing-rate-limits)), com teto de fábrica de 100 perguntas por dia. O saldo da assinatura Muse Code [só funciona dentro do Muse Code](https://dev.meta.ai/docs/muse-code/subscriptions). Testado com respostas simuladas; falta provar com uma chave. Os modelos abertos da Meta não cabem no limite de 5 GB: o menor arquivo tem 10,7 GB.
 - **Reiniciar não zera nada:** limites lidos, descansos e chaves recusadas ficam em `provedores-estado.json`, sem segredos.
 - **O que gasta a cota:** pergunta de conhecimento, conselho ou conta. Comentário, cumprimento e ação ficam no cérebro local.
 - **Histórico:** os últimos 500 pedidos, com chave (só o nome), modelo, resultado, tempo e tokens (`provedores-historico.jsonl`).

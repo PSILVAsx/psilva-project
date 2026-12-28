@@ -152,10 +152,18 @@ public class SwitchboardTests
     public async Task WhenGroqRunsOutMuseAnswersInItsOwnWay()
     {
         var web = new Web(r => r.RequestUri!.Host == "api.groq.com" ? Status(429, 3600) : Quota(Said("Do Muse."), 1)); var muse = ProviderPlan.Known.First(p => p.Id == "muse") with { Enabled = true, Keys = [new("k9", "minha conta")] };
-        var board = Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "")), muse); const string said = "me explica qual é a diferença entre o Scrum e o Kanban"; Assert.Equal("Do Muse.", await Speech(Mind(board), said)); Assert.Equal("Do Muse.", await Speech(Mind(board), said));
-        Assert.Equal(["api.groq.com", "api.meta.ai", "api.meta.ai"], web.Sent.Select(s => s.To.Host));   // o 1 do Muse é por minuto, e não a cota do dia
-        var body = JsonNode.Parse(web.Sent[1].Body)!; Assert.Equal(("muse-ember-1.1", "medium", "json_schema"), (body["model"]!.GetValue<string>(), body["reasoning_effort"]!.GetValue<string>(), body["response_format"]!["type"]!.GetValue<string>())); Assert.Null(body["temperature"]); Assert.Null(body["include_reasoning"]);
+        var board = Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "")), muse); Assert.Equal(ProviderState.Blocked, board.Status().First(s => s.Provider.Id == "muse").State);
+        Assert.Null(await Ask(board)); Assert.DoesNotContain(web.Sent, s => s.To.Host == "api.meta.ai"); web.Sent.Clear(); board.Save(board.Plan with { FreeOnly = false }); const string said = "me explica qual é a diferença entre o Scrum e o Kanban"; Assert.Equal("Do Muse.", await Speech(Mind(board), said)); Assert.Equal("Do Muse.", await Speech(Mind(board), said));
+        Assert.Equal(["api.meta.ai", "api.meta.ai"], web.Sent.Select(s => s.To.Host));   // o 1 do Muse é por minuto, e não a cota do dia
+        var body = JsonNode.Parse(web.Sent[0].Body)!; Assert.Equal(("muse-ember-1.1", "medium", "json_schema"), (body["model"]!.GetValue<string>(), body["reasoning_effort"]!.GetValue<string>(), body["response_format"]!["type"]!.GetValue<string>())); Assert.Null(body["temperature"]); Assert.Null(body["include_reasoning"]);
         Assert.Equal(100, board.Plan.Providers.First(p => p.Id == "muse").DailyLimit);
+    }
+
+    [Fact]
+    public async Task FreeOnlySkipsThePaidModels()
+    {
+        var web = new Web(_ => Said("x")); var router = ProviderPlan.Known.First(p => p.Id == "openrouter") with { Enabled = true, Models = ["a/caro", "a/leve:free"], Keys = [new("k1", "k1")] }; var board = Board(web, new(), null, router); await Ask(board); Assert.Contains("a/leve:free", Assert.Single(web.Sent).Body);
+        Assert.True(ProviderPlan.Read("{\"Providers\":[]}").FreeOnly); Assert.True(ProviderPlan.Read("estragado").FreeOnly);
     }
 
     [Fact]
