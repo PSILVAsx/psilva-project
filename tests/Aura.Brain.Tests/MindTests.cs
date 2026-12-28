@@ -210,7 +210,7 @@ public class MindTests
     {
         var m = new Model("""{"tool":"answer","speech":"Comece pelo pagamento.","title":"Ordem","points":[{"label":"Primeiro","detail":"corrigir o erro"}]}""", """{"tool":"ignore"}""", """{"tool":"ignore"}"""); var mind = Mind(m);
         await Ask(mind, "o que eu faço primeiro"); mind.Remember("o que eu faço primeiro", "Comece pelo pagamento."); await Ask(mind, said);
-        var last = m.Seen[1].Messages[^1].Content; Assert.Equal(back, last.Contains("Comece pelo pagamento.")); Assert.Equal(back, last.Contains("corrigir o erro")); Assert.EndsWith(said, last);
+        var last = m.Seen[1].Messages[^1].Content; Assert.Equal(back, last.Contains("Comece pelo pagamento.")); Assert.Equal(back, last.Contains("corrigir o erro")); Assert.Contains(".]\n" + (back ? "" : said), last); Assert.Contains(said, last);
         mind.Remember("que horas são", "São dez horas."); await Ask(mind, "resume isso"); Assert.Contains("São dez horas.", m.Seen[2].Messages[^1].Content); Assert.DoesNotContain("corrigir o erro", m.Seen[2].Messages[^1].Content);
     }
 

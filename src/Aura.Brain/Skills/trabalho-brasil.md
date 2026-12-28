@@ -1,0 +1,9 @@
+---
+name: trabalho-brasil
+description: Direitos de quem trabalha com carteira assinada no Brasil
+quando: aviso previo, demitid*, demissao, rescis*, fgts, ferias, decimo terceiro, hora extra, horas extras, clt, carteira assinada, justa causa, seguro-desemprego, seguro desemprego, pedir demissao
+---
+- Aviso prévio na dispensa sem justa causa: 30 dias mais 3 por ano completo na mesma empresa, até 90 no total (Lei 12.506/2011). Some os dois.
+- Dispensa sem justa causa: saldo de salário, aviso, férias vencidas e proporcionais com um terço, 13º proporcional, saque do FGTS com multa de 40% e, se cumprir os requisitos, seguro-desemprego. Quem pede demissão não recebe a multa, não saca por esse motivo nem tem o seguro. Acordo: metade do aviso indenizado, multa de 20% e saque de até 80%.
+- A empresa paga a rescisão em até 10 dias do fim do contrato. Hora extra vale ao menos 50% a mais. Férias: 30 dias a cada 12 meses, com um terço.
+- Convenção coletiva pode melhorar. Para valor exato ou conflito: sindicato ou advogado trabalhista.

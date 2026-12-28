@@ -260,16 +260,18 @@ if (part == "ata")
     }
     return;
 }
-if (part is "dificil" or "reserva" or "detudo" or "especialista")
+Skills.Off = Environment.GetEnvironmentVariable("AURA_SEM_FICHAS") == "1";
+if (part is "dificil" or "reserva" or "detudo" or "especialista" or "transferencia")
 {
     var good = 0; var total = 0; var number = 0; const System.Text.RegularExpressions.RegexOptions loose = System.Text.RegularExpressions.RegexOptions.IgnoreCase;
-    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, _ => Hard.Practice })
+    foreach (var (kind, turns) in part switch { "reserva" => Hard.Reserve, "detudo" => Hard.Wide, "especialista" => Hard.Expert, "transferencia" => Hard.Transfer, _ => Hard.Practice })
     {
         number++; if (args.ElementAtOrDefault(3) is { } only_ && !only_.Split('|').Contains(number.ToString())) continue; mind.ForgetTalk();
         foreach (var turn in turns)
         {
             await Ask(turn.Said); var last = probe.All[^1]; using var j = System.Text.Json.JsonDocument.Parse(probe.All[0]); var got = j.RootElement.GetProperty("tool").GetString()!;
             var ok = (turn.Want.Length == 0 || turn.Want.Split('|').Contains(got)) && (turn.Must.Length == 0 || System.Text.RegularExpressions.Regex.IsMatch(last, turn.Must, loose)) && (turn.Never.Length == 0 || !System.Text.RegularExpressions.Regex.IsMatch(last, turn.Never, loose));
+            if (probe.All.FirstOrDefault(a => a.Contains("\"sums\"", StringComparison.Ordinal)) is { } sums) Console.WriteLine("      conta: " + sums.ReplaceLineEndings(" "));
             var counts = turn.Want.Length + turn.Must.Length > 0; if (counts) { total++; if (ok) good++; }
             Console.WriteLine($"{(!counts ? "-- " : ok ? "ok " : "ERR")} {number,2} {kind} {first,5:0.0}s (fim {watch.Elapsed.TotalSeconds:0.0}s) {turn.Said} -> {(got == "think" ? "[pensou] " : "")}{last}");
             using var end = System.Text.Json.JsonDocument.Parse(last); mind.Remember(turn.Said, end.RootElement.TryGetProperty("speech", out var s) ? s.GetString()! : "Feito.");

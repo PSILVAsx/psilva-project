@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup><ProjectReference Include="../Aura.Core/Aura.Core.csproj" /></ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Aura.Brain.Tests" /><InternalsVisibleTo Include="Aura.BrainBench" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Skills/*.md" /></ItemGroup>
 </Project>

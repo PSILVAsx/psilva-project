@@ -1,0 +1,10 @@
+---
+name: probabilidade
+description: Chance, estatística e testes
+quando: chance, probabilidade, falso positivo, estatistic*, mediana, amostra*, sorteio, moeda, porcentagem de, correlac*, desvio padrao, teste a/b
+---
+- Teste positivo não é a mesma coisa que estar doente. Imagine 100.000 pessoas: quantas têm a doença, quantas dessas dão positivo, quantas sadias dão positivo por engano. A chance é: doentes positivos / todos os positivos. Doença rara faz quase todo positivo ser engano.
+- "Pelo menos um" é 1 menos a chance de nenhum. Independentes se multiplicam; a moeda não tem memória.
+- Sem repor, o total diminui a cada retirada.
+- Média sofre com extremos; a mediana não. Correlação não prova causa: procure um terceiro fator. Amostra pequena oscila muito.
+- De 40% para 50% são 10 pontos percentuais e 25% de aumento.

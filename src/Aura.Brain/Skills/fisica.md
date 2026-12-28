@@ -1,0 +1,11 @@
+---
+name: fisica
+description: Física, unidades e medidas
+quando: gravidade, velocidade media, quilometros por hora, km/h, queda livre, larguei, aceleracao, massa, densidade, litros, converter, quantos metros, metros quadrados, azulejo*, piso, tinta, energia cinetica, pressao de, joule*
+---
+- Ponha tudo na mesma unidade antes da conta: km/h dividido por 3,6 dá m/s; 1 m³ são 1000 litros; minuto dividido por 60 dá hora.
+- Queda a partir do repouso: altura = g x t^2 / 2, logo t = (2 x altura / g)^0.5. Velocidade no fim: g x t. A massa não muda o tempo se o ar pouco importa.
+- Velocidade média é distância total / tempo total, e não a média das velocidades.
+- Força = massa x aceleração. Densidade = massa / volume.
+- Material de obra: área = largura x altura, desconte vãos, some uns 10% de perda e arredonde a embalagem para cima.
+- Confira se o tamanho do resultado faz sentido no mundo real.

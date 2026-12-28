@@ -1,0 +1,24 @@
+using Aura.Brain;
+
+namespace Aura.Brain.Tests;
+
+public sealed class SkillsTests
+{
+    [Fact]
+    public void EveryCardIsShortAndCanBeFound()
+    {
+        Assert.True(Skills.All.Count >= 27); Assert.Equal(Skills.All.Count, Skills.All.Select(s => s.Name).Distinct().Count());
+        Assert.All(Skills.All, s => { Assert.InRange(s.Body.Length, 300, 1500); Assert.True(s.When.Length > 5); Assert.All(s.When, w => Assert.True(w.TrimEnd('*').Length > 1, s.Name + ": " + w)); Assert.True(s.Description.Length > 10); });
+    }
+
+    [Theory]
+    [InlineData("quantos aparelhos cabem numa sub-rede barra vinte e oito", "redes")] [InlineData("comprei memória e ela roda mais devagar", "computador")] [InlineData("fui demitido, quanto eu recebo de rescisão", "trabalho-brasil")]
+    [InlineData("quero um visto de trabalho para o Canadá", "canada")] [InlineData("me ajuda a melhorar meu inglês", "ingles")] [InlineData("analisa a minha carteira de ações", "investimentos")] [InlineData("como eu preencho esse formulário", "formularios")] [InlineData("treina uma entrevista de emprego comigo", "carreira")]
+    public void FindsTheSubject(string said, string name) => Assert.Contains(name, Skills.Find(said).Select(s => s.Name));
+
+    [Theory] [InlineData("abre a planilha de gastos")] [InlineData("toca uma música")] [InlineData("que horas são")] [InlineData("aumenta o volume")] [InlineData("oi, tudo bem com você")]
+    public void StaysOutOfOrdersAndSmallTalk(string said) => Assert.Equal("", Skills.For(said));
+
+    [Fact] public void NeverMoreThanTwo() => Assert.True(Skills.Find("no Canadá vale a pena negociar salário na entrevista em inglês, com visto e investimentos").Count <= 2);
+    [Fact] public void RefusesACardWithoutHeader() => Assert.Throws<FormatException>(() => Skills.Parse("só texto"));
+}

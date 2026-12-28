@@ -18,7 +18,8 @@ internal static partial class Sums
 
         [Não responda ainda. Primeiro monte a conta deste pedido:
         - "relation": em poucas palavras, o que foi pedido, a regra ou fórmula que vale nesse caso e o que ela dá quando os números são extremos; desconfie da primeira ideia;
-        - "sums": os passos da conta, na ordem. Em "what", o que o passo descobre, com a unidade. Em "expression", só números, ponto decimal, + - * / ^ e parênteses. Para usar o resultado de um passo anterior, escreva a letra dele: a é o primeiro, b o segundo, c o terceiro.
+        - "sums": os passos da conta, na ordem. Em "what", o que o passo descobre, com a unidade. Em "expression", só números, ponto decimal, + - * / ^ e parênteses. Cada passo tem em "name" um nome curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão.
+        Por cento é dividir por 100: 5% é 0.05. Taxa e tempo na mesma unidade.
         Não calcule de cabeça: escreva a expressão e ela será resolvida exatamente. Se não há conta nenhuma a fazer, deixe "sums" vazio.]
         """;
 
@@ -31,7 +32,7 @@ internal static partial class Sums
             ["sums"] = new JsonObject
             {
                 ["type"] = "array", ["maxItems"] = Most,
-                ["items"] = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("what", "expression"), ["properties"] = new JsonObject { ["what"] = new JsonObject { ["type"] = "string", ["maxLength"] = 80 }, ["expression"] = new JsonObject { ["type"] = "string", ["maxLength"] = 120 } } },
+                ["items"] = new JsonObject { ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("name", "what", "expression"), ["properties"] = new JsonObject { ["name"] = new JsonObject { ["type"] = "string", ["maxLength"] = 16 }, ["what"] = new JsonObject { ["type"] = "string", ["maxLength"] = 80 }, ["expression"] = new JsonObject { ["type"] = "string", ["maxLength"] = 120 } } },
             },
         },
     };
@@ -41,12 +42,12 @@ internal static partial class Sums
     {
         try
         {
-            using var json = JsonDocument.Parse(text); var results = new List<decimal?>(); var lines = new StringBuilder();
+            using var json = JsonDocument.Parse(text); var results = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase); var lines = new StringBuilder();
             foreach (var s in json.RootElement.GetProperty("sums").EnumerateArray().Take(Most))
             {
                 var what = LocalMind.Clean(s.GetProperty("what").GetString()); var expression = s.GetProperty("expression").GetString() ?? ""; var lost = false;
-                var ready = Letter().Replace(expression, m => m.Value[0] - 'a' is var i && i < results.Count && results[i] is { } r ? $"({r.ToString(CultureInfo.InvariantCulture)})" : Lost());
-                var v = lost ? null : Calculator.Solve(ready); results.Add(v); if (v is { } done) lines.Append($"- {what}: {expression} = {done.ToString("0.######", CultureInfo.InvariantCulture)}\n");
+                var ready = Word().Replace(expression, m => results.TryGetValue(m.Value, out var r) ? $"({r.ToString(CultureInfo.InvariantCulture)})" : Lost());
+                var v = lost ? null : Calculator.Solve(ready); if (v is not { } done) continue; results[s.GetProperty("name").GetString() ?? ""] = done; lines.Append($"- {what}: {expression} = {done.ToString("0.######", CultureInfo.InvariantCulture)}\n");
                 string Lost() { lost = true; return "?"; }
             }
             if (lines.Length == 0) return "";
@@ -55,5 +56,5 @@ internal static partial class Sums
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
 
-    [GeneratedRegex(@"(?<![A-Za-z])[a-f](?![A-Za-z])", RegexOptions.CultureInvariant)] private static partial Regex Letter();
+    [GeneratedRegex(@"[\p{L}_][\p{L}\d_]*", RegexOptions.CultureInvariant)] private static partial Regex Word();
 }

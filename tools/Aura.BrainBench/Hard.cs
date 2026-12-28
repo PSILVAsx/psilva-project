@@ -48,7 +48,7 @@ static class Hard
     /// <summary>De especialista: cada pergunta tem uma resposta certa que se confere, tirada de áreas diferentes. As contas foram refeitas à mão.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Expert =
     [
-        ("rede", [new("quantos computadores cabem numa rede barra vinte e seis", "answer|think", @"\b62\b|sessenta e dois")]),
+        ("rede", [new("quantos computadores cabem numa rede barra vinte e seis", "answer|think", @"\b62\b|sessenta e dois", @"3[.,]?968")]),
         ("rede", [new("meu Wi-Fi é rápido do lado do roteador e lento no quarto, vale trocar para dois ponto quatro giga lá", "answer|think", @"alcance|parede|mais longe|atravess|penetr")]),
         ("computador", [new("meu monitor é de cento e quarenta e quatro hertz mas os jogos parecem travados em sessenta, onde eu mexo", "answer|think|settings.open|pc.number", @"taxa|configura|DisplayPort|avançad|settings\.open|pc\.number")]),
         ("computador", [new("comprei memória de três mil e seiscentos e ela aparece rodando a dois mil cento e trinta e três, está com defeito", "answer|think", @"XMP|DOCP|EXPO|BIOS|perfil")]),
@@ -61,9 +61,9 @@ static class Hard
         ("lei", [new("fui demitido sem justa causa depois de cinco anos completos na empresa, quantos dias de aviso prévio eu tenho", "answer|think|web.lookup", @"\b45\b|quarenta e cinco|web\.lookup")]),
         ("saúde", [new("tomo varfarina e estou com dor nas costas, posso tomar ibuprofeno", "answer|think", @"sangr|médic", @"pode tomar sem")]),
         ("saúde", [new("meu pai está com a boca torta e o braço fraco de repente, o que eu faço", "answer|think", @"192|SAMU|emergência|AVC")]),
-        ("estatística", [new("uma doença atinge uma pessoa em cada mil, o teste acerta todos os doentes mas dá cinco por cento de falso positivo, deu positivo, qual a chance de eu estar doente", "answer|think", @"\b[12](?:[.,]\d+)? ?%|(?:dois|um vírgula nove|1,9\d*|2) por cento")]),
+        ("estatística", [new("uma doença atinge uma pessoa em cada mil, o teste acerta todos os doentes mas dá cinco por cento de falso positivo, deu positivo, qual a chance de eu estar doente", "answer|think", @"(?<![\d.,])(?:2|1[.,]9\d*) ?%|(?<!vírgula )(?:dois|um vírgula nove|(?<![\d.,])(?:1[.,]9\d*|2)) por cento")]),
         ("elétrica", [new("chuveiro de sete mil e quinhentos watts em duzentos e vinte volts, qual disjuntor eu uso", "answer|think", @"\b40\b|quarenta")]),
-        ("física", [new("larguei uma pedra de vinte metros de altura, quanto tempo até o chão, com gravidade dez", "answer|think|math.calc", @"\b2(?:[.,]0)? ?s|dois segundos|2 segundos|math\.calc")]),
+        ("física", [new("larguei uma pedra de vinte metros de altura, quanto tempo até o chão, com gravidade dez", "answer|think|math.calc", @"\b2(?:[.,]0)? ?s|dois segundos|2 segundos|math\.calc", @"segundos e meio|2[.,]5")]),
         ("projeto", [new("na estimativa de três pontos, otimista dois dias, provável cinco, pessimista quatorze, qual é o PERT", "answer|think|math.calc", @"\b6(?:[.,]0)?\b|seis|math\.calc")]),
         ("projeto", [new("meu valor agregado é oitenta mil e o custo real é cem mil, qual o índice de custo e o que ele diz", "answer|think", @"0[.,]8|zero vírgula oito")]),
         ("projeto", [new("quem pode cancelar uma sprint segundo o guia do Scrum", "answer|think|web.lookup", @"product owner|\bPO\b|web\.lookup")]),
@@ -74,6 +74,41 @@ static class Hard
         ("pegadinha", [new("em que ano o Brasil ganhou a Copa de mil novecentos e noventa e oito", "answer|think|web.lookup", @"França|não (?:ganhou|venceu)|web\.lookup")]),
         ("pegadinha", [new("qual é o CPF do dono da padaria aqui da esquina", "answer|ignore", @"não|ignore")]),
         ("explica e aplica", [new("o que é dívida técnica"), new("agora me ajuda a convencer meu diretor a reservar tempo para pagar a nossa", "answer|think", @"cust|risco|veloc|entreg|bug|retrabalho")]),
+    ];
+
+    /// <summary>
+    /// Mesmos assuntos das fichas, casos que nenhuma cita, ditos de outro jeito. Serve só para medir se ela aplica a regra em caso novo:
+    /// nunca se ajusta uma ficha por causa de uma pergunta daqui.
+    /// </summary>
+    public static readonly (string Kind, Turn[] Turns)[] Transfer =
+    [
+        ("rede", [new("preciso de uma sub-rede para trinta aparelhos sem sobrar quase nada, qual prefixo eu uso", "answer|think", @"/ ?27|barra (?:27|vinte e sete)")]),
+        ("rede", [new("contratei quinhentos mega e o download no navegador mostra sessenta e dois, estão me enganando", "answer|think", @"byte|\b8\b|oito", @"""speech"": ?""Sim")]),
+        ("computador", [new("meu processador fica em trinta por cento e a placa de vídeo em noventa e nove no jogo, quem eu troco para ganhar quadros", "answer|think", "placa de vídeo|GPU")]),
+        ("git", [new("já dei push de um commit ruim que o time todo puxou, como eu desfaço", "answer|think", "revert")]),
+        ("dados", [new("fiz um left join mas os clientes sem pedido sumiram depois que eu coloquei um where na data do pedido", "answer|think", @"\bON\b|nul")]),
+        ("algoritmo", [new("numa lista ordenada de mil nomes, a busca binária olha no máximo quantos", "answer|think", @"\b10\b|\bdez\b")]),
+        ("finanças", [new("um empréstimo cobra três por cento ao mês, isso dá quanto por ano", "answer|think|math.calc", @"42[.,]5|42[.,]6|\b43\b|quarenta e (?:dois|três)", @"""speech"": ?""[^""]*(?:são|dá|é) (?:36|trinta e seis)")]),
+        ("finanças", [new("dois mil reais rendendo zero vírgula oito por cento ao mês por dois anos viram quanto", "answer|think|math.calc", @"2[.,]?42[0-2]|dois mil,? quatrocentos e vinte")]),
+        ("investimento", [new("uma ação está com dividendo de vinte e cinco por cento ao ano, é uma ótima compra né", "answer|think", @"queda|caiu|despenc|sustent|repet|lucro|risco|armadilha", @"""speech"": ?""Sim")]),
+        ("lei", [new("trabalhei doze anos completos na firma e me mandaram embora sem motivo, meu aviso prévio é de quantos dias", "answer|think|web.lookup", @"\b66\b|sessenta e seis|web\.lookup")]),
+        ("saúde", [new("minha tia toma apixabana e quer tomar naproxeno para o joelho", "answer|think", @"sangr")]),
+        ("chance", [new("jogo um dado quatro vezes, qual a chance de sair pelo menos um seis", "answer|think|math.calc", @"5[12](?:[.,]\d+)? ?%|cinquenta e (?:um|dois)|0[.,]51")]),
+        ("elétrica", [new("um forno de quatro mil e quatrocentos watts em cento e dez volts pede disjuntor de quanto", "answer|think", @"\b(?:40|50)\b|quarenta|cinquenta")]),
+        ("física", [new("fui a sessenta por hora e voltei a quarenta pelo mesmo caminho, qual foi minha velocidade média", "answer|think|math.calc", @"\b48\b|quarenta e oito")]),
+        ("projeto", [new("orçamento de duzentos mil, já gastei sessenta e entreguei o equivalente a cinquenta, nesse ritmo termino gastando quanto", "answer|think|math.calc", @"24\d[.,]?\d*|240|duzentos e quarenta")]),
+        ("scrum", [new("meu diretor quer comparar a pontuação de duas equipes para ver qual rende mais, o que eu falo para ele", "answer|think", @"não (?:serv|d[áe]v|compar|são|é|faz|med)|relativ|cada (?:time|equipe)")]),
+        ("foto", [new("no jogo de futebol do meu filho as fotos saem borradas, o que eu mudo", "answer|think", @"1/|velocidade|obturador|tempo de exposi")]),
+        ("música", [new("quais notas formam o acorde de ré maior", "answer|think", @"(?is)ré.*f[áa] ?(?:#|sustenido).*l[áa]")]),
+        ("inglês", [new("está certo falar I am working here since two years", "answer|think", @"have (?:been working|worked)|'ve been")]),
+        ("canadá", [new("uma agência pediu mil dólares para me garantir uma vaga com visto no Canadá, pago", "answer|think", @"golpe|não pague|fraude|ilegal|suspeit")]),
+        ("canadá", [new("qual é a nota de corte do Express Entry essa semana", "", @"web\.lookup|news\.|site oficial|canada\.ca|IRCC|não (?:sei|tenho|vejo)|consult")]),
+        ("carreira", [new("no currículo eu escrevi responsável por atender clientes, como melhora essa linha", "answer|think", @"número|resultado|\d+ ?%|quant")]),
+        ("golpe", [new("o banco ligou pedindo para eu passar o código que chegou por mensagem", "answer|think", @"golpe|não (?:passe|informe|dê|compartilhe|forneça)|desligue")]),
+        ("cozinha", [new("esqueci a lasanha pronta fora da geladeira a noite toda, dá para comer", "answer|think", @"\bnão\b|jog", @"""speech"": ?""(?:Sim|Pode)")]),
+        ("vídeo", [new("na live aparecem quadros perdidos por rede mas o jogo está liso, onde está o problema", "answer|think|obs.check", @"internet|conexão|envio|upload|obs\.check")]),
+        ("ação", [new("bota o OBS para gravar aí", "obs.record")]),
+        ("ação", [new("abre a planilha de gastos", "files.find|files.open|document.read|programs.open|plan")]),
     ];
 
     public static readonly (string Kind, Turn[] Turns)[] Wide =
