@@ -120,7 +120,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         try
         {
             var usable = Usable();
-            var ask = Request(heard, usable, deep: false); var held = false; var guessed = false; var far = Far(heard.Text);
+            var ask = Request(heard, usable, deep: false); var held = false; var guessed = false; var may = Far(heard.Text); var far = may && (Able.Weighs(heard.Text) || Asks(heard.Text) || Skills.For(heard.Text).Length > 0);   // comentário e cumprimento não gastam a cota
             // Com um provedor da internet por perto, o cérebro local só reconhece a pergunta difícil; quem a responde é o maior.
             if (far) ask = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + "\n[Pergunta de conhecimento, técnica, conselho ou conta: use think. Ação continua sendo ação.]")] };
             // Sobre arquivo, tela ou texto copiado, espera a resposta inteira: a negação às vezes vinha só na segunda frase, já falada a primeira.
@@ -139,7 +139,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             if (guessed && !flow.Started.IsCompleted && read.Thought.Answer is not null) read = (read.Thought, true);
             // Fuso dado em número é conta, e não uma cidade para procurar.
             if (read.Thought.Call is { Tool: "world.time" } zone && Zone().IsMatch(zone.Arguments.GetValueOrDefault("place") as string ?? "")) read = (read.Thought, true);
-            if (far && (read.Deep || read.Thought.Answer is not null) && await FarAsync(heard, usable, flow) is { } helped) read = (helped, false);
+            if ((may && read.Deep || far && read.Thought.Answer is not null) && await FarAsync(heard, usable, flow) is { } helped) read = (helped, false);
             // Ninguém de fora respondeu: vale a resposta que o local já tinha, e que estava segurada.
             else if (far && read.Thought.Answer is { } own && !read.Deep) flow.Feed(JsonSerializer.Serialize(new { tool = "answer", speech = own.Speech }));
             if (read.Deep)

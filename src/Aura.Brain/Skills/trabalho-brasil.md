@@ -2,7 +2,7 @@
 name: trabalho-brasil
 description: Direitos de quem trabalha com carteira assinada no Brasil
 quando: aviso previo, demitid*, demissao, rescis*, fgts, ferias, decimo terceiro, hora extra, horas extras, clt, carteira assinada, justa causa, seguro-desemprego, seguro desemprego, pedir demissao
-tambem: mandaram embora, mandou embora, meu patrao, fui dispensado, fui mandado, acerto da empresa, registro em carteira, licenca maternidade, vale transporte, salario minimo, banco de horas, me dispensaram, contrato de experiencia, desligamento
+tambem: mandaram embora, mandou embora, meu patrao, fui dispensado, fui mandado, acerto da empresa, registro em carteira, licenca maternidade, vale transporte, salario minimo, banco de horas, me dispensaram, contrato de experiencia, desligamento, trabalhei no domingo, num domingo, trabalhar no domingo, no feriado, num feriado, sem folga, minha hora, valor da hora
 pensar: sim
 ---
 - Aviso prévio na dispensa sem justa causa: total em dias = min(30 + 3 x anos completos na mesma empresa; 90) (Lei 12.506/2011): passou de 90, são 90.

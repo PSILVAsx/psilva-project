@@ -17,7 +17,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
 {
     private static readonly TimeSpan Each = TimeSpan.FromSeconds(20), Whole = TimeSpan.FromSeconds(35), Longest = TimeSpan.FromHours(24);
     private sealed class Health { public DateTimeOffset Rest; public int Falls; public readonly Dictionary<string, DateTimeOffset> Tired = []; public readonly Dictionary<string, DateTimeOffset> Refused = []; public int Turn, KeyTurn; public readonly Queue<(DateTimeOffset At, string Model, long Tokens)> Minute = []; }
-    private readonly Lock _gate = new(); private readonly Dictionary<string, Health> _health = []; private Dictionary<string, Usage>? _usage; private ProviderPlan? _plan;
+    private readonly Lock _gate = new(); private readonly Dictionary<string, Health> _health = []; private bool _remembered; private Dictionary<string, Usage>? _usage; private ProviderPlan? _plan;
     private string? PlanFile => folder is null ? null : Path.Combine(folder, "provedores.json");
     private string? UsageFile => folder is null ? null : Path.Combine(folder, "provedores-uso.json");
 
@@ -28,9 +28,10 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
     {
         lock (_gate)
         {
-            _plan = ProviderPlan.Read(plan.Write()); if (PlanFile is { } f) Replace(f, _plan.Write());
+            Recall(); _plan = ProviderPlan.Read(plan.Write()); if (PlanFile is { } f) Replace(f, _plan.Write());
             // Mudar a configuração perdoa chave recusada e queda, mas não o limite do serviço: senão trocar a chave serviria para passar dele.
             foreach (var h in _health.Values) { h.Refused.Clear(); h.Rest = default; h.Falls = 0; }
+            Keep();
         }
     }
     private string? HistoryFile => folder is null ? null : Path.Combine(folder, "provedores-historico.jsonl");
@@ -60,7 +61,33 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
         }
     }
 
-    private Health Of(string id) => _health.TryGetValue(id, out var h) ? h : _health[id] = new();
+    private Health Of(string id) { Recall(); return _health.TryGetValue(id, out var h) ? h : _health[id] = new(); }
+
+    // ---- o que sobrevive a fechar e abrir: sem isto, reiniciar esqueceria o limite e insistiria em quem pediu para esperar
+
+    private sealed record Saved(DateTimeOffset Rest, int Falls, Dictionary<string, DateTimeOffset> Tired, Dictionary<string, DateTimeOffset> Refused, Dictionary<string, Cap> Limits);
+    private sealed record Cap(int Requests, long Tokens);
+    private string? StateFile => folder is null ? null : Path.Combine(folder, "provedores-estado.json");
+    private void Recall()
+    {
+        if (_remembered) return; _remembered = true;
+        try
+        {
+            if (StateFile is not { } f || !File.Exists(f)) return; var latest = clock.GetUtcNow() + Longest; DateTimeOffset Sane(DateTimeOffset t) => t < latest ? t : latest;   // relógio adiantado não prende ninguém
+            foreach (var (id, s) in JsonSerializer.Deserialize<Dictionary<string, Saved>>(File.ReadAllText(f)) ?? [])
+            {
+                if (s is null) continue; var h = _health[id] = new() { Rest = Sane(s.Rest), Falls = Math.Clamp(s.Falls, 0, 20) }; foreach (var (k, t) in s.Tired ?? []) h.Tired[k] = Sane(t); foreach (var (k, t) in s.Refused ?? []) h.Refused[k] = Sane(t);
+                foreach (var (m, c) in s.Limits ?? []) if (c is not null) _limits[id + "#" + m] = (c.Requests, c.Tokens);
+            }
+        }
+        catch (Exception e) when (e is JsonException or IOException) { log("A situação dos provedores não foi lida: " + e.Message); }
+    }
+    private void Keep()
+    {
+        if (StateFile is not { } f) return;
+        try { Replace(f, JsonSerializer.Serialize(_health.ToDictionary(h => h.Key, h => new Saved(h.Value.Rest, h.Value.Falls, h.Value.Tired, h.Value.Refused, _limits.Where(l => l.Key.StartsWith(h.Key + "#", StringComparison.Ordinal)).ToDictionary(l => l.Key[(h.Key.Length + 1)..], l => new Cap(l.Value.Requests, l.Value.Tokens)))))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("A situação dos provedores não foi gravada: " + e.Message); }
+    }
     private string? Key(Provider p, out string id)
     {
         var pool = Pool(p); if (pool.Length == 0) { id = ""; return null; }
@@ -134,7 +161,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
             foreach (var model in p.Models)
                 while (true)
                 {
-                    string? key; string id; lock (_gate) { if (Look(p).State != ProviderState.Ready || clock.GetUtcNow() < Free(p, model)) break; key = Key(p, out id); Of(p.Id).KeyTurn++; }
+                    string? key; string id; lock (_gate) { if (Look(p).State != ProviderState.Ready || clock.GetUtcNow() < Free(p, model)) break; key = Key(p, out id); Of(p.Id).KeyTurn++; if (key is not null) Count(p.Id, u => u with { Asked = u.Asked + 1 }, id, model); }   // conta junto com a escolha: dois pedidos ao mesmo tempo não usam a mesma vaga
                     if (key is null) break; var (text, again) = await TryAsync(p, model, key, id, persona, question, schema, limit.Token, cancellation);
                     if (text is not null) return (text, p.Name + ", na internet"); if (!again) break;
                 }
@@ -149,7 +176,6 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
         try
         {
             using var ask = new HttpRequestMessage(HttpMethod.Post, p.At("chat/completions")) { Content = JsonContent.Create(Body(p, model, persona, question, schema)) }; ask.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-            Both(u => u with { Asked = u.Asked + 1 });
             using var answer = await http.SendAsync(ask, limit.Token); Learn(p, model, answer);
             if (!answer.IsSuccessStatusCode) { Note($"erro {(int)answer.StatusCode}"); return (null, Refuse(p, model, keyId, answer)); }
             using var json = JsonDocument.Parse(await answer.Content.ReadAsStringAsync(limit.Token)); var root = json.RootElement;
@@ -252,7 +278,7 @@ public sealed partial class Switchboard(HttpClient http, Func<string, string, st
         {
             _usage = new(_usage ?? []) { [id] = change(Today(id)) }; if (model is not null) _usage[id + "#" + model] = change(Today(id + "#" + model));
             if (key is not null) { var k = id + "/" + key; _usage[k] = change(Today(k)) with { LastUsed = clock.GetUtcNow() }; _usage[Ever + ":" + k] = change(Total(k)) with { LastUsed = clock.GetUtcNow() }; }
-            try { if (UsageFile is { } f) Replace(f, JsonSerializer.Serialize(_usage)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("O consumo dos provedores não foi gravado: " + e.Message); }
+            try { if (UsageFile is { } f) Replace(f, JsonSerializer.Serialize(_usage)); Keep(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log("O consumo dos provedores não foi gravado: " + e.Message); }
         }
     }
 

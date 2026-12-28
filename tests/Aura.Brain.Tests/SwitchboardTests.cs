@@ -96,6 +96,45 @@ public class SwitchboardTests
     }
 
     [Fact]
+    public async Task ARestartDoesNotForgetLimitsAndRests()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName; var clock = new Clock(); var web = new Web(_ => Quota(Said("x"), 2)); Switchboard New() => new(new(web), (_, k) => Key + k, clock, _ => { }, folder);
+        var board = New(); board.Save(new() { Providers = [Keys(KeyStrategy.RoundRobin, ("k1", ""), ("k2", ""))] }); await Ask(board); await Ask(board); Assert.Null(await Ask(New())); Assert.Equal(2, web.Sent.Count); Assert.Equal(ProviderState.Limited, New().Status()[0].State);
+        clock.Now += TimeSpan.FromHours(10); var down = new Web(_ => Status(503)); board = new(new(down), (_, k) => Key + k, clock, _ => { }, folder); await Ask(board); Assert.Equal(ProviderState.Resting, New().Status()[0].State);
+        File.WriteAllText(Path.Combine(folder, "provedores-estado.json"), "cortado"); Assert.True(New().Ready); Directory.Delete(folder, true);
+    }
+
+    [Theory] [InlineData("a festa vai ter quarenta pessoas")] [InlineData("hoje o dia foi bem cansativo")]
+    public async Task RemarksDoNotSpendTheQuota(string said) { var web = new Web(_ => Said("não")); await Speech(Mind(Board(web, new(), null, P("aa"))), said); Assert.Empty(web.Sent); }
+
+    [Fact]
+    public async Task ManyAtOnceStayInsideTheSharedQuota()
+    {
+        var web = new Web(_ => Quota(Said("x"), 10)); var board = Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", ""), ("k2", ""), ("k3", ""))); await Ask(board); await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => Task.Run(() => Ask(board)))); Assert.Equal(10, web.Sent.Count);
+    }
+
+    /// <summary>De ponta a ponta por HTTP de verdade, com um serviço local que recusa, limita, cai e volta.</summary>
+    [Fact]
+    public async Task EndToEndOverRealHttp()
+    {
+        using var server = new HttpListener(); var port = 20000 + Random.Shared.Next(20000); server.Prefixes.Add($"http://127.0.0.1:{port}/"); server.Start(); var seen = new List<string>();
+        var serving = Task.Run(async () =>
+        {
+            while (true)
+            {
+                HttpListenerContext c; try { c = await server.GetContextAsync(); } catch (Exception e) when (e is HttpListenerException or ObjectDisposedException) { return; }
+                var key = c.Request.Headers["Authorization"]![^2..]; var body = JsonNode.Parse(await new StreamReader(c.Request.InputStream, System.Text.Encoding.UTF8).ReadToEndAsync())!; var model = body["model"]!.GetValue<string>(); lock (seen) seen.Add(key + model);
+                c.Response.Headers["x-ratelimit-limit-requests"] = "100"; if (key == "k1") c.Response.StatusCode = 401; else if (model == "m1") { c.Response.StatusCode = 429; c.Response.Headers["Retry-After"] = "120"; }
+                else { var ok = System.Text.Encoding.UTF8.GetBytes(await Said("Resposta de fora.").Content.ReadAsStringAsync()); await c.Response.OutputStream.WriteAsync(ok); } c.Response.Close();
+            }
+        });
+        var clock = new Clock(); var board = new Switchboard(new(new ToHere(port)), (_, k) => Key + k, clock, _ => { }); board.Save(new() { Providers = [Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "minha")) with { Models = ["m1", "m2"] }] });
+        Assert.Equal("Resposta de fora.", await Speech(Mind(board), "me explica o que é um banco de dados relacional")); Assert.Equal(["k1m1", "k2m1", "k2m2"], seen); Assert.Equal(["respondeu", "erro 429", "erro 401"], board.History().Select(e => e.Result));
+        server.Stop(); await serving; Assert.Equal("Resposta daqui.", await Speech(Mind(board), "me explica o que é um banco de dados relacional")); Assert.Equal(ProviderState.Resting, board.Status()[0].State);
+    }
+    private sealed class ToHere(int port) : DelegatingHandler(new HttpClientHandler { UseProxy = false }) { protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c) { r.RequestUri = new($"http://127.0.0.1:{port}{r.RequestUri!.AbsolutePath}"); return base.SendAsync(r, c); } }
+
+    [Fact]
     public async Task TheConversationSurvivesAKeyChange()
     {
         var web = new Web(r => r.Headers.Authorization!.Parameter!.EndsWith("k1", StringComparison.Ordinal) ? Status(401) : Said("Do reserva.")); var local = new Local(Think, """{"tool":"answer","speech":"Lembro do Kanban.","title":"x","points":[]}"""); var mind = Mind(Board(web, new(), null, Keys(KeyStrategy.RoundRobin, ("k1", "minha"), ("k2", "outra"))), local);

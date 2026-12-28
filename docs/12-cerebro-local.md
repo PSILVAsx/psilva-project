@@ -179,10 +179,12 @@ flowchart LR
 | 400, 404, 422 | O modelo sai por 1 h |
 | 413 | Só este pedido muda de modelo |
 
+- **Reiniciar não zera nada:** limites lidos, descansos e chaves recusadas ficam em `provedores-estado.json`, sem segredos.
+- **O que gasta a cota:** pergunta de conhecimento, conselho ou conta. Comentário, cumprimento e ação ficam no cérebro local.
 - **Histórico:** os últimos 500 pedidos, com chave (só o nome), modelo, resultado, tempo e tokens (`provedores-historico.jsonl`).
 - **Medição:** pedidos, respostas, tempo médio, limites, erros e tokens do dia (`provedores-uso.json`). Só números, nunca a pergunta.
 - **Provedor novo:** nome, endereço `https` público e chave. Vale qualquer serviço com o protocolo `chat/completions`; os modelos vêm da lista do próprio serviço.
-- **De fábrica:** Groq, Google Gemini e OpenRouter, desligados. Só o Groq foi provado de verdade; os outros foram testados com respostas simuladas.
+- **De fábrica:** Groq, Google Gemini e OpenRouter, desligados. Só o Groq foi provado de verdade, com duas credenciais de uma organização; várias organizações e os outros serviços, com respostas simuladas.
 - **O que vai:** o texto da pergunta e a ficha do assunto. **O que nunca vai:** som do microfone, conversa anterior, memória, arquivos, tela, e-mails, agenda e a lista de ações.
 - **O que nem é enviado:** pergunta que fala de senha, documento, e-mail, número longo, da sua empresa, de algo guardado na memória ou da conversa em andamento. O filtro é por palavras e pode deixar passar algo: não diga segredo em uma pergunta.
 - **O que cada um faz com os dados:** a janela mostra antes de ligar. O [Google pode usar perguntas do plano gratuito e mostrá-las a revisores](https://ai.google.dev/gemini-api/terms); o Groq [não guarda por padrão](https://console.groq.com/docs/your-data).
