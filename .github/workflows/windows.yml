@@ -46,7 +46,7 @@ jobs:
         run: |
           $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
           Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
-          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format4bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format8bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
           $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
           for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
       - name: Tela credenciais
@@ -55,7 +55,7 @@ jobs:
         run: |
           $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
           Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
-          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format4bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format8bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
           $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
           for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
       - name: Tela historico
@@ -64,7 +64,7 @@ jobs:
         run: |
           $f = "$PWD/prova/tela-$env:TELA.png"; if (-not (Test-Path $f)) { "sem tela"; exit 0 }
           Add-Type -AssemblyName System.Drawing; $img = [Drawing.Bitmap]::FromFile($f); $m = New-Object IO.MemoryStream
-          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format4bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+          $few = $img.Clone((New-Object Drawing.Rectangle 0, 0, $img.Width, $img.Height), [Drawing.Imaging.PixelFormat]::Format8bppIndexed); $few.Save($m, [Drawing.Imaging.ImageFormat]::Png)
           $b = [Convert]::ToBase64String($m.ToArray()); "letras: $($b.Length)"
           for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { Write-Output "::notice title=tela-$env:TELA-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
       - uses: actions/upload-artifact@v4

@@ -16,7 +16,7 @@ internal sealed class ProvidersForm : Form
 {
     private const string On = "on", Rank = "rank", Weight = "weight", Cap = "cap";
     private readonly Switchboard _board; private readonly CancellationTokenSource _closing = new(); private bool _filling;
-    private readonly DataGridView _grid = new() { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.None, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells };
+    private readonly DataGridView _grid = CredentialsForm.Table();
     private readonly Label _note = new() { AutoSize = true, MaximumSize = new(900, 0), Margin = new(3, 8, 3, 4) }, _status = new() { AutoSize = true, MaximumSize = new(900, 0), Margin = new(3, 4, 3, 4) };
     private readonly CheckBox _free = new() { Text = "Só gratuito: nenhum serviço pago recebe pergunta", AutoSize = true };
     private readonly CheckBox _all = new() { Text = "Usar provedores da internet nas perguntas difíceis", AutoSize = true };
@@ -36,7 +36,7 @@ internal sealed class ProvidersForm : Form
         foreach (var (text, act) in new (string, Action)[] { ("Chaves...", ManageKeys), ("Modelos...", () => _ = PickModelsAsync()), ("Novo provedor...", AddProvider), ("Remover provedor", RemoveProvider), ("Histórico...", () => { using var form = new HistoryForm(_board); form.ShowDialog(this); }), ("Fechar", Close) })
         { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(14), ColumnCount = 1, RowCount = 5 }; table.RowStyles.Add(new(SizeType.AutoSize)); table.RowStyles.Add(new(SizeType.Percent, 100)); for (var i = 0; i < 3; i++) table.RowStyles.Add(new(SizeType.AutoSize));
-        var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new(0) }; top.Controls.Add(_all); top.Controls.Add(_free); table.Controls.Add(top); table.Controls.Add(_grid); table.Controls.Add(_note); table.Controls.Add(_status); table.Controls.Add(buttons); Controls.Add(table);
+        var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new(0) }; top.Controls.Add(_all); top.Controls.Add(_free); table.Controls.Add(top); table.Controls.Add(_grid); table.Controls.Add(_note); table.Controls.Add(_status); table.Controls.Add(buttons); Controls.Add(table); Look.Apply(this);
         Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
     }
 
@@ -137,7 +137,7 @@ internal sealed class ProvidersForm : Form
         {
             Text = title; Font = new Font("Segoe UI", 10); AutoScaleMode = AutoScaleMode.Dpi; AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink; FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
             var ok = new Button { Text = "Continuar", AutoSize = true, DialogResult = DialogResult.OK }; var cancel = new Button { Text = "Cancelar", AutoSize = true, DialogResult = DialogResult.Cancel }; var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill }; buttons.Controls.AddRange([cancel, ok]);
-            var table = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(14), ColumnCount = 1 }; table.Controls.Add(Line(note)); foreach (var r in rows) table.Controls.Add(r); table.Controls.Add(buttons); Controls.Add(table); AcceptButton = ok; CancelButton = cancel;
+            var table = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(14), ColumnCount = 1 }; table.Controls.Add(Line(note)); foreach (var r in rows) table.Controls.Add(r); table.Controls.Add(buttons); Controls.Add(table); Look.Apply(this); AcceptButton = ok; CancelButton = cancel;
         }
         protected static Label Line(string t) => new() { Text = t, AutoSize = true, MaximumSize = new(470, 0), Margin = new(3, 6, 3, 2) };
     }

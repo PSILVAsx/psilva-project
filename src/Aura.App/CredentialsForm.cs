@@ -12,7 +12,7 @@ internal sealed class CredentialsForm : Form
 
     public CredentialsForm(Switchboard board, string id)
     {
-        (_board, _id) = (board, id); Text = "Chaves: " + Provider.Name; Font = new Font("Segoe UI", 10); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new(1040, 440); MinimumSize = new(760, 360); StartPosition = FormStartPosition.CenterParent; MinimizeBox = false;
+        (_board, _id) = (board, id); Text = "Chaves: " + Provider.Name; Font = new Font("Segoe UI", 10); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new(1180, 470); MinimumSize = new(760, 360); StartPosition = FormStartPosition.CenterParent; MinimizeBox = false;
         _grid.Columns.Add(new DataGridViewCheckBoxColumn { Name = "on", HeaderText = "Ligada" });
         foreach (var (name, title) in new[] { ("label", "Nome"), ("org", "Organização"), ("project", "Projeto"), ("state", "Situação"), ("today", "Pedidos hoje"), ("total", "Total"), ("tokens", "Tokens"), ("fails", "Erros"), ("time", "Tempo médio"), ("last", "Último uso"), ("checked", "Conferida"), ("added", "Cadastro"), ("key", "Identificador") })
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = title, ReadOnly = true, SortMode = DataGridViewColumnSortMode.NotSortable });
@@ -21,9 +21,9 @@ internal sealed class CredentialsForm : Form
         _how.Items.AddRange(["Rodízio: uma de cada vez", "A menos usada hoje", "A mais rápida", "Sempre a primeira; as outras, se ela falhar"]); _how.SelectedIndex = (int)Provider.Strategy;
         _how.SelectedIndexChanged += (_, _) => { if (!_filling) Keep(Provider with { Strategy = (KeyStrategy)_how.SelectedIndex }); };
         var top = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill }; top.Controls.Add(new Label { Text = "Como as chaves se revezam", AutoSize = true, Margin = new(3, 7, 3, 3) }); top.Controls.Add(_how);
-        var note = new Label { AutoSize = true, MaximumSize = new(980, 0), Margin = new(3, 6, 3, 6), Text = "Revezam-se as chaves da mesma organização, dividindo o limite dela. Chave de outra organização fica de reserva e entra se as atuais forem recusadas; limite esgotado não troca de organização." };
+        var note = new Label { AutoSize = true, MaximumSize = new(1120, 0), Margin = new(3, 6, 3, 6), Text = "Revezam-se as chaves da mesma organização, dividindo o limite dela. Chave de outra organização fica de reserva e entra se as atuais forem recusadas; limite esgotado não troca de organização." };
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true }; foreach (var (text, act) in new (string, Action)[] { ("Adicionar...", () => _ = EditAsync(null)), ("Editar...", () => { if (Chosen is { } k) _ = EditAsync(k); }), ("Testar", () => _ = TestAsync()), ("Conferir todas", () => _ = TryAsync(async () => { await _board.WatchAsync(_closing.Token); Measure(); Say("Todas conferidas."); })), ("Subir", Raise), ("Priorizar organização", First), ("Remover", Remove), ("Fechar", Close) }) { var b = new Button { Text = text, AutoSize = true }; b.Click += (_, _) => act(); buttons.Controls.Add(b); }
-        Controls.Add(Stack(1, top, _grid, _orgs, note, _status, buttons)); Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
+        Controls.Add(Stack(1, top, _grid, _orgs, note, _status, buttons)); Look.Apply(this); Fill(); _tick.Tick += (_, _) => Measure(); _tick.Start();
     }
 
     internal static DataGridView Table() => new() { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.None, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells };
@@ -50,7 +50,7 @@ internal sealed class CredentialsForm : Form
     {
         var all = _board.Credentials(Provider).ToDictionary(k => k.Key.Id); var orgs = _board.Organizations(Provider);
         var lines = string.Join("\n", orgs.Select((o, i) => $"{i + 1}. {(o.Name.Length == 0 ? "Sem organização" : o.Name)}: {o.Describe()}; {o.Accepted} de {o.Keys} chaves aceitas; hoje {o.Today.Asked} pedidos, {o.Today.Failed + o.Today.Limited} erros, {o.Today.TokensIn + o.Today.TokensOut:N0} tokens."));
-        if (orgs.Count > 1) lines += $"\nSoma: {orgs.Sum(o => o.Today.Asked)} pedidos hoje, {orgs.Sum(o => o.Today.TokensIn + o.Today.TokensOut):N0} tokens."; if (_orgs.Text != lines) _orgs.Text = lines; _orgs.ForeColor = orgs.Any(o => o.Full >= OrganizationStatus.Near) ? Color.Firebrick : SystemColors.ControlText;
+        if (orgs.Count > 1) lines += $"\nSoma: {orgs.Sum(o => o.Today.Asked)} pedidos hoje, {orgs.Sum(o => o.Today.TokensIn + o.Today.TokensOut):N0} tokens."; if (_orgs.Text != lines) _orgs.Text = lines; _orgs.ForeColor = orgs.Any(o => o.Full >= OrganizationStatus.Near) ? Look.Warn : Look.Calm;
         foreach (DataGridViewRow row in _grid.Rows)
             if (row.Tag is string id && all.TryGetValue(id, out var k))
             {
@@ -120,6 +120,6 @@ internal sealed class HistoryForm : Form
             var all = board.History(); if (!force && !first && Equals(all.FirstOrDefault(), newest)) return; (first, newest) = (false, all.FirstOrDefault()); grid.Rows.Clear(); var shown = all.Where(e => !only.Checked || e.Result != "respondeu").Take(300).ToArray();
             foreach (var e in shown) grid.Rows.Add($"{e.At.ToLocalTime():dd/MM HH:mm:ss}", e.Provider, e.Key, e.Model, e.Result, $"{e.Seconds:0.0} s", $"{e.Tokens:N0}"); empty.Text = shown.Length == 0 ? only.Checked ? "Nenhum erro." : "Nenhum pedido ainda." : $"{shown.Length} pedidos.";
         }
-        only.CheckedChanged += (_, _) => Fill(true); Controls.Add(CredentialsForm.Stack(1, only, grid, empty)); Fill(true); var tick = new System.Windows.Forms.Timer { Interval = 2000 }; tick.Tick += (_, _) => Fill(false); tick.Start(); FormClosed += (_, _) => tick.Dispose();
+        only.CheckedChanged += (_, _) => Fill(true); Controls.Add(CredentialsForm.Stack(1, only, grid, empty)); Look.Apply(this); Fill(true); var tick = new System.Windows.Forms.Timer { Interval = 2000 }; tick.Tick += (_, _) => Fill(false); tick.Start(); FormClosed += (_, _) => tick.Dispose();
     }
 }
