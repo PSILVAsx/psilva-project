@@ -57,7 +57,9 @@ public sealed partial class AuraWindow : Form, IDisplay, IShell
         s.IsNonClientRegionSupportEnabled = true;       // arrastar o pop-up pelo rosto
         core.SetVirtualHostNameToFolderMapping(Host, uiFolder, CoreWebView2HostResourceAccessKind.Deny);
         core.NavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith($"https://{Host}/", StringComparison.Ordinal);
-        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.FrameNavigationStarting += (_, e) => e.Cancel = !e.Uri.StartsWith("https://www.youtube-nocookie.com/embed/", StringComparison.Ordinal) && e.Uri != "about:blank";
+        // O tocador do YouTube tem um atalho para o site: com um clique da pessoa, ele abre no navegador dela.
+        core.NewWindowRequested += (_, e) => { e.Handled = true; if (e.IsUserInitiated && Aura.Core.World.Rss.Safe(e.Uri, Aura.Core.World.Sites.Video) is { } page) try { new Explorer().OpenPage(page); } catch (Exception x) when (x is System.ComponentModel.Win32Exception or ArgumentException) { Log.Write("Página não abriu: " + x.Message); } };
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.WebMessageReceived += (_, e) =>
         {

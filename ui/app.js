@@ -42,7 +42,7 @@ const ACOES = {
   diagram: m => { if (m.action === 'show') mapa.fecha(); diagrama.recebe(m); },
   controls: m => barra.controles(m),
   ear: m => barra.ouve(m.value),
-  mode: m => { document.body.dataset.modo = m.mode; document.body.classList.toggle('compacto', m.mode === 'compact'); paineis.arruma(); },
+  mode: m => { document.body.dataset.modo = m.mode; document.body.classList.toggle('compacto', m.mode === 'compact'); if (m.mode === 'compact' || m.mode === 'hidden') paineis.remove('camera'); paineis.arruma(); },
   captions: m => document.body.classList.toggle('sem-legenda', !m.on),
 };
 globalThis.aura = { quadros: () => rosto.quadros, diagrama: () => ({ aberto: diagrama.aberto, pecas: diagrama.pecas.size, escala: diagrama.escala }), mapa: () => ({ aberto: !!mapa.mapa, carregado: !!mapa.mapa?.areTilesLoaded(), zoom: mapa.mapa?.getZoom(), parado: !mapa.mapa?.isMoving(), erro: mapa.erro }) };   // conferido pela prova automática

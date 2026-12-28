@@ -22,6 +22,7 @@ public sealed record Panel(string Id, string Title, IReadOnlyList<Block> Blocks)
 [JsonDerivedType(typeof(WeekBlock), "week")]
 [JsonDerivedType(typeof(AgendaBlock), "agenda")]
 [JsonDerivedType(typeof(CountdownBlock), "countdown")]
+[JsonDerivedType(typeof(LiveBlock), "live")]
 public abstract record Block;
 public sealed record NumberBlock(string Value, string? Caption = null, string? Level = null) : Block;
 public sealed record GaugesBlock(IReadOnlyList<Gauge> Items) : Block;
@@ -41,6 +42,8 @@ public sealed record WeekDay(string Name, double Min, double Max, int Rain, stri
 public sealed record AgendaBlock(double? Now, IReadOnlyList<double> At) : Block;
 /// <summary>Tempo correndo. A tela conta sozinha até <paramref name="Ends"/>, em milissegundos desde 1970.</summary>
 public sealed record CountdownBlock(long Ends, double Minutes, string Caption) : Block;
+/// <summary>Transmissão ao vivo do YouTube, no tocador oficial. A tela só aceita o identificador do vídeo, nunca um endereço.</summary>
+public sealed record LiveBlock(string Id, string Name) : Block;
 
 public static class Blocks
 {

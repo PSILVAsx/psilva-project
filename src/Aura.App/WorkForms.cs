@@ -15,7 +15,11 @@ internal static class WorkKeys
     public static JiraAccount? Jira() { try { return Vault.Load(JiraTarget) is { } k && JsonSerializer.Deserialize<string?[]>(k.User) is [{ } site, { } email, var cloud, var me] ? new(site, email, k.Secret, cloud, me) : null; } catch (JsonException) { return null; } }
     public static void Save(TrelloAccount a) => Vault.Save(TrelloTarget, a.Key, a.Token);
     public static void Save(JiraAccount a) => Vault.Save(JiraTarget, JsonSerializer.Serialize(new[] { a.Site, a.Email, a.Cloud, a.Me }), a.Token);
-    public static void Delete(string service) => Vault.Delete(service switch { "obs" => ObsTarget, "gmail" => GmailTarget, "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+    public static void Delete(string service) => Vault.Delete(service switch { "cameras" => CamerasTarget, "obs" => ObsTarget, "gmail" => GmailTarget, "microsoft" => MicrosoftTarget, "jira" => JiraTarget, "trello" => TrelloTarget, "google" or "outlook" => CalendarTarget + service, _ => throw new ArgumentException("Serviço fora da lista.", nameof(service)) });
+
+    private const string CamerasTarget = "Aura/Cameras";
+    public static string? Cameras() => Vault.Load(CamerasTarget)?.Secret;
+    public static void SaveCameras(string key) => Vault.Save(CamerasTarget, "YouTube", key);
 
     private const string ObsTarget = "Aura/OBS";
     public static ObsKey? Obs() => Vault.Load(ObsTarget) is { } k && int.TryParse(k.User, out var port) ? new(k.Secret, port) : null;
@@ -62,7 +66,7 @@ internal abstract class ConnectForm : Form
         var remove = new Button { Text = "Remover chave", AutoSize = true, Enabled = connected }; var cancel = new Button { Text = "Fechar", AutoSize = true, DialogResult = DialogResult.Cancel };
         remove.Click += (_, _) => { try { if (service == "microsoft") WorkKeys.DeleteMicrosoft(); else WorkKeys.Delete(service); remove.Enabled = false; _status.Text = "Chave removida deste computador."; } catch (System.ComponentModel.Win32Exception e) { _status.Text = "O Windows não deixou remover. " + e.Message; } };
         _save.Click += async (_, _) => await TryAsync();
-        remove.Visible = service is "trello" or "jira" or "obs";                                             // a agenda se desconecta por voz, dizendo qual
+        remove.Visible = service is "trello" or "jira" or "obs" or "cameras";                                             // a agenda se desconecta por voz, dizendo qual
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill }; buttons.Controls.AddRange([cancel, _save, remove]);
         var table = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new(14), ColumnCount = 1 }; foreach (var r in rows) table.Controls.Add(r); table.Controls.Add(_status); table.Controls.Add(buttons);
         Controls.Add(table); AcceptButton = _save; CancelButton = cancel;
@@ -193,6 +197,25 @@ internal sealed class ObsForm : ConnectForm
         var key = ObsKey.Of(_password.Text, _port.Text);
         try { await using var obs = await ObsLink.OpenAsync(key.Password, key.Port, cancellation); cancellation.ThrowIfCancellationRequested(); WorkKeys.Save(key); _password.Clear(); return $"OBS {obs.Version}"; }
         catch (ObsException e) { throw new FormatException(e.Trouble == ObsTrouble.Password ? "O OBS não aceitou essa senha. Copie de novo em \"Mostrar informações de conexão\"." : "Não achei o OBS. Confira se ele está aberto e com o servidor WebSocket ativado."); }
+    }
+}
+
+/// <summary>A chave gratuita da busca do YouTube, para as câmeras públicas do mapa.</summary>
+internal sealed class CamerasForm : ConnectForm
+{
+    private readonly TextBox _key = Box(secret: true, hint: "começa com AIza");
+    public CamerasForm() => Build("Conectar as câmeras", "cameras", WorkKeys.Cameras() is not null,
+        Note("Mostra na tela câmeras que os próprios donos transmitem no YouTube. É gratuito: 100 buscas por dia. A chave fica no cofre do Windows e só é enviada ao Google. Não ative faturamento: não precisa de cartão."),
+        Page("1. Abrir o Google Cloud, criar um projeto e ativar a \"YouTube Data API v3\"", () => "https://console.cloud.google.com/apis/library/youtube.googleapis.com"),
+        Page("2. Em Credenciais, escolher \"Criar credenciais\" e \"Chave de API\". Restrinja a chave a essa API e copie", () => "https://console.cloud.google.com/apis/credentials"), Note("Chave"), _key,
+        Page("Ao usar as câmeras valem os Termos do YouTube", () => "https://www.youtube.com/t/terms"), Page("e a Política de Privacidade do Google", () => "https://policies.google.com/privacy"));
+    protected override async Task<string> ConnectAsync(WorkWeb web, CancellationToken cancellation)
+    {
+        var key = _key.Text.Trim(); if (!Aura.Core.World.LiveCameras.Valid(key)) throw new FormatException("Confira a chave: ela começa com AIza e tem cerca de 39 letras.");
+        using var cameras = new Aura.Core.World.LiveCameras(new HttpClientHandler { AllowAutoRedirect = false }, () => key, TimeProvider.System);
+        try { await cameras.CheckAsync(key, cancellation); }
+        catch (Aura.Core.World.CameraException e) { throw new FormatException(e.Trouble switch { Aura.Core.World.CameraTrouble.Limit => "A chave vale, mas as buscas de hoje acabaram. Tente amanhã.", Aura.Core.World.CameraTrouble.Offline => "O YouTube não respondeu. Confira a internet e tente de novo.", _ => "O Google não aceitou a chave. Confira se copiou inteira e se a YouTube Data API v3 está ativada; pode levar alguns minutos." }); }
+        cancellation.ThrowIfCancellationRequested(); WorkKeys.SaveCameras(key); _key.Clear(); return "YouTube";
     }
 }
 

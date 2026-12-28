@@ -142,7 +142,7 @@ internal sealed class AuraContext : ApplicationContext, IShell
     private void ConnectWork(string service)
     {
         if (_connecting || service == "providers" && _aura is null) return; _connecting = true;
-        try { using Form form = service switch { "jira" => new JiraForm(), "calendar" => new CalendarForm(), "microsoft" => new MicrosoftForm(), "gmail" => new GmailForm(), "providers" => new ProvidersForm(_aura!.Far), "obs" => new ObsForm(), _ => new TrelloForm() }; form.ShowDialog(); } finally { _connecting = false; }
+        try { using Form form = service switch { "jira" => new JiraForm(), "calendar" => new CalendarForm(), "microsoft" => new MicrosoftForm(), "gmail" => new GmailForm(), "providers" => new ProvidersForm(_aura!.Far), "obs" => new ObsForm(), "cameras" => new CamerasForm(), _ => new TrelloForm() }; form.ShowDialog(); } finally { _connecting = false; }
     }
 
     /// <summary>Chave se cola, não se diz em voz alta.</summary>

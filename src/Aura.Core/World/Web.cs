@@ -13,6 +13,8 @@ public static class Sites
     public static readonly string[] All = [Places, Routes, Weather, Quakes, WikiPt, WikiEn, .. News];
     /// <summary>De quem ela aceita abrir uma página no navegador.</summary>
     public static readonly string[] Readable = ["globo.com", "ebc.com.br", "bbc.com", "bbc.co.uk", "news.google.com"];
+    /// <summary>Onde uma câmera pública abre no navegador.</summary>
+    public static readonly string[] Video = ["youtube.com"];
     /// <summary>Páginas dos quadros da pessoa.</summary>
     public static readonly string[] Work = ["trello.com", "atlassian.net"];
     /// <summary>Onde os e-mails abrem no navegador.</summary>

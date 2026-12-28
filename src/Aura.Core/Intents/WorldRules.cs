@@ -17,6 +17,12 @@ public sealed partial class IntentRouter
         R("map.forgetHome", @"^(?:esquec\w*|apag\w*|forget|delete) (?:onde (?:eu )?moro|(?:o )?meu endereco|a minha casa|my (?:address|home)|where i live)$"),
         R("map.home", @"^(?:(?:eu )?moro (?:em|na|no)|(?:a )?minha casa (?:fica|e|esta)(?: (?:em|na|no))?|(?:o )?meu endereco e(?: (?:em|na|no))?|i live (?:in|at|on)|my (?:home|house|address) is(?: (?:in|at|on))?) (?<p>.+)$", Where),
 
+        R("camera.connect", @"^(?:quero |vamos |pode )?(?:(?:re)?conect|integr|configur|vincul|connect|set up)\w* (?:as? |the )?cameras?(?: (?:ao vivo|publicas?|do mapa|do youtube|live))*$"),
+        R("camera.disconnect", @"^(?:desconect|apag|remov|esquec|disconnect|delete)\w* (?:a chave d)?(?:as? |the )?cameras?(?: (?:ao vivo|publicas?|do youtube))*(?: key)?$"),
+        R("camera.close", @"^(?:fech|tir|escond|par|close|hide|stop)\w* (?:de mostrar )?(?:as? |essa |the |this )?cameras?(?: (?:ao vivo|da tela))*$"),
+        R("camera.show", $@"^(?:(?:(?:me )?(?:mostr|abr|coloc|bot|ach|procur|busc|tem|ha|show|open|find)\w*|quero ver|ver|is there|are there)(?: me)? )?(?:(?:a|as|o|uma?|umas|alguma|the|any) )*(?:live )?(?:cameras?|webcams?)(?: (?:ao vivo|publicas?|live|agora|em tempo real))* (?:(?:{On}|d[eoa]s?|of|from) (?:o |a |the )?(?<p>.+?)|(?<p>daqui|aqui|here))(?: (?:ao vivo|agora|live|right now))?$",
+            m => Regex.IsMatch(m.Groups["p"].Value, @"\b(?:obs|computador|pc|notebook|celular|telefone|iphone|teams|zoom|meet|reuniao|live|vizinh\w*|segundo plano|seguranca|carro|canon|sony|nikon|computer|phone|laptop)\b") ? null : Regex.IsMatch(m.Groups["p"].Value, "^(?:aqui|la|daqui|ali|here|there)$") ? [] : Where(m)),
+
         R("map.route", $@"^(?:(?:trac|faz|faca|calcul|mostr|me d|qual|abr|show|get)\w* )?(?:(?:e|a|o|me|the|uma?) )*(?:melhor )?(?:rota|caminho|trajeto|route|directions|way)(?: (?:de carro|by car))?(?: (?:de|do|da|from) (?<f>.+?))? {To} {Article}(?<t>.+)$", Trip),
         R("map.route", $@"^como (?:e que )?(?:eu )?(?:faco para |faco pra )?(?:cheg\w+|vou)(?: (?:de|do|da) (?<f>.+?))? (?:em|no|na|{To}) {Article}(?<t>.+)$|^how do i get to (?:the )?(?<t>.+)$", Trip),
         R("map.route", $@"^(?:quanto tempo|quantos minutos)(?: (?:eu )?(?:leva|levo|demora|demoro|da|e))?(?: de carro)?(?: (?:de|do|da) (?<f>.+?)| daqui)? {To} {Article}(?<t>.+)$|^(?:how long|how far)(?: (?:is it|does it take))?(?: from (?<f>.+?))? to (?:the )?(?<t>.+)$", m => m.Groups["t"].Value.Contains("entreg", StringComparison.Ordinal) ? null : Trip(m)),

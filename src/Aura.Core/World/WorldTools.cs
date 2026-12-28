@@ -11,7 +11,7 @@ namespace Aura.Core.World;
 public interface IHome { Place? Current { get; } void Save(Place place); void Forget(); }
 
 /// <summary>O mapa e o mundo por voz: achar lugares, o que há por perto, rotas, tempo e terremotos. Só leitura.</summary>
-public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choices choices, TimeProvider clock)
+public sealed partial class WorldTools(Atlas atlas, IDisplay display, IHome home, Choices choices, TimeProvider clock)
 {
     private Place? _here;                 // o último lugar mostrado: é o "aqui" e o "daí"
     private IReadOnlyList<Place> _listed = [];
@@ -110,6 +110,9 @@ public sealed class WorldTools(Atlas atlas, IDisplay display, IHome home, Choice
         });
         yield return new DelegateTool(new("map.forgetHome", "esquecer onde a pessoa mora", Risk.Reversible), c => { home.Forget(); return new(true, c.Say("Esqueci o seu endereço.", "I forgot your address.")) { ForgetsTalk = true }; });
     }
+
+    /// <summary>O mapa com as câmeras públicas.</summary>
+    public IEnumerable<ITool> Create(LiveCameras cameras, IOpener opener, Action connect, Action forget) => Create().Concat(Watching(cameras, opener, connect, forget));
 
     private static DelegateTool Net(string name, string description, string[] hosts, ToolParameter[] parameters, Func<ToolContext, CancellationToken, Task<ToolResult>> work) =>
         new(new(name, description, Risk.Network) { Hosts = hosts, Parameters = parameters, Timeout = TimeSpan.FromSeconds(30) }, async (c, ct) => await Online(c, () => work(c, ct), ct));

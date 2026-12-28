@@ -86,6 +86,13 @@ const BLOCOS = {
     (b.labels ?? []).forEach((t, i, v) => s.append(sv('text', { class: 'eixo', x: x0 + (x1 - x0)*i/(v.length - 1 || 1), y: 119, 'text-anchor': i === 0 ? 'start' : i === v.length - 1 ? 'end' : 'middle' }, t)));
     d.append(s); return d;
   },
+  // Câmera pública no tocador oficial. Começa sem som, e só o identificador vem de fora.
+  live: b => {
+    const d = el('div', 'camera'); if (!/^[\w-]{11}$/.test(b.id) || document.body.classList.contains('compacto')) return d;
+    const f = Object.assign(document.createElement('iframe'), { title: b.name, allow: 'autoplay; encrypted-media', referrerPolicy: 'strict-origin-when-cross-origin' });
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups'); f.src = `https://www.youtube-nocookie.com/embed/${b.id}?autoplay=1&mute=1&playsinline=1&rel=0&origin=${encodeURIComponent(location.origin)}`;
+    d.append(f); return d;
+  },
   text: b => el('p', 'texto', b.text),
 };
 
@@ -98,6 +105,8 @@ export class Paineis {
     this.lados = { e: document.getElementById('esquerda'), d: document.getElementById('direita') };
     this.tela = document.getElementById('filamentos'); this.pergunta = document.getElementById('pergunta');
     addEventListener('resize', () => this.arruma()); document.getElementById('palco').addEventListener('scroll', () => this.estreito && this.tece());
+    // Vídeo tocando sem ninguém ver só gasta: some junto com a janela.
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.remove('camera'); });
     document.fonts?.ready.then(() => this.arruma()); this.arruma();
   }
   get estreito() { return innerWidth <= 1080; }

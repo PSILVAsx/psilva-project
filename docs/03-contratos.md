@@ -76,7 +76,7 @@ O módulo de controle está descrito em [09](09-controle-do-windows.md).
 
 ## Painéis
 
-Um painel tem `id`, `title`, blocos, `source` e `updated`. Os blocos são `number`, `gauges`, `rows`, `series`, `text`, `week` (previsão), `agenda` (o dia em uma linha) e `countdown` (tempo de foco, que a tela conta sozinha). Pedir de novo o mesmo assunto atualiza o painel no lugar, sem criar outro.
+Um painel tem `id`, `title`, blocos, `source` e `updated`. Os blocos são `number`, `gauges`, `rows`, `series`, `text`, `week` (previsão), `agenda` (o dia em uma linha) `countdown` (tempo de foco, que a tela conta sozinha) e `live` (câmera pública: só o identificador do vídeo, nunca um endereço). Pedir de novo o mesmo assunto atualiza o painel no lugar, sem criar outro.
 
 Nada fica em caixa. Cada painel encosta em um arco com o mesmo centro dos anéis da figura, ligado a ela por um fio e por partículas (`tece` em `ui/paineis.js`). Decidido em 27/12/2026: as caixas de cor sólida não combinavam com a figura.
 
