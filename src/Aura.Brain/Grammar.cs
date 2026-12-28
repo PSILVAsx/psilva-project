@@ -30,6 +30,8 @@ internal static class Grammar
             "integer" => "integer", "boolean" => "boolean",
             // Um limite que a tradução ignora em silêncio parece valer e não vale: aconteceu com "pattern".
             "string" when s["pattern"] is not null => throw new NotSupportedException("Use \"has\" no lugar de \"pattern\"."),
+            // Nome de passo de conta: "preço final" não podia ser usado na expressão seguinte, e a conta era montada de novo.
+            "string" when s["word"] is not null => $"\"\\\"\" [a-z] [a-z_]{{0,{(int)s["maxLength"]! - 1}}} \"\\\"\"",
             "string" when (string?)s["has"] is { } inside => $"\"\\\"\" [^\"\\\\0-9\\x7F\\x00-\\x1F]{{4,140}} {Literal(JsonValue.Create(inside).ToJsonString(Plain)[1..^1])} char{{0,300}} \"\\\"\"",
             "string" => $"\"\\\"\" char{((int?)s["maxLength"] is { } most ? $"{{0,{most}}}" : "*")} \"\\\"\"",
             "array" when s["prefixItems"] is JsonArray cells => "\"[\" " + string.Join(" \",\" ", cells.Select(c => Rule(c!, named))) + " \"]\"",

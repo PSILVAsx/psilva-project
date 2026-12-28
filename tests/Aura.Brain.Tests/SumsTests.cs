@@ -9,7 +9,7 @@ public sealed class SumsTests
     {
         var full = Sums.Named("""{"tool":"sums","asked":"total em reais","facts":[["3","camisas"],["45","reais cada"]],"relation":"some e desconte","sums":[["cheio","preço das três","3 * 45"],["total","com desconto","cheio * 0.9"]]}""");
         Assert.Contains("121.5", Sums.Solve(full)); Assert.Equal("121,5", Sums.Figure(Sums.Solve(full))); Assert.Equal("", Sums.Doubt(full)); Assert.Equal("quebrado", Sums.Named("quebrado"));
-        Assert.Contains("\"[\"", Grammar.From(Sums.Schema));
+        Assert.Contains("[a-z] [a-z_]{0,15}", Grammar.From(Sums.Schema));
     }
 
     [Fact]

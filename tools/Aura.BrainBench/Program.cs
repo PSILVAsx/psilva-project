@@ -380,6 +380,7 @@ sealed class Probe(LlamaServer server) : ILanguageModel
     public async Task<string> CompleteAsync(ChatRequest r, Action<string>? partial, CancellationToken c)
     {
         if (!r.Reason) { All.Clear(); if (!r.Messages[^1].Content.Contains("Contas resolvidas", StringComparison.Ordinal)) Sum = null; } else if (Environment.GetCommandLineArgs().Any(a => a is "rota" or "ineditas" or "arquivos" or "novos" or "memoria" or "conselho" or "mundo" or "livre" or "cuidar" or "trabalho" or "investiga" or "companhia" or "papel" or "correio" or "estudio" or "ajustes")) return """{"tool":"ignore"}""";
+        if (r.Messages[^1].Content is var asked && asked.IndexOf("[Você montou antes", StringComparison.Ordinal) is > 0 and var again) Console.WriteLine($"   de novo: {Sum?.ReplaceLineEndings(" ")}\n   porque {asked[again..]}");
         Pieces.Add(0); var text = await server.CompleteAsync(r, soFar => { Pieces[^1]++; partial?.Invoke(soFar); }, c); if (text.Contains("\"sums\"", StringComparison.Ordinal)) Sum = text; All.Add(text);
         if (text.Contains("\"opening\"", StringComparison.Ordinal)) Openings.Add(System.Text.Json.JsonDocument.Parse(text).RootElement.GetProperty("opening").GetString()!);
         return text;

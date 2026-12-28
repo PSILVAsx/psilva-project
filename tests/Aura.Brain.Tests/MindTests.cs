@@ -178,8 +178,9 @@ public class MindTests
         Assert.Equal("Deixa eu comparar o que cada um atrasa. Comece pelo pagamento.", string.Join(" ", said));
     }
 
-    [Theory, InlineData("Vou somar os três meses."), InlineData("Dá uns 40 reais, deixa eu conferir."), InlineData("Vou ver.")]
-    public void AnOpeningWithANumberIsNotSaid(string opening) => Assert.Equal(opening.StartsWith("Vou somar", StringComparison.Ordinal) || opening.Contains('4') || opening.Length < 12 ? "" : opening, LocalMind.Ahead(Aura.Core.Assistant.Thought.NotForMe with { Opening = opening }));
+    [Theory, InlineData("Vou somar os três meses.", "Vou somar os três meses."), InlineData("Vou somar os 40 reais.", ""), InlineData("Vou ver.", ""), InlineData("Deixa eu olhar isso com você", "Deixa eu olhar isso com você.")]
+    [InlineData("Vou montar um roteiro para a conversa com o seu chefe, com calma, para que ele entenda bem o motivo do atraso e o que você já fez para resolv", "Vou montar um roteiro para a conversa com o seu chefe, com calma.")]
+    public void TheOpeningOnlyRepeatsNumbersThePersonSaid(string opening, string spoken) => Assert.Equal(spoken, LocalMind.Ahead("quanto gastei em três meses", Aura.Core.Assistant.Thought.NotForMe with { Opening = opening }));
 
     [Theory, InlineData("me explica o que é inflação", true), InlineData("qual a diferença entre latência e banda", true), InlineData("vale a pena trocar de emprego", false), InlineData("por que meu computador está lento", false), InlineData("abre o navegador", false)]
     public void WhoWantsToUnderstandIsAnsweredRightAway(string said, bool direct) => Assert.Equal(direct, LocalMind.Explains(said));

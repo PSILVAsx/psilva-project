@@ -29,6 +29,8 @@ internal static partial class Sums
     // Uma linha de textos na ordem combinada: repetir "name", "what" e "expression" em cada passo era quase metade do que ela escrevia antes de poder falar.
     private static JsonObject Row(params int[] letters) => new() { ["type"] = "array", ["prefixItems"] = new JsonArray([.. letters.Select(n => (JsonNode)new JsonObject { ["type"] = "string", ["maxLength"] = n })]) };
 
+    private static JsonObject StepRow() { var row = Row(16, 80, 120); row["prefixItems"]![0]!["word"] = true; return row; }
+
     /// <summary>Devolve os nomes às linhas curtas que o cérebro escreveu.</summary>
     internal static string Named(string text)
     {
@@ -53,7 +55,7 @@ internal static partial class Sums
             ["sums"] = new JsonObject
             {
                 ["type"] = "array", ["maxItems"] = Most,
-                ["items"] = Row(16, 80, 120),
+                ["items"] = StepRow(),
             },
         },
     };
@@ -135,7 +137,7 @@ internal static partial class Sums
         return !said.Any(n => right.Any(r => Math.Abs(n - r) <= Math.Max(Math.Abs(r) * 0.02m, r == Math.Floor(r) ? 0 : 1)));
     }
     /// <summary>Os números de um texto, em algarismos ou por extenso; "24,6 mil" é 24600, e hora do relógio conta como hora e como minutos.</summary>
-    private static HashSet<decimal> Figures(string text)
+    internal static HashSet<decimal> Figures(string text)
     {
         var all = new HashSet<decimal>(Said.Numbers(text).Select(n => n.Value));
         foreach (var (_, m) in Said.Clocks(text)) { all.Add(m / 60); all.Add(m / 60 > 12 ? m / 60 - 12 : m / 60); all.Add(m % 60); }
