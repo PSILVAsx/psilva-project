@@ -344,6 +344,22 @@ Ata, foco, avisos e hora no mundo, pedidos de um jeito livre: 7 de 8. "Quantos m
 
 Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de priorização (login social, relatório ou erro de pagamento, uma sprint e dois desenvolvedores) recomendou corrigir o pagamento primeiro e explicou por quê.
 
+### Décima quarta prova (29/12/2026)
+
+30 perguntas nunca usadas: 26 no corretor, **24 na leitura**. A carteira foi de 11 para **13 de 13**. O corretor aceitou dois erros: a margem saiu 33,7% em vez de 33,3%, e a previsão de custo usou um orçamento que ninguém disse.
+
+| O que ela fazia | O que mudou |
+|---|---|
+| "Rede barra 26" virou 4 bilhões de aparelhos; "quantas barra 28 cabem em uma 24" virou 24 ÷ 28 | O tamanho de cada rede vai pronto junto do pedido |
+| Em um lugar três horas adiantado, tirou as três horas | O lado do fuso vai pronto |
+| Com dois dados, achou 6 pares para a soma dez (são 3) | A contagem dos pares vai pronta |
+| "Cento e oitenta uma coisa" virou 181 | Sem o "e", o "uma" não entra no número |
+| Previu o custo final com um orçamento de cem mil que ninguém disse | Valor que não está no pedido é recusado em conta de projeto |
+| Branch apagada: falou do histórico sem dar o comando | A ficha traz `git reflog` e `git branch` |
+| "Domingo sem folga" pedia uma margem de folga, e 360 virou 540 | "Sem folga" não é margem |
+
+Dois avisos mandavam refazer contas certas (minutos lidos como horas e notas de um acorde): saíram. O rascunho da conta também ficou mais curto, para a resposta vir antes. **Estas mudanças ainda não foram medidas com o cérebro.**
+
 ## Limites
 
 - Não chega ao nível de Claude ou GPT. Em projeto complexo, trate como um bom colega que pode errar.

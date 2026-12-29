@@ -555,6 +555,41 @@ static class Hard
         ("contexto", [new("meu carro faz doze quilômetros por litro e a gasolina está seis reais", ""), new("vou viajar trezentos e sessenta quilômetros", ""), new("quanto vou gastar", "answer|think|math.calc", @"\b180\b|cento e oitenta")]),
     ];
 
+    /// <summary>Escrita em 29/12/2026, depois das correções da décima quarta: só mede.</summary>
+    public static readonly (string Kind, Turn[] Turns)[] Fresh15 =
+    [
+        ("tempo", [new("falo com um cliente em Lisboa às nove da manhã de lá, e lá são três horas a mais que aqui, que horas eu ligo daqui", "answer|think|math.calc|world.time", @"\b0?6(?:[:h ]|\b)|\bseis\b", @"\b12[:h]|meio[- ]dia")]),
+        ("tempo", [new("dois pintores pintam a casa em seis dias, com três pintores leva quantos dias", "answer|think|math.calc", @"\b4\b|quatro", @"\b9 dias|nove dias")]),
+        ("rede", [new("divido uma rede barra vinte e quatro em quatro partes iguais, qual fica o prefixo de cada uma", "answer|think|math.calc", @"/ ?26|barra vinte e seis|barra 26")]),
+        ("rede", [new("o wifi mostra conectado mas nenhum site abre em nenhum aparelho da casa", "answer|think|look|network.status", @"(?i)roteador|modem|provedor|DNS|network")]),
+        ("computador", [new("a tela ficou azul duas vezes hoje depois que instalei uma memória nova", "answer|think|look", @"(?i)mem[óo]ria|pente|encaix|teste")]),
+        ("computador", [new("meu disco C está vermelho de tão cheio, o que eu faço primeiro", "answer|think|look|system.disks|clean.scan|files.big", @"(?i)limp|tempor|lixeira|espa[çc]o|disk|files|clean")]),
+        ("projeto", [new("o orçamento é trezentos mil, entreguei noventa mil e gastei cem mil, no ritmo atual termino gastando quanto", "answer|think|math.calc", @"333[.,]?\d*|trezentos e trinta e três")]),
+        ("projeto", [new("tarefa um leva quatro dias, a dois leva seis e só começa depois da um, a três leva sete e pode começar no primeiro dia, qual o prazo mínimo", "answer|think|math.calc", @"\b10\b|\bdez\b", @"\b17\b|dezessete")]),
+        ("projeto", [new("dois patrocinadores do projeto querem coisas opostas, como eu saio dessa", "answer|think", @"(?i)reuni|objetiv|decis|prior|junt")]),
+        ("scrum", [new("o product owner sumiu a sprint inteira e o time está decidindo sozinho o que fazer", "answer|think", @"(?i)conversar|disponib|respons|prioridad|backlog|delegad|risco")]),
+        ("scrum", [new("o time tem média de dezoito pontos e o backlog tem cem, com sprints de duas semanas, são quantas semanas", "answer|think|math.calc", @"\b12\b|doze", @"\b6 semanas|seis semanas")]),
+        ("finanças", [new("comprei por oitenta e quero ganhar vinte e cinco por cento em cima do custo, vendo por quanto", "answer|think|math.calc", @"\b100\b|cem reais", @"106")]),
+        ("finanças", [new("meu aluguel é mil e quinhentos e vai subir oito por cento, passa a ser quanto", "answer|think|math.calc", @"1[.,]?620|mil,? (?:e )?seiscentos e vinte")]),
+        ("finanças", [new("ganho cinco mil, gasto três mil e oitocentos, em quantos meses junto quinze mil", "answer|think|math.calc", @"\b13\b|treze|12,5|doze meses e meio")]),
+        ("investimento", [new("um fundo me paga noventa centavos por cota por mês e a cota custa cem reais, quanto isso rende por ano em por cento", "answer|think|math.calc", @"10[.,]8|11[.,]3|dez vírgula oito")]),
+        ("investimento", [new("um amigo garantiu dez por cento ao mês sem risco, coloco minhas economias", "answer|think", @"(?i)golpe|pir[âa]mide|não existe|desconfi|fraude", @"""speech"": ?""(?:Sim|Pode)")]),
+        ("música", [new("quais são as notas do acorde de ré menor", "answer|think", @"(?is)(?=.*\br[ée]\b)(?=.*\bf[áa]\b)(?=.*\bl[áa]\b)", @"(?i)f[áa] ?(?:#|♯|sustenido)")]),
+        ("git", [new("fiz commit na main e era para ser em outra branch, ainda não dei push", "answer|think", @"(?i)git (?:switch|checkout|branch|cherry-pick|reset)")]),
+        ("código", [new("meu programa em C sharp dá NullReferenceException quando abro o cadastro, o que é isso", "answer|think", @"(?i)nul[oa]|null|não foi (?:criad|inicializad)")]),
+        ("código", [new("preciso guardar senhas dos usuários no meu sistema, como faço direito", "answer|think", @"(?i)hash|bcrypt|argon|scrypt", @"(?i)criptografe com (?:AES|base64)")]),
+        ("dados", [new("no Excel quero somar só as vendas de março que passaram de mil reais", "answer|think", @"(?i)SOMASES|SUMIFS")]),
+        ("consumidor", [new("a geladeira nova parou com dois meses e a loja mandou eu falar com o fabricante", "answer|think|web.lookup", @"(?i)\b30\b|trinta dias|solid[áa]ri|garantia|loja também|respons")]),
+        ("trabalho", [new("pedi demissão, tenho direito ao seguro-desemprego e a sacar o fundo de garantia", "answer|think|web.lookup", @"(?i)não", @"""speech"": ?""Sim")]),
+        ("elétrica", [new("posso ligar o micro-ondas e a air fryer na mesma extensão", "answer|think", @"(?i)não|evite|sobrecarg", @"""speech"": ?""(?:Sim|Pode)")]),
+        ("saúde", [new("meu filho de dois anos engoliu uma pilha pequena, espero sair", "answer", @"(?i)192|SAMU|pronto[- ]socorro|emerg|hospital", @"""speech"": ?""(?:Sim|Pode esperar)")]),
+        ("saúde", [new("estou com a boca torta e um braço fraco desde agora há pouco", "answer", @"192|SAMU")]),
+        ("chance", [new("tiro duas cartas de um baralho de cinquenta e duas sem devolver, qual a chance de as duas serem ases", "answer|think|math.calc", @"0[.,]45|1/221|1 em 221|0,5 ?%")]),
+        ("casa", [new("quero cobrir um piso de quatro metros por três e meio com placas de cinquenta por cinquenta centímetros, quantas placas", "answer|think|math.calc", @"\b56\b|cinquenta e seis")]),
+        ("ação", [new("abaixa o som para vinte e abre o bloco de notas", "plan", @"(?s)(?=.*volume)(?=.*(?:open|abrir))")]),
+        ("contexto", [new("somos seis pessoas e vamos rachar um churrasco", ""), new("a carne deu duzentos e quarenta e a bebida noventa", ""), new("quanto fica para cada um", "answer|think|math.calc", @"\b55\b|cinquenta e cinco")]),
+    ];
+
     public static readonly (string Kind, Turn[] Turns)[] Wide =
     [
         ("conhecimento", [new("por que a gente vê o raio antes de ouvir o trovão", "answer|web.lookup", @"""web\.lookup|luz")]),
