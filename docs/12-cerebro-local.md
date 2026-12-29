@@ -408,7 +408,24 @@ Três contas certas foram refeitas à toa: escrita por extenso ("cem mil dividid
 | Na repetição da 15ª: meta dividida por doze vezes a sobra, e taxa elevada sem o 1 | A sobra do mês vai pronta; o 1 é posto na taxa |
 | Tela azul depois da memória nova | O diagnóstico geral sai das opções quando ela já disse o que mudou |
 
-Dois avisos falsos saíram: o "trinta e cinco" de "uma hora e trinta e cinco" e o "três" de "três e meio". Sem solução: número trocado na fala em pergunta de conselho. **As mudanças desta tabela ainda não foram medidas com o cérebro.** Quem mede agora é a décima sétima, `ineditas17`.
+Dois avisos falsos saíram: o "trinta e cinco" de "uma hora e trinta e cinco" e o "três" de "três e meio". Sem solução: número trocado na fala em pergunta de conselho. Repetida com as correções: 28 de 30 no corretor, **27 na leitura** (já é treino). Errou o aumento de 50 para 60 reais ("40 por cento"), repetiu a mesma frase sem parar na TV com desconto e só abriu os ajustes de som no caso do fone.
+
+**Décima sétima prova inédita: 23 de 30 no corretor, 23 na leitura** (o corretor recusou "23 horas e 15 minutos", que está certo, e aceitou o conselho de ligar o monitor na placa-mãe, que está errado). Medida antes das correções abaixo.
+
+| O que saiu errado | O que mudou |
+|---|---|
+| "Mora onde são quatro horas a mais": procurou uma cidade | "Onde" também indica o outro lugar |
+| "Mil e duzentas vezes a razão" não foi calculado, duas vezes | O artigo antes do nome do passo é ignorado |
+| Quantas /27 cabem numa /24: "zero" | Contagem quase zero é recusada; o número pronto diz que já está contado |
+| Cinco sprints viraram 16, da lista de disjuntores | Sprint, semana, dia e pessoa não vêm em tamanhos |
+| Monitor sem imagem: cabo na placa-mãe | A ficha diz onde vai o cabo |
+| Branch com o nome errado: copiar os commits | A ficha traz como renomear, inclusive já enviada |
+| Contar no Excel com SOMASES | A ficha traz o CONT.SE |
+| 50 para 60 reais virou 40% | A variação vai pronta, medida sobre o valor de antes |
+| Mesma frase repetida até o limite | A fala acaba na primeira repetição |
+| Fone: só abriu os ajustes | Uma reclamação ("conecta mas continua...") pede explicação |
+
+**As mudanças desta tabela ainda não foram medidas com o cérebro.** Quem mede agora é a décima oitava, `ineditas18`.
 
 ## Limites
 

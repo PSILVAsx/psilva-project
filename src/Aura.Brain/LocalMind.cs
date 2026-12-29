@@ -260,7 +260,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private static partial Regex Letter();
     /// <summary>Ligar e desligar contas ficam fora da escolha quando a frase não fala disso: "chegou algo no meu e-mail?" com a conta já ligada é ver e-mails.</summary>
     internal static bool Misplaced(string tool, string said, IReadOnlyList<ToolDefinition> usable) =>
-        tool.StartsWith("minutes.", StringComparison.Ordinal) && HowTo(said) ? true : tool == "document.read" && Dismisses(said) ? true : tool == "system.diagnose" && Since().IsMatch(said) ? true : tool == "math.calc" && (Mismatch().IsMatch(said) || Opened().IsMatch(said)) ? true : tool.StartsWith("pc.", StringComparison.Ordinal) && Bare().IsMatch(said) ? true : tool.StartsWith("memory.", StringComparison.Ordinal) && Which().IsMatch(said) ? true
+        tool.StartsWith("minutes.", StringComparison.Ordinal) && HowTo(said) ? true : tool == "document.read" && Dismisses(said) ? true : tool == "system.diagnose" && Since().IsMatch(said) ? true : tool == "settings.open" && Complaint().IsMatch(said) && !Shown().IsMatch(said) ? true : tool == "math.calc" && (Mismatch().IsMatch(said) || Opened().IsMatch(said)) ? true : tool.StartsWith("pc.", StringComparison.Ordinal) && Bare().IsMatch(said) ? true : tool.StartsWith("memory.", StringComparison.Ordinal) && Which().IsMatch(said) ? true
         : tool == "volume.set" ? !Able.Sized(said) : tool.EndsWith(".disconnect", StringComparison.Ordinal) ? !Unlinking().IsMatch(said)
         : tool is "mail.list" or "mail.read" or "mail.write" or "chat.show" ? OnlyOpens(said) && Program().IsMatch(said) && !Messages().IsMatch(said)   // "abre o Outlook" é o programa; "abre o e-mail da Ana" é a mensagem
         : tool.EndsWith(".connect", StringComparison.Ordinal) && (OnlyOpens(said) || !Joining().IsMatch(said) && usable.Any(t => t.Name == tool switch { "gmail.connect" => "mail.list", "microsoft.connect" => said.Contains("teams", StringComparison.OrdinalIgnoreCase) ? "chat.show" : "mail.list", "calendar.connect" => "calendar.show", _ => "" }));
@@ -268,6 +268,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private static partial Regex Joining();
     /// <summary>"Tela azul depois que instalei uma memória nova": ela já disse o que mudou, e um diagnóstico geral não fala disso.</summary>
     [GeneratedRegex(@"\b(?:depois|desde) (?:que|de) (?:eu )?(?:instal|troqu|troc|coloqu|coloc|atualiz|mont|ligu|adicion|conect)\w*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Since();
+    /// <summary>"O fone conecta mas o som continua na caixa": abrir a tela de som, sem dizer o que trocar nela, não resolve.</summary>
+    [GeneratedRegex(@"\bmas\b.*\b(?:continua\w*|segue|não|nunca)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Complaint();
+    [GeneratedRegex(@"\b(?:abr\w+|mostr\w+|configuraç\w+|onde|open|show)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Shown();
     /// <summary>"Abre a calculadora" é o programa: ela calculou 240 e não abriu nada.</summary>
     [GeneratedRegex(@"\b(?:abr\w+|open|fech\w+|close) (?:a |the )?(?:calculadora|calculator)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Opened();
     /// <summary>Fez a conta e estranhou o resultado: quer saber por quê, e repetir a conta não explica.</summary>

@@ -229,9 +229,14 @@ internal static partial class Sums
         // Desconto é a queda medida sobre o preço cheio: 120 de 1200 é 10%, e 120 / 1080 dá 11,11%.
         if (Rebate().IsMatch(asked) && steps.Select(s => Drop().Match(s.Expression)).FirstOrDefault(m => m.Success) is { } drop && drop.Groups[1].Value != drop.Groups[2].Value && decimal.Parse(drop.Groups[1].Value, CultureInfo.InvariantCulture) > decimal.Parse(drop.Groups[2].Value, CultureInfo.InvariantCulture)
             && steps.Any(s => Regex.IsMatch(s.Expression, $@"/ *{Regex.Escape(drop.Groups[2].Value)}(?![\d.])", RegexOptions.CultureInvariant))) yield return $"o desconto foi dividido por {drop.Groups[2].Value}, o preço já baixado: ele se mede sobre {drop.Groups[1].Value}, o preço cheio";
+        // "Quantas redes cabem" deu 2 ^ -19: uma contagem quase zero é conta de cabeça para baixo.
+        if (Count().IsMatch(asked) && !Rated().IsMatch(asked) && last.Value is > 0 and < 0.001m) yield return "uma contagem não dá quase zero: os números da divisão ou do expoente estão trocados de lugar";
         // Quem pergunta a chance de algo não espera "nunca" nem "com certeza": quase sempre um pedaço da conta virou zero.
         if (Odds().IsMatch(asked) && (last.Value is <= 0 or >= 100 || last.Value == 1 && !last.Expression.Contains("100", StringComparison.Ordinal))) yield return $"a chance deu {last.Value.ToString("0.##", CultureInfo.InvariantCulture)}, que é nunca ou com certeza: confira cada passo, porque \"1 em 1000\" deixa 999 do outro lado";
     }
+    [GeneratedRegex(@"\bquant[oa]s\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Count();
+    [GeneratedRegex(@"\b(?:sprints?|viagens|semanas|dias|meses|pessoas|reuniões)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tallied();
+    [GeneratedRegex(@"\bceil\(([^;()]+)(?:; *\d+(?:\.\d+)? *)+\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Sized();
     [GeneratedRegex(@"\bdesconto\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Rebate();
     [GeneratedRegex(@"(?<![\d.])(\d+(?:\.\d+)?) *- *(\d+(?:\.\d+)?)(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Drop();
     [GeneratedRegex(@"\b(?:chance|probabilidade)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Odds();
@@ -342,6 +347,10 @@ internal static partial class Sums
             // "Cem mil dividido por noventa mil": a conta estava certa, escrita por extenso, e era refeita inteira.
             if (!Than().IsMatch(expression)) expression = Aloud().Replace(expression, m => m.Value.Trim().ToLowerInvariant() switch { "vezes" => " * ", "mais" => " + ", "menos" => " - ", var w => w[0] is 'd' ? " / " : " * " });
             expression = Spoken(expression, results.Keys);
+            // "1200 * a razao": o artigo antes do nome do passo deixava a conta sem resolver.
+            foreach (var known in results.Keys) expression = new Regex($@"(?<![\p{{L}}\d_])[oa] (?={Regex.Escape(known)}(?![\p{{L}}\d_]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Replace(expression, "");
+            // "ceil(sprints; 16; 20; 25)": a lista é a dos disjuntores à venda, e cinco sprints viraram dezesseis. O que se conta em tempo ou em gente não vem em tamanhos.
+            if (Tallied().IsMatch(name.Replace('_', ' ') + " " + s.GetProperty("what").GetString())) expression = Sized().Replace(expression, "ceil($1)");
             // "9 + 3", "12 - 12" e, por último, "dó": é só o nome do resultado, que já sai pronto. Avisar que "não pôde ser calculado" trocou uma conta certa por uma errada.
             if (steps.Count > 0 && Notes().IsMatch(expression)) continue;
             // "0.8 significa que para cada real gasto..." depois da conta feita é comentário, e refazer tudo por ele só atrasava.

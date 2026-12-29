@@ -315,4 +315,21 @@ public sealed class SumsTests
     public void WhatChangedIsAlreadyKnown(string said, bool hidden) => Assert.Equal(hidden, LocalMind.Misplaced("system.diagnose", said, []));
     [Theory, InlineData("no Excel quero que a célula fique vermelha quando o prazo já passou", true), InlineData("no Excel quero ver o total da minha planilha de gastos", false)]
     public void AskingHowIsNotReadingAFile(string said, bool general) => Assert.Equal(general, Able.General(said));
+    [Theory, InlineData("uma camisa subiu de cinquenta para sessenta reais, aumentou quantos por cento", "= 20%"), InlineData("o aluguel passou de 1200 para 1080", "caiu 120"), InlineData("quantas redes barra vinte e sete cabem numa barra vinte e quatro", "cabem 8 redes /27")]
+    public void AChangeIsMeasuredOnTheOldValue(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Theory, InlineData("a reunião foi de três horas para o time todo"), InlineData("viajo de carro para São Paulo")]
+    public void NotEveryFromToIsAChange(string text) => Assert.DoesNotContain("valor de antes", Said.Reminder(text));
+    [Fact] public void WhereSheLivesHasAnOffset() => Assert.True(Said.Offset("são três da tarde aqui e minha prima mora onde são quatro horas a mais, que horas são lá"));
+    [Fact] public void AnArticleBeforeAStepIsNothing() => Assert.Equal("2000", Sums.Final(Sums.Solve(Labelled("quantas cópias", ("razao", "razão entre as impressoras", "cinco dividido por três"), ("producao", "cópias em uma hora", "mil e duzentas vezes a razao"))))[..4]);
+    [Fact] public void SprintsAreNotSoldInSizes() => Assert.Contains("= 10", Sums.Solve(Labelled("quantas semanas", ("sprints_necessarias", "número de sprints para 100 pontos", "100 / 22"), ("sprints_arredondadas", "número de sprints inteiras", "ceil(sprints_necessarias; 16; 20; 25)"), ("semanas", "tempo total em semanas", "sprints_arredondadas * 2"))));
+    [Fact] public void ACountIsNeverAlmostNothing() => Assert.True(Sums.Impossible(Labelled("quantas redes /27 cabem numa rede /24", ("diff", "diferença", "8 - 27"), ("power", "quantas cabem", "2 ^ diff"))));
+    [Theory, InlineData("meu fone bluetooth conecta mas o som continua saindo na caixa", true), InlineData("abre as configurações de som", false), InlineData("o som está baixo mas não sei onde mexo", false)]
+    public void AComplaintIsNotAScreen(string said, bool hidden) => Assert.Equal(hidden, LocalMind.Misplaced("settings.open", said, []));
+    [Fact]
+    public void ARepeatedSentenceEndsTheSpeech()
+    {
+        var (text, closed) = SpeechFlow.Speech("""{"tool": "answer","speech": "Você paga 2.040 reais. O desconto é de quinze por cento. O desconto é de quinze por cento. O desc""");
+        Assert.Equal("Você paga 2.040 reais. O desconto é de quinze por cento.", text); Assert.True(closed);
+        Assert.False(SpeechFlow.Speech("""{"tool": "answer","speech": "Sim. Pode ir agora. Sim. Mas leve um casaco""").Closed);
+    }
 }

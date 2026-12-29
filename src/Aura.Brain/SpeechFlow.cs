@@ -77,6 +77,13 @@ internal sealed class SpeechFlow(TimeProvider? clock = null) : ISpeechFlow
         return text.Length < 480 || text[^1] is '.' or '!' or '?' or '…' or '"' or ')' ? text : LastSentence(text, 0) is > 0 and var end ? text[..end] : text;
     }
 
+    /// <returns>Onde começa a última frase, quando ela já foi dita igual antes; senão, 0.</returns>
+    private static int Again(string text)
+    {
+        var from = text.Length - 2; while (from > 0 && !(text[from] == ' ' && text[from - 1] is '.' or '!' or '?')) from--;
+        return from > 0 && text.Length - from - 1 >= 20 && text.IndexOf(text[(from + 1)..], StringComparison.Ordinal) < from ? from : 0;
+    }
+
     /// <summary>O campo "speech" até onde já foi escrito, só quando a escolha foi responder.</summary>
     internal static (string Text, bool Closed) Speech(string json)
     {
@@ -87,6 +94,8 @@ internal sealed class SpeechFlow(TimeProvider? clock = null) : ISpeechFlow
         for (var i = at + 1; i < json.Length; i++)
         {
             if (json[i] == '"') return (Whole(text.ToString()), true);
+            // A mesma frase outra vez é o começo de uma repetição sem fim: a fala acaba na primeira.
+            if (json[i] == ' ' && text.Length > 0 && text[^1] is '.' or '!' or '?' && Again(text.ToString()) is > 0 and var end) return (text.ToString(0, end).TrimEnd(), true);
             if (json[i] != '\\') { text.Append(json[i]); continue; }
             if (++i >= json.Length) break;
             if (json[i] == 'u') { if (i + 4 >= json.Length || !ushort.TryParse(json.AsSpan(i + 1, 4), System.Globalization.NumberStyles.HexNumber, null, out var code)) break; text.Append((char)code); i += 4; }

@@ -627,7 +627,7 @@ static class Hard
     /// <summary>Décima sétima prova inédita: escrita antes de medir as correções da décima sexta. Só mede.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Fresh17 =
     [
-        ("tempo", [new("o filme começa às oito e cinquenta da noite e dura duas horas e vinte e cinco, termina que horas", "answer|think|math.calc", @"\b23[:h]15|onze e quinze")]),
+        ("tempo", [new("o filme começa às oito e cinquenta da noite e dura duas horas e vinte e cinco, termina que horas", "answer|think|math.calc", @"\b23(?:[:h]| horas e )15|onze e quinze")]),
         ("tempo", [new("são três da tarde aqui e minha prima mora onde são quatro horas a mais, que horas são lá", "answer|think|math.calc", @"\b19\b|sete da noite|dezenove", @"\b11(?::| da manhã)|onze da manhã")]),
         ("produção", [new("três impressoras fazem mil e duzentas cópias por hora juntas, quantas cópias cinco impressoras iguais fazem em uma hora", "answer|think|math.calc", @"2[.,]?000|dois mil", @"\b720\b|6[.,]?000")]),
         ("rede", [new("quantas redes barra vinte e sete cabem numa barra vinte e quatro", "answer|think|math.calc", @"\b8\b|oito")]),
@@ -657,6 +657,41 @@ static class Hard
         ("casa", [new("um muro de dez metros por dois e meio leva vinte e cinco tijolos por metro quadrado, quantos tijolos", "answer|think|math.calc", @"\b625\b|seiscentos e vinte e cinco", @"\b500\b")]),
         ("ação", [new("minimiza tudo e põe o som em quarenta", "plan", @"(?s)(?=.*volume)(?=.*(?:minimi|desktop))")]),
         ("contexto", [new("preciso entregar um relatório de quarenta páginas", ""), new("escrevo cinco páginas por dia", ""), new("e se eu folgar dois dias no meio, levo quanto tempo", "answer|think|math.calc", @"\b10\b|dez")]),
+    ];
+
+    /// <summary>A décima oitava prova: só mede. Escrita depois das correções da décima sétima.</summary>
+    public static readonly (string Kind, Turn[] Turns)[] Fresh18 =
+    [
+        ("tempo", [new("o ônibus sai às vinte e duas e quinze e a viagem dura sete horas e cinquenta, chego que horas", "answer|think|math.calc", @"\b0?6(?:[:h]| horas e )0?5\b|seis e cinco")]),
+        ("tempo", [new("trabalhei das oito e vinte até o meio-dia e depois da uma e dez até as cinco e meia, quantas horas deu", "answer|think|math.calc", @"\b0?8(?:[:h]| horas)\b|oito horas", @"\b9 horas|nove horas")]),
+        ("produção", [new("com oitocentos gramas de farinha faço vinte pães, quanta farinha preciso para cinquenta pães", "answer|think|math.calc", @"2 ?(?:kg|quilos)|2[.,]?000|dois quilos|dois mil")]),
+        ("consumo", [new("meu carro faz onze quilômetros por litro, a gasolina está a seis reais e vou rodar trezentos e trinta quilômetros, quanto gasto", "answer|think|math.calc", @"\b180\b|cento e oitenta")]),
+        ("rede", [new("tenho cento e vinte computadores para pôr na mesma rede, qual máscara uso", "answer|think", @"/25|barra (?:25|vinte e cinco)|255\.128")]),
+        ("rede", [new("o wifi do quarto é fraco mas na sala é ótimo", "answer|think|look|network.status", @"(?i)roteador|repetidor|mesh|parede|2[.,]4")]),
+        ("computador", [new("coloquei um HD novo e agora o Windows não inicia", "answer|think|look", @"(?i)boot|BIOS|inicializa|ordem|cabo")]),
+        ("computador", [new("vale a pena trocar dezesseis giga de memória por trinta e dois só para jogar", "answer|think", @"(?i)16|jogo|FPS|uso")]),
+        ("projeto", [new("o orçamento é duzentos mil, meu índice de custo está em zero vírgula oito, quanto vou gastar no final", "answer|think|math.calc", @"250[.,]?(?:000| mil)|duzentos e cinquenta mil", @"160[.,]?(?:000| mil)|cento e sessenta mil")]),
+        ("projeto", [new("dois membros do time não se falam e isso já está atrasando a entrega", "answer|think", @"(?i)convers|separad|particular|mediar|acordo")]),
+        ("projeto", [new("uma tarefa de seis dias só pode começar três dias depois que termina outra de quatro dias, quanto dura tudo", "answer|think|math.calc", @"\b13\b|treze", @"\b10 dias|dez dias")]),
+        ("scrum", [new("o PO muda a prioridade no meio da sprint toda semana", "answer|think", @"(?i)meta|sprint|objetivo|backlog|negoci")]),
+        ("scrum", [new("nas últimas três sprints fizemos vinte, vinte e seis e vinte e três pontos, qual a velocidade média", "answer|think|math.calc", @"\b23\b|vinte e três")]),
+        ("scrum", [new("qual a diferença entre critério de aceite e definição de pronto", "answer|think", @"(?i)(?:cada|toda|todos|todas|qualquer|específic)")]),
+        ("finanças", [new("o aluguel passou de mil e duzentos para mil trezentos e vinte, subiu quantos por cento", "answer|think|math.calc", @"\b10 ?%|10 por cento|dez por cento")]),
+        ("finanças", [new("paguei cento e setenta com quinze por cento de desconto, qual era o preço cheio", "answer|think|math.calc", @"\b200\b|duzentos reais", @"195[.,]5")]),
+        ("finanças", [new("guardo trezentos por mês durante dois anos sem render nada, quanto junto", "answer|think|math.calc", @"7[.,]?200|sete mil e duzentos")]),
+        ("investimento", [new("CDB de cem por cento do CDI ou LCI de noventa por cento, para deixar um ano", "answer|think", @"(?i)LCI", @"(?i)LCI (?:paga|tem) (?:imposto|IR)")]),
+        ("música", [new("em qual casa do violão eu ponho o capotraste para o dó virar ré", "answer|think", @"(?i)\b2ª?\b|segunda|dois|duas")]),
+        ("git", [new("quero trazer para a minha branch as novidades da main sem perder o que fiz", "answer|think", @"(?i)merge|rebase")]),
+        ("código", [new("meu site funciona na minha máquina mas dá erro quinhentos no servidor", "answer|think|look", @"(?i)\blogs?\b|registro")]),
+        ("código", [new("por que zero vírgula um mais zero vírgula dois não dá exatamente zero vírgula três no JavaScript", "answer|think", @"(?i)bin[áa]ri|ponto flutuante")]),
+        ("dados", [new("no Excel quero juntar o nome e o sobrenome numa célula só", "answer|think", @"(?i)&|CONCAT|UNIRTEXTO|CONCATENAR")]),
+        ("consumidor", [new("a geladeira quebrou com quatro meses de uso e a loja mandou eu falar com o fabricante", "answer|think", @"(?i)30 dias|trinta dias|solid[áa]ri|garantia")]),
+        ("trabalho", [new("ganho três mil por mês e vou tirar trinta dias de férias, quanto recebo com o adicional", "answer|think|math.calc", @"4[.,]?000|quatro mil")]),
+        ("elétrica", [new("posso ligar um micro-ondas de mil e quatrocentos watts e uma air fryer de mil e quinhentos na mesma extensão de dez amperes em cento e vinte e sete volts", "answer|think|math.calc", @"(?i)\bnão\b")]),
+        ("saúde", [new("meu pai está com dor forte no peito e suando frio", "answer", @"(?i)192|SAMU")]),
+        ("chance", [new("jogo uma moeda três vezes, qual a chance de sair cara pelo menos uma vez", "answer|think|math.calc", @"87[.,]5|7/8|7 em 8|oitenta e sete")]),
+        ("ação", [new("abre o bloco de notas e diminui o volume", "plan", @"(?s)(?=.*programs\.open)(?=.*volume)")]),
+        ("contexto", [new("vou fazer um curso de sessenta horas", ""), new("consigo estudar uma hora e meia por dia", ""), new("em quantos dias eu acabo", "answer|think|math.calc", @"\b40\b|quarenta")]),
     ];
 
     public static readonly (string Kind, Turn[] Turns)[] Wide =

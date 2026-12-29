@@ -75,7 +75,7 @@ internal static partial class Said
         if (!Network().IsMatch(text)) yield break;
         var all = Prefix().Matches(text).Select(m => int.TryParse(m.Groups[1].Value, out var d) ? d : (int)Numbers(m.Groups[1].Value).Select(n => n.Value).FirstOrDefault()).Where(n => n is >= 8 and <= 30).Distinct().ToArray();
         foreach (var n in all) yield return $"uma rede /{n} tem {32 - n} bits livres = {1L << (32 - n)} endereços, dos quais {(1L << (32 - n)) - 2} servem para aparelhos, contando o roteador, que ocupa 1 deles (sem ele, {(1L << (32 - n)) - 3})";
-        if (all.Length == 2) yield return $"dentro de uma /{all.Min()} cabem {1L << (all.Max() - all.Min())} redes /{all.Max()}";
+        if (all.Length == 2) yield return $"dentro de uma /{all.Min()} cabem {1L << (all.Max() - all.Min())} redes /{all.Max()}, já contadas: 2 ^ ({all.Max()} - {all.Min()})";
         if (all.Length == 1 && Split().Match(text) is { Success: true } cut && Numbers(cut.Groups[1].Value + " por").Concat(int.TryParse(cut.Groups[1].Value, out var c) ? [(cut.Groups[1].Value, (decimal)c)] : []).Select(n => n.Value).FirstOrDefault() is > 1 and <= 256 and var parts)
         {
             var half = 0; while (1 << half < parts) half++;
@@ -115,7 +115,7 @@ internal static partial class Said
         var more = m.Groups[2].Value.ToLowerInvariant() is "adiantado" or "adiantada" or "adiantados" or "à frente" or "na frente" or "a mais"; var h = hours.ToString("0.#", CultureInfo.InvariantCulture);
         yield return $"lá o relógio marca {h} h {(more ? "a mais" : "a menos")}: hora de lá = hora daqui {(more ? "+" : "-")} {h} horas ({hours * 60:0} minutos), e hora daqui = hora de lá {(more ? "-" : "+")} {h} horas";
     }
-    [GeneratedRegex(@"\b(?:lugar|destino|lá|cidade|país|fuso)\b[^,.;]{0,24}?\b(\p{L}+) horas? (adiantad[oa]s?|à frente|na frente|a mais|atrasad[oa]s?|atrás|a menos)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Zone();
+    [GeneratedRegex(@"\b(?:lugar|destino|lá|onde|cidade|país|fuso)\b[^,.;]{0,24}?\b(\p{L}+) horas? (adiantad[oa]s?|à frente|na frente|a mais|atrasad[oa]s?|atrás|a menos)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Zone();
 
     /// <summary>Contar de cabeça quantos pares de dados dão uma soma saiu errado três vezes. A contagem vai pronta; a chance ela monta.</summary>
     private static IEnumerable<string> Dice(string text)
@@ -194,13 +194,23 @@ internal static partial class Said
     }
     [GeneratedRegex(@"\b(?:ganho|recebo|tiro)\b([^.;]*?)\b(?:gasto|pago)\b([^,.;]*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Budget();
 
+    /// <summary>"Subiu de cinquenta para sessenta": achou os dez de aumento, dividiu vinte por cinquenta e deu 40%. A variação vai medida sobre o valor de antes.</summary>
+    private static IEnumerable<string> Moved(string text)
+    {
+        if (Shift().Match(text) is not { Success: true } m || Numbers(m.Groups[1].Value + " por").Concat(Plain(m.Groups[1].Value)).ToArray() is not [var before] || Numbers(m.Groups[2].Value + " por").Concat(Plain(m.Groups[2].Value)).ToArray() is not [var after] || before.Value <= 0 || after.Value <= 0 || before.Value == after.Value) yield break;
+        string N(decimal v) => v.ToString("0.##", CultureInfo.InvariantCulture); var gap = Math.Abs(after.Value - before.Value);
+        yield return $"de {N(before.Value)} para {N(after.Value)} {(after.Value > before.Value ? "subiu" : "caiu")} {N(gap)}, que são {N(gap)} / {N(before.Value)} * 100 = {N(gap / before.Value * 100)}% do valor de antes";
+        static IEnumerable<(string Words, decimal Value)> Plain(string part) => Digits().Matches(part).Select(d => (d.Value, decimal.Parse(d.Value.Replace(',', '.'), CultureInfo.InvariantCulture)));
+    }
+    [GeneratedRegex(@"\b(?:subi\w*|sobe|aument\w*|cai\w*|cresc\w*|baix(?:ou|aram)|diminu\w*|reduz\w*|pass(?:ou|aram)|foi|foram)\b[^,.;]{0,20}? de ([^,.;]{2,40}?) (?:para|pra) ([^,.;]{2,40})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Shift();
+
     /// <returns>Lembrete para juntar ao pedido, ou vazio.</returns>
     public static string Reminder(string text)
     {
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
         var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
-        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Trip(text), .. Ahead(text), .. Dice(text), .. OneIn(text), .. Drawn(text), .. Crew(text), .. Years(text), .. Daily(text), .. Cadence(text), .. Left(text)];
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Trip(text), .. Ahead(text), .. Dice(text), .. OneIn(text), .. Drawn(text), .. Crew(text), .. Years(text), .. Daily(text), .. Cadence(text), .. Left(text), .. Moved(text)];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
 
