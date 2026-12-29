@@ -121,7 +121,17 @@ Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e er
 - *Nota musical sem nome ao lado:* "4 semitons acima" era tomado por distância, e não por nota.
 - *Fichas:* férias de 30 dias, amperes que o aparelho puxa, juntar commits, defeito com 40 dias.
 
-Quem mede agora é a décima primeira prova, `ineditas11`.
+**O que a décima primeira prova ensinou.** O corretor deu 24 de 30, e a leitura, 21. Três respostas erradas passaram e agora são recusadas. As causas:
+
+- *Comparação jogada fora.* Escreveu "200 > consumo", e o programa descartava o passo; com 150 de consumo, ela disse que 200 não bastam. Agora vai "200 > 150 é verdadeiro".
+- *Total somado às partes:* "dez mil em três ações" virou vinte mil em quatro. A conta é refeita.
+- *Índice lido ao contrário:* 1,2 explicado como gasto demais. O programa diz de que lado de 1 ele caiu, e a ficha, o que isso significa.
+- *Medida depois de medida:* "dois e meio por três e vinte" perdia os vinte centímetros.
+- *Fichas:* margem e markup, mensagem errada de commit, urgência no meio da sprint, dipirona e paracetamol.
+
+As inéditas seguem entre 70% e 75% na leitura: corrigir a causa conserta o tipo de erro já visto, e aparecem outros. É o limite honesto deste tamanho de cérebro hoje.
+
+Quem mede agora é a décima segunda prova, `ineditas12`.
 
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 

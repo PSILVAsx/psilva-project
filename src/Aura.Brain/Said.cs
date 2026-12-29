@@ -38,7 +38,7 @@ internal static partial class Said
                 var at = i + 2; if (Whole(words, ref at) is { } cents and > 0 and < 100 && (at >= words.Count || words[at].Value.StartsWith("centavo", StringComparison.OrdinalIgnoreCase) || Bond().IsMatch(words[at].Value) || text[(words[at - 1].Index + words[at - 1].Length)..words[at].Index].Trim().Length > 0)) { n += cents / 100; i = at; }
             }
             // "Cinco metros por dois e oitenta": medida dita assim é 2,80, e não os números dois e oitenta.
-            if (i + 1 < words.Count && i == start + 1 && n is > 0 and < 10 && words[i].Value.Equals("e", StringComparison.OrdinalIgnoreCase) && start > 1 && words[start - 1].Value.Equals("por", StringComparison.OrdinalIgnoreCase) && words[start - 2].Value.StartsWith("metro", StringComparison.OrdinalIgnoreCase))
+            if (i + 1 < words.Count && i == start + 1 && n is > 0 and < 10 && words[i].Value.Equals("e", StringComparison.OrdinalIgnoreCase) && start > 1 && words[start - 1].Value.Equals("por", StringComparison.OrdinalIgnoreCase) && (words[start - 2].Value.StartsWith("metro", StringComparison.OrdinalIgnoreCase) || start > 3 && words[start - 2].Value.Equals("meio", StringComparison.OrdinalIgnoreCase) && Small.ContainsKey(words[start - 4].Value)))
             {
                 var at = i + 1; if (Whole(words, ref at) is { } hundredths and >= 10 and < 100) { n += hundredths / 100; i = at; }
             }

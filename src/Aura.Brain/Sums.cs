@@ -88,6 +88,7 @@ internal static partial class Sums
             if (Times(root, steps) is { } times) wrong.Add($"a regra que você escreveu diz \"{times.Rule}\" e nenhum passo multiplica por {times.Number.ToString("0.####", CultureInfo.InvariantCulture)}");
             if (steps.FirstOrDefault(s => Lone().IsMatch(s.Expression) && s.Value >= 100 && s.Value % 10 != 0 && !Customary.Contains(s.Value) && !Figures(Told(root)).Contains(s.Value) && !Clocks(root).Contains(s.Value)) is { Name: not null } head)
                 wrong.Add($"o número {head.Expression.Trim()} foi achado de cabeça: escreva a expressão que leva até ele (hora do relógio em minutos é horas * 60 + minutos)");
+            if (Total(root, steps) is { } summed) wrong.Add($"{summed} já é a soma dos outros valores: somá-lo junto conta tudo duas vezes");
             if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
             wrong.InsertRange(0, Absurd(root, steps));
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
@@ -103,6 +104,20 @@ internal static partial class Sums
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    /// <summary>"Tenho dez mil em três ações: seis, três e um": o dez é o total dos outros, e virou "vinte mil em quatro ações".</summary>
+    private static string? Total(JsonElement root, List<Step> steps)
+    {
+        if (!root.TryGetProperty("facts", out var facts) || facts.ValueKind != JsonValueKind.Array) return null;
+        var said = facts.EnumerateArray().Select(f => Figures(Cell(f, "number"))).Where(n => n.Count == 1).Select(n => n.First()).ToArray();
+        foreach (var s in steps.Where(s => Plus().IsMatch(s.Expression)))
+        {
+            var parts = Number().Matches(s.Expression).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).ToArray(); if (parts.Length < 3) continue; var most = parts.Max();
+            if (parts.Sum() == most * 2 && parts.All(said.Contains)) return most.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+        return null;
+    }
+    /// <summary>Um índice se lê pelo lado de 1 em que ele cai, e a ficha diz o que cada lado quer dizer: 1,2 já foi explicado como "gastou demais".</summary>
+    private static string Side(Step s) => s.What.Contains("índice", StringComparison.OrdinalIgnoreCase) && s.Value is > 0 and < 5 && s.Value != 1 && s.Expression.Contains('/', StringComparison.Ordinal) ? $"* O índice ficou {(s.Value > 1 ? "acima" : "abaixo")} de 1: diga o que isso quer dizer pela ficha\n" : "";
     /// <summary>Mil reais a 1% ao mês por um ano, e a conta acabou em "1 + 1": o mil e o doze foram citados e não entraram. Um número só de fora pode ser de propósito; dois ou mais, quase nunca.</summary>
     private static string? Dropped(JsonElement root, List<Step> steps, string[] filled)
     {
@@ -270,7 +285,7 @@ internal static partial class Sums
     [GeneratedRegex(@"(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?: (mil|milhão|milhões)\b)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Written();
     [GeneratedRegex(@"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$", RegexOptions.CultureInvariant)] private static partial Regex Thousands();
     private readonly record struct Step(string Name, string What, string Expression, decimal Value);
-    private static List<Step> Steps(JsonElement root, List<string>? failed = null)
+    private static List<Step> Steps(JsonElement root, List<string>? failed = null, List<string>? checks = null)
     {
         var results = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase); var steps = new List<Step>(); var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var copies = new List<(string Head, string Real)>(); HashSet<decimal>? given = null;
         // Pediram hora ou demora, e não preço por hora: a hora com os minutos sai pronta, e separar "horas completas" e "minutos restantes" só dava erro.
@@ -314,7 +329,12 @@ internal static partial class Sums
             if (time && Rest().IsMatch(expression)) continue; if (time && Hours().Match(expression) is { Success: true } hours) expression = hours.Groups[1].Value;
             // "2^(32-n) - 2 >= 30": resolve como igualdade e fica com o inteiro que ainda atende. Sem nada a descobrir, é só uma conferência, e não um passo.
             var limit = Bound().Match(expression); var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var sides = limit.Success ? [expression[..limit.Index], expression[(limit.Index + limit.Length)..]] : expression.Split('='); var value = Reckon(sides[0]);
-            if (limit.Success && value is not null && Reckon(sides[1]) is not null) continue;
+            if (limit.Success && value is { } one && Reckon(sides[1]) is { } other)
+            {
+                // "200 > 150" responde "aguenta": sem o resultado da comparação, ele achou 150 de consumo e disse que 200 não bastam.
+                var holds = limit.Value switch { ">=" or "≥" => one >= other, "<=" or "≤" => one <= other, ">" => one > other, _ => one < other };
+                checks?.Add($"* {LocalMind.Clean(s.GetProperty("what").GetString())}: {one.ToString("0.######", CultureInfo.InvariantCulture)} {limit.Value} {other.ToString("0.######", CultureInfo.InvariantCulture)} é {(holds ? "verdadeiro" : "falso")}\n"); continue;
+            }
             // "11 + 3 = 14 (ré)": vale a conta, e não o que ele escreveu como resultado.
             if (!limit.Success && sides.Length > 1 && value is not null) expression = sides[0].Trim();
             else if (sides.Length == 2) { Reckon(sides[1]); if (unknown.Count == 1 && Balance(sides[0], sides[1], unknown.First()) is { } x && (!limit.Success || Fits(x) is { } fit && (x = fit) == fit)) { value = x; results[unknown.First()] = x; found.Add(unknown.First()); } }
@@ -401,9 +421,10 @@ internal static partial class Sums
     {
         try
         {
-            using var json = JsonDocument.Parse(text); var root = json.RootElement; var lines = new StringBuilder(); var failed = new List<string>(); var steps = Steps(root, failed); if (steps.Count == 0) return "";
+            using var json = JsonDocument.Parse(text); var root = json.RootElement; var lines = new StringBuilder(); var failed = new List<string>(); var checks = new List<string>(); var steps = Steps(root, failed, checks); if (steps.Count == 0) return "";
             var asked = root.TryGetProperty("asked", out var a) ? LocalMind.Clean(a.GetString()) : ""; Trim(steps, asked);
             foreach (var (s, i) in steps.Select((s, i) => (s, i))) lines.Append($"- {s.What}: {s.Expression} = {s.Value.ToString("0.######", CultureInfo.InvariantCulture)}{Clock(s.What, s.Value, i == steps.Count - 1 ? asked : "")}{Note(s.What + " " + asked, s)}{Share(i == steps.Count - 1 ? s.What + " " + asked : s.What, s)}\n");
+            if (Side(steps[^1]) is { Length: > 0 } side) lines.Append(side); foreach (var check in checks) lines.Append(check);
             if (failed.Count > 0) lines.Append(Missing);
             // "Adiantado ou atrasado em 10000": o número sozinho não diz para que lado, e a regra que ele mesmo escreveu diz.
             if (Either().IsMatch(asked) && root.TryGetProperty("relation", out var rule) && LocalMind.Clean(rule.GetString()) is { Length: > 0 } relation) lines.Append($"Regra usada: {relation}\n");

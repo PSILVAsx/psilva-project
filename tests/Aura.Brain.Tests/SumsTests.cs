@@ -218,5 +218,15 @@ public sealed class SumsTests
     [Theory, InlineData("1 + 1", true), InlineData("1000 * 1.01 ^ 12", false)]
     public void WhatWasSaidAndNotUsedIsPointedOut(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt($$"""{"tool":"sums","asked":"quanto vira","facts":[{"number":"1000","means":"valor inicial"},{"number":"1","means":"taxa"},{"number":"12","means":"meses"}],"relation":"juros compostos","sums":[{"name":"base","what":"valor inicial","expression":"1000"},{"name":"fim","what":"valor final","expression":"{{expression}}"}]}""").Contains("fora da conta", StringComparison.Ordinal));
     [Fact] public void TheSameResultFoundTwiceIsNotForgotten() => Assert.Equal("", Sums.Doubt(Sum(("prefixo", "32 - 5"), ("bits", "2 + 3"), ("outra", "32 - bits"))));
+    [Fact] public void AComparisonAnswersTheQuestion()
+    {
+        var sum = Sums.Solve(Sum(("consumo", "25 * 6"), ("aguenta", "200 > consumo"))); Assert.Contains("200 > 150 é verdadeiro", sum); Assert.Equal("150", Sums.Final(sum));
+        Assert.Contains("28 > 40 é falso", Sums.Solve(Sum(("area", "14 * 2"), ("falta", "area > 40"))));
+    }
+    [Theory, InlineData("10000 + 6000 + 3000 + 1000", true), InlineData("6000 + 3000 + 1000", false)]
+    public void TheTotalIsNotAddedToItsParts(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt($$"""{"tool":"sums","asked":"total","facts":[{"number":"dez mil","means":"em três ações"},{"number":"6000","means":"uma"},{"number":"3000","means":"outra"},{"number":"1000","means":"última"}],"relation":"somar","sums":[{"name":"total","what":"valor total","expression":"{{expression}}"}]}""").Contains("já é a soma", StringComparison.Ordinal));
+    [Theory, InlineData("90000 / 75000", "ficou acima de 1"), InlineData("80000 / 100000", "ficou abaixo de 1")]
+    public void AnIndexSaysItsSide(string expression, string want) => Assert.Contains(want, Sums.Solve(Labelled("o índice de custo", ("idc", "índice de custo", expression))));
+    [Fact] public void AMeasureCanFollowAnother() => Assert.Contains("3.2", string.Join('|', Said.Numbers("um tapete de dois e meio por três e vinte cobre").Select(n => n.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))));
     [Fact] public void ToldThatAStepIsMissingItHasToWriteOne() => Assert.NotEqual(Grammar.From(Sums.Schema), Grammar.From(Sums.Stern));
 }
