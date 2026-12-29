@@ -143,6 +143,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             if (guessed && !flow.Started.IsCompleted && read.Thought.Answer is not null) read = (read.Thought, true);
             // Fuso dado em número é conta, e não uma cidade para procurar.
             if (read.Thought.Call is { Tool: "world.time" } zone && Zone().IsMatch(zone.Arguments.GetValueOrDefault("place") as string ?? "")) read = (read.Thought, true);
+            // "Nove da manhã de lá, e lá são três horas a mais": a hora e a diferença já foram ditas, e ela só mostrava que horas são agora em Lisboa.
+            if (read.Thought.Call is { Tool: "world.time" } && Said.Offset(heard.Text)) read = (read.Thought, true);
             if ((may && read.Deep || far && read.Thought.Answer is not null) && await FarAsync(heard, usable, flow) is { } helped) read = (helped, false);
             // Ninguém de fora respondeu: vale a resposta que o local já tinha, e que estava segurada.
             else if (far && read.Thought.Answer is { } own && !read.Deep) flow.Feed(JsonSerializer.Serialize(new { tool = "answer", speech = own.Speech }));

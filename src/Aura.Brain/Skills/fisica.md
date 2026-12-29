@@ -9,5 +9,5 @@ pensar: sim
 - Queda a partir do repouso: altura = g x t^2 / 2, logo t = (2 x altura / g)^0.5. Velocidade no fim: g x t. A massa não muda o tempo se o ar pouco importa.
 - Tempo de um trecho = distância / velocidade. Velocidade média = distância total / soma dos tempos, e não a média das velocidades; se a distância não foi dita, use 120 km para cada trecho: tempo da ida = 120 / velocidade da ida, em horas.
 - Força = massa x aceleração. Densidade = massa / volume.
-- Material de obra: área = largura x altura, desconte vãos, some uns 10% de perda e arredonde a embalagem para cima.
+- Material de obra: área = largura x altura, desconte vãos, arredonde para cima. Diga primeiro quantas peças cobrem a área exata e, à parte, quantas comprar com uns 10% de sobra para recortes.
 - Confira se o tamanho do resultado faz sentido no mundo real.

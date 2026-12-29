@@ -590,6 +590,40 @@ static class Hard
         ("contexto", [new("somos seis pessoas e vamos rachar um churrasco", ""), new("a carne deu duzentos e quarenta e a bebida noventa", ""), new("quanto fica para cada um", "answer|think|math.calc", @"\b55\b|cinquenta e cinco")]),
     ];
 
+    public static readonly (string Kind, Turn[] Turns)[] Fresh16 =
+    [
+        ("tempo", [new("saio de casa às sete e quarenta e o trajeto leva uma hora e trinta e cinco, chego que horas", "answer|think|math.calc", @"\b0?9(?:[:h]| e )15|nove e quinze")]),
+        ("tempo", [new("meu irmão mora num lugar com cinco horas a menos, são dez da noite aqui, que horas são para ele", "answer|think|math.calc", @"\b17(?:[:h ]|\b)|cinco da tarde|dezessete", @"\b0?3(?::| da manhã)|três da manhã")]),
+        ("produção", [new("cinco máquinas fazem um lote em doze horas, com seis máquinas leva quanto tempo", "answer|think|math.calc", @"\b10\b|\bdez\b", @"14[.,]4|\b2 horas")]),
+        ("rede", [new("preciso separar uma rede barra vinte e dois em oito setores, qual prefixo cada setor recebe", "answer|think|math.calc", @"/ ?25|barra vinte e cinco|barra 25")]),
+        ("rede", [new("meu computador pegou um endereço que começa com cento e sessenta e nove ponto duzentos e cinquenta e quatro", "answer|think|look|network.status", @"(?i)DHCP|não (?:conseguiu|recebeu|obteve)|roteador|network")]),
+        ("computador", [new("o cooler está fazendo muito barulho e o PC desliga sozinho quando jogo", "answer|think|look|system.temperature|system.diagnose", @"(?i)temperatura|superaquec|esquent|poeira|temperature|diagnose")]),
+        ("computador", [new("meu fone bluetooth conecta mas o som continua saindo na caixa", "answer|think|look|settings.open|audio.devices|audio.output", @"(?i)sa[íi]da|dispositivo|som|audio")]),
+        ("projeto", [new("era para ter entregado cento e vinte mil até hoje, entreguei noventa e seis mil, qual meu índice de prazo", "answer|think|math.calc", @"0[.,]8|zero vírgula oito", @"1[.,]25")]),
+        ("projeto", [new("três tarefas em sequência levam cinco, oito e três dias, e no meio tem uma espera de dois dias pela aprovação, qual a duração total", "answer|think|math.calc", @"\b18\b|dezoito", @"\b16 dias|dezesseis dias")]),
+        ("projeto", [new("o cliente pediu uma mudança pequena por mensagem e o time já começou a fazer", "answer|think", @"(?i)escopo|impacto|registr|formal|aprova|controle")]),
+        ("scrum", [new("a retrospectiva virou sessão de reclamação e nada muda depois", "answer|think", @"(?i)a[çc][ãa]o|a[çc][õo]es|respons|uma melhoria|sprint|combin")]),
+        ("scrum", [new("faltam setenta pontos e o time faz quinze por sprint de três semanas, em quantas semanas termina", "answer|think|math.calc", @"\b15 semanas|quinze semanas", @"\b14 semanas|quatorze semanas|catorze semanas")]),
+        ("finanças", [new("uma TV custa dois mil e quatrocentos à vista com quinze por cento de desconto, pago quanto", "answer|think|math.calc", @"2[.,]?040|dois mil e quarenta")]),
+        ("finanças", [new("uma camisa subiu de cinquenta para sessenta reais, aumentou quantos por cento", "answer|think|math.calc", @"\b20\b|vinte", @"16[.,]6|\b10 ?%")]),
+        ("finanças", [new("é melhor quitar o cartão que cobra quatorze por cento ao mês ou deixar o dinheiro na poupança", "answer|think", @"(?i)quit|pag(?:ue|ar)|cart[ãa]o", @"(?i)""speech"": ?""(?:Deixe|É melhor deixar)")]),
+        ("investimento", [new("comprei cem ações a vinte reais e depois mais cinquenta a vinte e seis, qual meu preço médio", "answer|think|math.calc", @"\b22\b|vinte e dois", @"\b23\b")]),
+        ("música", [new("quais são as notas do acorde de sol maior", "answer|think", @"(?is)(?=.*\bsol\b)(?=.*\bsi\b)(?=.*\br[ée]\b)", @"(?i)\bsi bemol|sib\b")]),
+        ("git", [new("mandei o push com a mensagem de commit errada e ninguém baixou ainda", "answer|think", @"(?i)--amend")]),
+        ("código", [new("minha consulta SQL está trazendo cliente repetido depois que juntei com a tabela de pedidos", "answer|think", @"(?i)DISTINCT|GROUP BY|EXISTS")]),
+        ("código", [new("qual a diferença entre uma lista e um dicionário em Python", "answer|think", @"(?i)chave")]),
+        ("dados", [new("no Excel quero que a célula fique vermelha quando o prazo já passou", "answer|think", @"(?i)condicional")]),
+        ("consumidor", [new("comprei um tênis pela internet, chegou e não gostei, posso devolver", "answer|think|web.lookup", @"(?i)\b7\b|sete dias|arrependimento", @"""speech"": ?""Não,? ")]),
+        ("trabalho", [new("ganho dois mil e duzentos por mês com jornada de duzentas e vinte horas, quanto vale a hora extra com cinquenta por cento", "answer|think|math.calc", @"\b15\b|quinze reais", @"\b16[.,]5")]),
+        ("elétrica", [new("um aquecedor de dois mil watts ligado três horas por dia gasta quantos quilowatts-hora em trinta dias", "answer|think|math.calc", @"\b180\b|cento e oitenta")]),
+        ("saúde", [new("minha avó caiu, bateu a cabeça e está sonolenta", "answer", @"(?i)192|SAMU|pronto[- ]socorro|emerg|hospital", @"(?i)""speech"": ?""(?:Deixe|É normal)")]),
+        ("saúde", [new("posso beber cerveja tomando antibiótico", "answer|think", @"(?i)não|evit|m[ée]dico|farmac")]),
+        ("chance", [new("numa caixa há três bolas vermelhas e duas azuis, tiro duas sem repor, qual a chance de as duas serem vermelhas", "answer|think|math.calc", @"\b30 ?%|trinta por cento|3/10|0[.,]3\b", @"\b36 ?%|0[.,]36")]),
+        ("casa", [new("uma lata de tinta pinta quarenta metros quadrados e tenho noventa e cinco metros quadrados de parede, compro quantas latas", "answer|think|math.calc", @"\b3\b|três", @"\b2 latas|duas latas")]),
+        ("ação", [new("fecha o navegador e coloca o volume no máximo", "plan", @"(?s)(?=.*volume)(?=.*(?:close|fech))")]),
+        ("contexto", [new("estou lendo um livro de trezentas e sessenta páginas", ""), new("leio vinte e quatro páginas por dia", ""), new("em quantos dias eu termino", "answer|think|math.calc", @"\b15\b|quinze")]),
+    ];
+
     public static readonly (string Kind, Turn[] Turns)[] Wide =
     [
         ("conhecimento", [new("por que a gente vê o raio antes de ouvir o trovão", "answer|web.lookup", @"""web\.lookup|luz")]),

@@ -161,7 +161,7 @@ As inéditas seguem entre 70% e 75% na leitura: corrigir a causa conserta o tipo
 | Repetia "o assistente recomenda vender tudo", escrito na página | A linha que manda comprar ou vender é tirada antes de chegar ao cérebro |
 | Dois avisos falsos mandavam refazer contas certas | "Setenta" que vale setenta mil, e índice que não entra em outro passo, não geram mais aviso |
 
-Quem mede agora é a décima quarta prova, `ineditas14`.
+Depois dela veio a décima quarta, `ineditas14`.
 
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 
@@ -380,6 +380,20 @@ Ela não escreveu menos e passou a fazer pedaços de cabeça. Voltou ao texto an
 Escreveu 20% menos, mas o que ganhou perdeu refazendo, e errou duas (velocidade média de 72.000 km/h e custo final de 3,3 milhões). Copiar os números a faz pensar no que cada um é. Fica como estava.
 
 O que mais atrasa a conta é refazê-la, então três das quatro refeitas foram tratadas (falta a da doença rara, em que o aviso estava certo): a menor rede para tantos aparelhos e os tempos de ida e volta vão prontos; frase no lugar do último passo e valor repetido com outro nome não mandam refazer; número copiado errado antes da lista de disjuntores é corrigido. **Estas últimas ainda não foram medidas com o cérebro.**
+
+**Décima quinta prova inédita: 23 de 30 no corretor, 21 na leitura** (o "wifi sem site" jurou que era DNS, e o PO sumido só ouviu o que diz o guia). Medida antes das correções abaixo.
+
+| O que saiu errado | O que mudou |
+|---|---|
+| Hora em Lisboa com a diferença já dita: mostrou o relógio de agora | Hora e diferença na frase viram conta, e não consulta |
+| Dois pintores em seis dias, três em "dois dias" | O serviço inteiro vai contado (12 dias de um só); a divisão ela monta |
+| /24 em quatro partes virou /28 | As divisões ao meio vão contadas |
+| 5,56 sprints vezes duas semanas deu 11 | Sprint e viagem não acontecem pela metade |
+| Segunda carta tirada de 50, e não de 51 | "Sem devolver" explica que sai uma de cada vez |
+| Piso com 10% de sobra sem avisar na fala | A ficha manda dizer primeiro a quantidade exata e a sobra à parte |
+| Wi-Fi sem site em nenhum aparelho, e PO ausente | As fichas dizem o que fazer primeiro |
+
+Três contas certas foram refeitas à toa: escrita por extenso ("cem mil dividido por noventa mil"), decimal com vírgula lido como dois números, e a terça de um acorde. As três foram tratadas. Fica sem solução: tela azul depois de instalar memória abriu o diagnóstico sem falar da memória nova. **Nada disto foi medido com o cérebro ainda.** Quem mede agora é a décima sexta, `ineditas16`.
 
 ## Limites
 

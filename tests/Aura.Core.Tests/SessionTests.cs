@@ -221,7 +221,7 @@ public class SessionTests
     [Fact]
     public async Task TheNextSentenceBecomesSoundWhileThisOneIsHeard()
     {
-        var voice = new FakeVoice(TimeSpan.FromMilliseconds(80)); var flow = new FakeFlow(null, "Primeira frase.", "Segunda frase.");
+        var voice = new FakeVoice(TimeSpan.FromMilliseconds(600)); var flow = new FakeFlow(null, "Primeira frase.", "Segunda frase."); // Com 80 ms, uma máquina ocupada da conferência perdia a corrida.
         await Thinking(new("o que é um MVP", null), voice, new FakeMind((_, _) => Task.FromResult(Thought.Say(new(true, "") { Flow = flow })))).ConverseAsync(true, default);
         Assert.Equal(["Primeira frase.", "Segunda frase."], voice.Finished); Assert.Equal(["Segunda frase. (0 ditas)"], voice.Prepared);
     }

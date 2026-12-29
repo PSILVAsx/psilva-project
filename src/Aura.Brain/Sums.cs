@@ -323,6 +323,10 @@ internal static partial class Sums
     [GeneratedRegex(@"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$", RegexOptions.CultureInvariant)] private static partial Regex Thousands();
     private readonly record struct Step(string Name, string What, string Expression, decimal Value);
     [GeneratedRegex(@"\b(?:significa|quer dizer|indica|portanto|ou seja)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Prose();
+    [GeneratedRegex(@"\b(?:mais|menos) (?:do )?que\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Than();
+    [GeneratedRegex(@" (?:divid(?:ido|ida|indo) por|multiplicad[oa] por|vezes|mais|menos) (?=[\p{L}\d(])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Aloud();
+    [GeneratedRegex(@"(?<=\d),(?=\d)", RegexOptions.CultureInvariant)] private static partial Regex Decimal();
+    [GeneratedRegex(@"(?:^|; )(?:(?:o |a )?(?:número|total|quantidade)(?: total)?(?: de)? |quantas )?(?:sprints|viagens)(?: (?:necess\p{L}+|totais|que|para|até|preciso)\b|$| ;)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Entire();
     [GeneratedRegex(@"\b(?:menos|vezes|dividid[oa]|somad[oa]|multiplicad[oa]|raiz|elevad[oa])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Asks();
     private static List<Step> Steps(JsonElement root, List<string>? failed = null, List<string>? checks = null)
     {
@@ -334,6 +338,8 @@ internal static partial class Sums
         {
             at++;
             var name = s.GetProperty("name").GetString() ?? ""; var expression = s.GetProperty("expression").GetString() ?? "";
+            // "Cem mil dividido por noventa mil": a conta estava certa, escrita por extenso, e era refeita inteira.
+            if (!Than().IsMatch(expression)) expression = Aloud().Replace(expression, m => m.Value.Trim().ToLowerInvariant() switch { "vezes" => " * ", "mais" => " + ", "menos" => " - ", var w => w[0] is 'd' ? " / " : " * " });
             expression = Spoken(expression, results.Keys);
             // "9 + 3", "12 - 12" e, por último, "dó": é só o nome do resultado, que já sai pronto. Avisar que "não pôde ser calculado" trocou uma conta certa por uma errada.
             if (steps.Count > 0 && Notes().IsMatch(expression)) continue;
@@ -354,6 +360,8 @@ internal static partial class Sums
                 copies.Add((expression.Trim(), $"({real})")); expression = real;
             }
             expression = Pairs().Replace(expression, m => m.Value.Contains(';', StringComparison.Ordinal) ? m.Value : m.Value.Replace(',', ';'));
+            // "4 * 3,5" dá 14 certo, mas a conferência lia 3 e 5 e dizia que o 3,5 tinha ficado de fora.
+            expression = Decimal().Replace(expression, ".");
             // "pow(1.03; 12) - 1 * 100", chamado de "taxa bruta vezes 100": copiou o passo sem o parêntese, e o 100 só pegou o 1.
             foreach (var o in steps.Where(o => Operator().IsMatch(o.Expression) && o.Expression.Length < expression.Length))
                 if (new Regex($@"\b{Regex.Escape(o.Name)}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).IsMatch(s.GetProperty("what").GetString() ?? "") && (expression.StartsWith(o.Expression + " *", StringComparison.Ordinal) || expression.StartsWith(o.Expression + " /", StringComparison.Ordinal) || expression.StartsWith(o.Expression + "*", StringComparison.Ordinal) || expression.StartsWith(o.Expression + "/", StringComparison.Ordinal))) { expression = $"({o.Expression}){expression[o.Expression.Length..]}"; break; }
@@ -393,7 +401,10 @@ internal static partial class Sums
             // "11 + 3 = 14 (ré)": vale a conta, e não o que ele escreveu como resultado.
             if (!limit.Success && sides.Length > 1 && value is not null) expression = sides[0].Trim();
             else if (sides.Length == 2) { Reckon(sides[1]); if (unknown.Count == 1 && Balance(sides[0], sides[1], unknown.First()) is { } x && (!limit.Success || Fits(x) is { } fit && (x = fit) == fit)) { value = x; results[unknown.First()] = x; found.Add(unknown.First()); } }
-            if (value is not { } done) { failed?.Add(expression); continue; } results[name] = done; steps.Add(new(name, LocalMind.Clean(s.GetProperty("what").GetString()), expression, done));
+            if (value is not { } done) { failed?.Add(expression); continue; }
+            // "100 / 18" são 5,56 sprints, e 5,56 vezes duas semanas deram onze: sprint e viagem não acontecem pela metade.
+            if (done != Math.Floor(done) && Entire().IsMatch(name.Replace('_', ' ') + " ; " + s.GetProperty("what").GetString())) { done = Math.Ceiling(done); expression = $"ceil({expression})"; }
+            results[name] = done; steps.Add(new(name, LocalMind.Clean(s.GetProperty("what").GetString()), expression, done));
             // Só vale quando ele mesmo diz que o passo é o resultado do anterior, e o número não é do pedido.
             string? Repeated(string label, string number, Step before)
             {
@@ -524,7 +535,7 @@ internal static partial class Sums
     [GeneratedRegex(@"\b(?:acordes?|capotraste|tônica|semito(?:m|ns)|escala (?:maior|menor|de)|notas? (?:musica(?:l|is)|do acorde|da escala)|que tom)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tone();
     [GeneratedRegex(@"\b(?:semitons|intervalo|casas?|quant[oa]s?|segundos|batidas|bpm)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Interval();
     /// <summary>"Nota que fica 4 semitons acima" é uma nota, ainda que fale em semitons: sem o nome ao lado, "sol, si, ré" saiu "sol, dó sustenido e mi".</summary>
-    [GeneratedRegex(@"^(?:a |qual (?:é )?a )?nota\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tuned();
+    [GeneratedRegex(@"^(?:(?:a |qual (?:é )?a )?nota\b|(?:a )?(?:terça|terca|quinta|sétima|setima|tônica|base)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tuned();
     [GeneratedRegex(@"\b(?:dó|ré|mi|fá|sol|lá|si)\b(?: (?:sustenido|bemol))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Named();
     [GeneratedRegex(@"\bhora (?:d[aeo]s?(?! trabalho)|em que|que|final|certa)\b|\bhorário\b|\bque horas\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Moment();
     /// <summary>"0,0045" não é jeito de dizer uma chance: a mesma conta em por cento vai pronta ao lado.</summary>

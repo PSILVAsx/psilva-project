@@ -74,6 +74,11 @@ internal static partial class Said
         var all = Prefix().Matches(text).Select(m => int.TryParse(m.Groups[1].Value, out var d) ? d : (int)Numbers(m.Groups[1].Value).Select(n => n.Value).FirstOrDefault()).Where(n => n is >= 8 and <= 30).Distinct().ToArray();
         foreach (var n in all) yield return $"uma rede /{n} tem {32 - n} bits livres = {1L << (32 - n)} endereços, dos quais {(1L << (32 - n)) - 2} servem para aparelhos, contando o roteador, que ocupa 1 deles (sem ele, {(1L << (32 - n)) - 3})";
         if (all.Length == 2) yield return $"dentro de uma /{all.Min()} cabem {1L << (all.Max() - all.Min())} redes /{all.Max()}";
+        if (all.Length == 1 && Split().Match(text) is { Success: true } cut && Numbers(cut.Groups[1].Value + " por").Concat(int.TryParse(cut.Groups[1].Value, out var c) ? [(cut.Groups[1].Value, (decimal)c)] : []).Select(n => n.Value).FirstOrDefault() is > 1 and <= 256 and var parts)
+        {
+            var half = 0; while (1 << half < parts) half++;
+            if (all[0] + half <= 30) yield return $"dividir a /{all[0]} em {parts:0} partes são {half} divisões ao meio: cada parte é uma /{all[0] + half}, com {(1L << (32 - all[0] - half)) - 2} endereços úteis";
+        }
         if (all.Length > 0 || !Fitting().IsMatch(text) || Machines().Match(text) is not { Success: true } m || Numbers(m.Groups[1].Value + " por").Concat(int.TryParse(m.Groups[1].Value, out var d) ? [(m.Groups[1].Value, (decimal)d)] : []).Select(n => n.Value).FirstOrDefault() is not (> 0 and < 60_000 and var many)) yield break;
         // Achar o prefixo de trás para frente é procurar a potência de 2, e ela escrevia "n = 28" e depois falava 27.
         string Room(decimal need) { var bits = 2; while ((1L << bits) - 2 < need) bits++; return $"/{32 - bits} ({(1L << bits) - 2} endereços úteis)"; }
@@ -82,6 +87,7 @@ internal static partial class Said
     [GeneratedRegex(@"\b(?:redes?|sub-?redes?|endereços?|ip|roteador|máscara|hosts?|prefixo|cidr)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Network();
     [GeneratedRegex(@"(?:\bbarra |(?<!\d)/)(\d+|(?:oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta)(?: e (?:um|dois|três|quatro|cinco|seis|sete|oito|nove)\b)?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Prefix();
 
+    [GeneratedRegex(@"\b(?:divid\p{L}+|separ\p{L}+|quebr\p{L}+|part(?:o|ir))\b.*?\b(\d+|\p{L}+) (?:partes|pedaços|sub-?redes|redes|setores|departamentos|andares)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Split();
     [GeneratedRegex(@"\b(?:prefixo|sub-?rede|máscara|barra|cidr)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Fitting();
     [GeneratedRegex(@"\b(\d+|\p{L}+(?: e (?:um|dois|três|quatro|cinco|seis|sete|oito|nove|\p{L}+(?:enta|inte))(?: e (?:um|dois|três|quatro|cinco|seis|sete|oito|nove))?)?) (?:aparelhos|computadores|máquinas|dispositivos|hosts|câmeras|equipamentos)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Machines();
 
@@ -97,12 +103,15 @@ internal static partial class Said
     [GeneratedRegex(@"\b(?:volt(?:ei|a|amos|ou|ando)|mesmo (?:caminho|trajeto|percurso)|metade do (?:caminho|trajeto|percurso))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex There();
     [GeneratedRegex(@"\bvelocidade média\b|\bmédia\b.*\bpor hora\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Pace();
 
+    /// <summary>A diferença de fuso e uma hora do relógio estão as duas na frase: é conta, e não consulta.</summary>
+    public static bool Offset(string text) => Zone().IsMatch(text) && Clocks(text).Count > 0;
+
     /// <summary>"Chega num lugar três horas adiantado": lá o relógio marca mais, e a conta tirava as três horas.</summary>
     private static IEnumerable<string> Ahead(string text)
     {
         if (Zone().Match(text) is not { Success: true } m || Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault() is not (> 0 and < 15 and var hours)) yield break;
         var more = m.Groups[2].Value.ToLowerInvariant() is "adiantado" or "adiantada" or "adiantados" or "à frente" or "na frente" or "a mais"; var h = hours.ToString("0.#", CultureInfo.InvariantCulture);
-        yield return $"lá o relógio marca {h} h {(more ? "a mais" : "a menos")}: hora de lá = hora daqui {(more ? "+" : "-")} {h} horas ({hours * 60:0} minutos)";
+        yield return $"lá o relógio marca {h} h {(more ? "a mais" : "a menos")}: hora de lá = hora daqui {(more ? "+" : "-")} {h} horas ({hours * 60:0} minutos), e hora daqui = hora de lá {(more ? "-" : "+")} {h} horas";
     }
     [GeneratedRegex(@"\b(?:lugar|destino|lá|cidade|país|fuso)\b[^,.;]{0,24}?\b(\p{L}+) horas? (adiantad[oa]s?|à frente|na frente|a mais|atrasad[oa]s?|atrás|a menos)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Zone();
 
@@ -114,6 +123,24 @@ internal static partial class Said
     }
     [GeneratedRegex(@"\b(?:dois|2) dados\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex TwoDice();
     [GeneratedRegex(@"\bsom\p{L}+ (?:(?:dar|ser|igual a|de|em) )?(\d+|\p{L}+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Score();
+
+    /// <summary>Duas cartas sem devolver, e a segunda chance saiu "2 / 50": tirou as duas do monte antes de tirar a segunda.</summary>
+    private static IEnumerable<string> Drawn(string text)
+    {
+        if (!Kept().IsMatch(text)) yield break; var deck = Numbers(text).Select(n => n.Value).FirstOrDefault(n => n is 40 or 52); if (deck == 0 && Deck().IsMatch(text)) deck = 52;
+        yield return "sem devolver, cada retirada tira só 1 do total e, se saiu do tipo pedido, só 1 desse tipo" + (deck > 0 ? $": a primeira carta sai de {deck:0}, a segunda de {deck - 1:0}, a terceira de {deck - 2:0}; de 4 iguais, sobram 3 e depois 2" : "");
+    }
+    [GeneratedRegex(@"\bsem (?:devolv\p{L}+|rep(?:or|osição)|(?:colocar|botar|pôr) de volta|devolução)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Kept();
+    [GeneratedRegex(@"\bbaralho\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Deck();
+
+    /// <summary>"Dois pintores em seis dias, com três leva quanto" virou dois dias: dividiu os seis pelos três e perdeu os dois. O trabalho inteiro vai contado; a divisão ela monta.</summary>
+    private static IEnumerable<string> Crew(string text)
+    {
+        if (Hands().Match(text) is not { Success: true } m || Of(m.Groups[1].Value) is not (> 0 and var many) || Of(m.Groups[3].Value) is not (> 0 and var time) || Of(m.Groups[5].Value) is not (> 0 and var now) || now == many) yield break;
+        var unit = m.Groups[4].Value.ToLowerInvariant(); yield return $"o serviço inteiro = {many:0} x {time:0.##} = {many * time:0.##} {unit} de trabalho de um só; com {now:0} trabalhando, divida esse total por {now:0}";
+        static decimal Of(string word) => decimal.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : Numbers(word + " por").Select(v => v.Value).FirstOrDefault();
+    }
+    [GeneratedRegex(@"\b(\d+|\p{L}+) (pintor|pedreiro|operári|funcionári|trabalhador|pesso|máquin|impressor|torneir|costureir|cozinheir|desenvolvedor|programador|eletricist|jardineir|homen|mulher)\p{L}* [^.;]*?\b(?:em|levam?|demoram?|gastam?) (\d+|\p{L}+) (dias|horas|minutos|semanas|meses)\b[^.;]*?\b(?:com|e|se (?:forem|fossem|tiver)) (\d+|\p{L}+)(?: \2| (?:deles|delas|leva|levam|demora|demoram)\b|\?|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Hands();
 
     /// <summary>"Uma pessoa em cada mil" virou mil doentes, e a chance deu 95%. Quantos têm e quantos não têm vai pronto; a conta ela monta.</summary>
     private static IEnumerable<string> OneIn(string text)
@@ -138,7 +165,7 @@ internal static partial class Said
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
         var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
-        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Trip(text), .. Ahead(text), .. Dice(text), .. OneIn(text), .. Years(text)];
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Trip(text), .. Ahead(text), .. Dice(text), .. OneIn(text), .. Drawn(text), .. Crew(text), .. Years(text)];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
 
