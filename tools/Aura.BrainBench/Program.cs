@@ -13,7 +13,7 @@ using Aura.Core.World;
 // As definições verdadeiras, sem nada por trás: aqui nenhuma ferramenta é executada.
 ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 {
-    InterfaceTools.Create(null!, null!, null!, null!, null!, TimeProvider.System), GuardianTools.Create(null!), [SpaceTools.Create([], () => 0)], new Aura.Core.Documents.DocumentTools(null!, null!, TimeProvider.System).Create(), DesktopTools.Sound(null!), DesktopTools.Media(null!), DesktopTools.Programs(null!, null!),
+    new Aura.Core.Learning.PracticeTools(null!, () => true).Create(), InterfaceTools.Create(null!, null!, null!, null!, null!, TimeProvider.System), GuardianTools.Create(null!), [SpaceTools.Create([], () => 0)], new Aura.Core.Documents.DocumentTools(null!, null!, TimeProvider.System).Create(), DesktopTools.Sound(null!), DesktopTools.Media(null!), DesktopTools.Programs(null!, null!),
     DesktopTools.Settings(null!), DesktopTools.Windows(null!), FileTools.Create(null!, [], null!, null!, TimeProvider.System), [InstallTools.Create(null!)], new Aura.Core.Reminders.ReminderTools(new(null!, TimeProvider.System), () => true, TimeProvider.System).Create(), MemoryTools.Create(null!, null!, TimeProvider.System), new Aura.Core.Day.DayTools(null!, null!, null!, null!).Create(), new WorldTools(null!, null!, null!, null!, null!).Create(new LiveCameras(new HttpClientHandler(), () => null, TimeProvider.System), null!, null!, null!), new Aura.Core.Reminders.FocusTools(null!, TimeProvider.System).Create(), new WatchTools(null!, null!, TimeProvider.System).Create(), new Sentry(null!, null!, TimeProvider.System, false, null!).Create(), new Aura.Core.Care.Checkup([], () => [], _ => null, null!, TimeProvider.System).Create(), new Aura.Core.Meetings.MinutesTools("", null!, null!, TimeProvider.System).Create(), new DiagramTools(null!, null!, null!, null!, "", null!).Create(), KnowledgeTools.Create(null!, TimeProvider.System), new NewsTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Career.JobTools(null!, null!, null!, TimeProvider.System).Create(), new Aura.Core.Work.WorkTools([], null, null!, null!, null!, null!, null!, null, null!, TimeProvider.System).Create(), new Aura.Core.Care.CareTools(null!, null!, "", [], (_, _) => { }, TimeProvider.System).Create(),
     // A prova "correio" finge que há contas ligadas: sem elas, o cérebro nem vê essas ferramentas.
     new Aura.Core.Tuning.PcTuning(null!, () => null, _ => { }, _ => { }).Create(),
@@ -50,7 +50,7 @@ ToolDefinition[] tools = [.. new IEnumerable<ITool>[]
 (string Said, string Want)[] company =
 [
     ("vai começar a reunião com o fornecedor, vai anotando tudo aí", "minutes.start"), ("preciso de silêncio pra trabalhar no relatório por uma horinha", "focus.start"), ("fica de olho na placa de vídeo e grita se ela passar dos oitenta e cinco", "pc.alert"),
-    ("se eu ligar pro pessoal do Japão agora vou acordar alguém", "world.time"), ("como eu faço uma boa ata de reunião", "answer"), ("não entendi, fala de novo mais devagar", "session.repeat|answer"), ("quantos minutos ainda tenho concentrado", "focus.left"), ("deixa o som pela metade", "volume.set"), ("bota esse som bem baixinho, tipo uns dez", "volume.set"), ("dá uma abaixadinha nesse som", "volume.change"), ("vai fazer sol no domingo pra eu ir à praia", "weather.now"),
+    ("se eu ligar pro pessoal do Japão agora vou acordar alguém", "world.time"), ("como eu faço uma boa ata de reunião", "answer"), ("tô com vergonha do meu inglês, conversa comigo pra eu perder o medo", "english.practice"), ("simula uma entrevista de emprego em inglês comigo", "english.practice"), ("qual a diferença entre since e for", "answer|think"), ("não entendi, fala de novo mais devagar", "session.repeat|answer"), ("quantos minutos ainda tenho concentrado", "focus.left"), ("deixa o som pela metade", "volume.set"), ("bota esse som bem baixinho, tipo uns dez", "volume.set"), ("dá uma abaixadinha nesse som", "volume.change"), ("vai fazer sol no domingo pra eu ir à praia", "weather.now"),
 ];
 // Contar um problema e pedir conselho não é pedir para guardar.
 (string Said, string Want)[] advice =
@@ -189,6 +189,27 @@ if (part == "atraso")
         Console.WriteLine($"{start,6:0.0}s aqui, ~{guess:0.0}s na placa | leu {reads}, escreveu {wrote.Sum()} em {wrote.Length} passada(s) [{string.Join('+', wrote)}] | {said} -> {(opened.Length > 0 ? $"[{opened}] " : "")}{Entire(probe.All[^1])[..Math.Min(170, probe.All[^1].Length)]}");
     }
     Console.WriteLine($"MEDIA ~{sum / phrases.Length:0.00}s na placa (estimado)"); return;
+}
+// Treino de inglês: erros de verdade de brasileiro, frases certas (que não podem ser "corrigidas") e um pedido de ajuda em português.
+if (part == "ingles")
+{
+    var coach = new Coach(probe); var good = 0; var all = 0;
+    (string About, (string Said, string Language, string Better)[] Turns)[] lessons =
+    [
+        ("entrevista de emprego para gerente de projetos", [("I work with projects since 2019", "en", "have (?:been )?work"), ("My team have eight people and I like very much of them", "en", "has|there are|like them"), ("I led a project that launched two weeks early", "en", ""), ("como eu digo prazo apertado", "pt", ""), ("Yes, we had a tight deadline and we made it", "en", "")]),
+        ("viagem para Toronto", [("I have thirty years and is my first time in Canada", "en", "I(?:'m| am) (?:30|thirty)|it(?:'s| is)"), ("I am staying in a hotel near the lake", "en", ""), ("Yesterday I go to the museum with my wife", "en", "went")]),
+    ];
+    foreach (var (about, turns) in lessons)
+    {
+        var lesson = new Aura.Core.Learning.Lesson(about, ""); var before = new List<Aura.Core.Learning.Exchange>(); watch.Restart(); var open = await coach.CoachAsync(lesson, before, null, default); Console.WriteLine($"-- {about} ({watch.Elapsed.TotalSeconds:0.0}s): {open?.Reply}"); before.Add(new("", open?.Reply ?? ""));
+        foreach (var (said, language, better) in turns)
+        {
+            watch.Restart(); var r = await coach.CoachAsync(lesson, before, new(said, language), default); all++; before.Add(new(said, r?.Reply ?? ""));
+            var ok = r is not null && (better.Length == 0 ? r.Slip is null : r.Slip is { } s && System.Text.RegularExpressions.Regex.IsMatch(s.Better, better, System.Text.RegularExpressions.RegexOptions.IgnoreCase)); if (ok) good++;
+            Console.WriteLine($"{(ok ? "ok " : "ERR")} {watch.Elapsed.TotalSeconds,5:0.0}s {said} -> {r?.Reply}{(r?.Slip is { } slip ? $" [{slip.Said} => {slip.Better}: {slip.Why}]" : "")}\n      cru: {probe.All[^1]}");
+        }
+    }
+    Console.WriteLine($"ACERTOS {good}/{all}"); return;
 }
 // O que está na janela aberta: carteira, formulário e vaga, todos inventados.
 if (part == "tela")

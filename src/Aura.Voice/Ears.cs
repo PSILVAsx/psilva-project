@@ -33,6 +33,8 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
     /// <summary>O botão "Falar": vale como dizer o nome. Com uma frase, já traz o pedido.</summary>
     public void Call(string? phrase = null) { _given = phrase; _called = true; }
 
+    public void Expect(string language) => _language = language;
+
     /// <summary>Só números, para descobrir por que não ouviu. Nunca o que foi dito.</summary>
     private void Note(string text) { if (_notes++ < 40) note?.Invoke("Escuta: " + text); }
 

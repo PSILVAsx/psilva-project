@@ -51,6 +51,7 @@ O resultado traz se deu certo, a frase a falar e, opcionalmente, um painel com f
 | `news.today`, `next`, `more` | Notícias, só leitura | Internet |
 | `news.follow` | Guarda ou tira assuntos que você acompanha, só a pedido | Reversível |
 | `jobs.search`, `more` | Vagas no Canadá pelo site oficial do governo, só leitura | Internet |
+| `english.practice`, `stop` | Conversa em inglês por voz, com uma correção por vez; nada do que é dito vira ação ([28](28-treino-de-ingles.md)) | Reversível |
 | `jobs.open` | Abre a vaga no navegador; a candidatura é sua | Reversível |
 | `news.open` | Abre a notícia no navegador, só sites da lista | Reversível |
 | `programs.review`, `system.security` | Programas parados, suspeitos e antivírus | Só leitura |

@@ -17,6 +17,8 @@ public interface IEars
     Task<Utterance?> ListenAsync(TimeSpan silenceLimit, CancellationToken cancellation);
     /// <summary>Como ouvir, mas sem jogar fora o que foi dito entre uma frase e outra. Para anotar uma conversa inteira.</summary>
     Task<Utterance?> TakeDownAsync(TimeSpan silenceLimit, CancellationToken cancellation) => ListenAsync(silenceLimit, cancellation);
+    /// <summary>O idioma em que a próxima fala deve vir. Ela ainda reconhece o outro.</summary>
+    void Expect(string language) { }
 }
 
 /// <summary>As vozes que ela sabe usar. A posição é o número dito em "usa a voz dois".</summary>

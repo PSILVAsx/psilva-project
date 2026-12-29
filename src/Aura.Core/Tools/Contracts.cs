@@ -73,6 +73,8 @@ public sealed record ToolResult(bool Ok, string Speech)
     public IReadOnlyList<ToolCall> Leads { get; init; } = [];
     /// <summary>A partir daqui, tudo o que for dito vira anotação, até a pessoa encerrar.</summary>
     public Meetings.IDictation? Dictation { get; init; }
+    /// <summary>A partir daqui a conversa é um treino de inglês, até a pessoa encerrar.</summary>
+    public Learning.IPractice? Practice { get; init; }
     /// <summary>O que fica na lembrança da conversa, quando a fala é só um resumo do que foi feito.</summary>
     public string? Recall { get; init; }
     /// <summary>De onde veio <see cref="Notes"/>. Nulo: Wikipédia.</summary>

@@ -13,6 +13,8 @@ public sealed record SessionOptions
     public TimeSpan RetryAfterFailure { get; init; } = TimeSpan.FromSeconds(3);
     /// <summary>Fazendo uma ata, de quanto em quanto tempo o silêncio é contado.</summary>
     public TimeSpan MinutesSilence { get; init; } = TimeSpan.FromMinutes(1);
+    /// <summary>Quem está montando uma frase em outra língua precisa de mais tempo.</summary>
+    public TimeSpan PracticeSilence { get; init; } = TimeSpan.FromSeconds(20);
     /// <summary>Depois de um defeito, quanto a escuta precisa durar para valer como consertada.</summary>
     public TimeSpan Steady { get; init; } = TimeSpan.FromSeconds(1);
 }
@@ -107,6 +109,10 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
             {
                 await SpeakAsync(result.Speech, heard.Language, cancellation); result = await DictateAsync(dictation, heard.Language, cancellation); _last = result.Speech; mind?.Remember(heard.Text, result.Recall ?? result.Speech);
             }
+            if (result.Practice is { } practice)
+            {
+                await SpeakAsync(result.Speech, heard.Language, cancellation); result = await PractiseAsync(practice, heard.Language, cancellation); _last = result.Speech; mind?.Remember(heard.Text, result.Recall ?? result.Speech);
+            }
 
             if (result.Panel is not null) display.Send(new PanelMessage(result.Panel));
             if (result.Chime) voice.Play(Cue.Done);
@@ -163,6 +169,32 @@ public sealed class AuraSession(IEars ears, IVoice voice, IDisplay display, IInt
         }
         try { await SpeakAsync(Lang.Pick(language, "Encerrando a ata. Um instante.", "Ending the minutes. One moment."), language, cancellation); } catch (Exception e) when (e is not OperationCanceledException) { /* a ata vale mais que o aviso */ }
         return await RunAsync(async (_, ct) => await dictation.FinishAsync(language, ct), language, AssistantState.Thinking, cancellation) ?? new(false, "");
+    }
+
+    /// <summary>Conversa em inglês até mandarem encerrar. Nada do que é dito aqui vira ação. Dois silêncios seguidos encerram: a pessoa saiu.</summary>
+    private async Task<ToolResult> PractiseAsync(Learning.IPractice practice, string language, CancellationToken cancellation)
+    {
+        try
+        {
+            Utterance? heard = null; var quiet = 0;
+            while (true)
+            {
+                if (quiet == 0)
+                {
+                    // "Aura, cancela" no meio encerra o treino, como em qualquer outro trabalho dela.
+                    var turn = await RunAsync(async (_, ct) => await practice.AnswerAsync(heard, ct), Lang.English, AssistantState.Thinking, cancellation); if (turn is null or { Ok: false, Panel: null }) break;
+                    if (turn.Panel is { } board) display.Send(new PanelMessage(board)); await SpeakAsync(turn.Speech, Lang.English, cancellation);
+                }
+                if (alerts?.Take() is { Panel: { } reminder }) display.Send(new PanelMessage(reminder));
+                ears.Expect(Lang.English); Enter(AssistantState.Listening); var next = await ears.ListenAsync(_options.PracticeSilence, cancellation);
+                if (next is null) { if (++quiet == 2) break; await SpeakAsync("Take your time. Whenever you're ready.", Lang.English, cancellation); continue; }
+                if (IntentRouter.Normalize(next.Text).Length == 0) { quiet = 0; continue; }
+                display.Send(new CaptionMessage("user", next.Text)); if (Learning.PracticeTools.Ends(next.Text)) break;
+                (heard, quiet) = (next, 0);
+            }
+        }
+        finally { ears.Expect(language); }
+        return practice.Finish(language);
     }
 
     /// <summary>Espera o nome ou a hora de um aviso. Nulo: chegou a hora.</summary>

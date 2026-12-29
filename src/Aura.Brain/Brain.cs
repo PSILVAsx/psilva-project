@@ -1,3 +1,4 @@
+using Aura.Core.Learning;
 using Aura.Core.Meetings;
 using System.Diagnostics;
 using Aura.Core;
@@ -12,7 +13,7 @@ namespace Aura.Brain;
 /// O cérebro completo: instala se a pessoa quiser, abre só quando precisa e fecha depois de um tempo parado.
 /// Em espera ele não existe na memória.
 /// </summary>
-public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWriter, IDrafter, ILanguageModel, IDisposable
+public sealed class LocalBrain : IMind, IMinutesWriter, ICoach, Aura.Core.Mail.ILetterWriter, IDrafter, ILanguageModel, IDisposable
 {
     private readonly BrainStore _store; private readonly OnDemand<LlamaServer> _server; private readonly LocalMind _mind; private readonly Action<string> _log;
     private readonly CancellationTokenSource _stop = new(); private Task? _download; private bool _offered; private volatile int _layers; private readonly Action<int>? _keepLayers; private readonly TimeProvider _clock; private DateTimeOffset _lastUse; private readonly Timer? _watch; private bool _full; private readonly Switchboard? _outside; private readonly Action? _manage;
@@ -115,6 +116,14 @@ public sealed class LocalBrain : IMind, IMinutesWriter, Aura.Core.Mail.ILetterWr
         _lastUse = _clock.GetUtcNow(); _mind.Hush();
         try { return await new Scribe(this).DigestAsync(transcript, language, cancellation); }
         catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.Text.Json.JsonException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou ao resumir a ata: " + e.Message); return null; }
+    }
+
+    public async Task<Coaching?> CoachAsync(Lesson lesson, IReadOnlyList<Exchange> before, Utterance? heard, CancellationToken cancellation)
+    {
+        if (!_store.Installed || _store.Progress is not null) return null;
+        _lastUse = _clock.GetUtcNow(); _mind.Hush();
+        try { return await new Coach(this).CoachAsync(lesson, before, heard, cancellation); }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or HttpRequestException or IOException or System.ComponentModel.Win32Exception) { _log("Cérebro falhou no treino de inglês: " + e.Message); return null; }
     }
 
     public async Task<Aura.Core.Mail.Letter?> WriteAsync(Aura.Core.Mail.LetterOrder order, CancellationToken cancellation)
