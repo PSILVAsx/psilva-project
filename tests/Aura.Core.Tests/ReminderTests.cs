@@ -35,6 +35,15 @@ public sealed class ReminderTests : IDisposable
     }
 
     [Theory]
+    [InlineData("me lembra às seis da tarde de buscar a encomenda e coloca o som no mudo", "volume.set", "me lembra às seis da tarde de buscar a encomenda")] [InlineData("me lembra às três de sair, abre o Spotify", "programs.open", "me lembra às três de sair")]
+    [InlineData("me lembra às seis de comprar pão e fechar a janela", null, null)] [InlineData("me lembra às três de buscar a Ana e o João", null, null)] [InlineData("me lembra às três de ligar para o João e o financeiro paga", null, null)]
+    public void AnOrderAfterTheReminderIsDoneNow(string said, string? tool, string? words)
+    {
+        var calls = new IntentRouter().InterpretAll(said, "pt"); Assert.Equal("reminder.add", calls[0].Tool); if (tool is null) { Assert.Single(calls); Assert.False(calls[0].Arguments.ContainsKey("words")); return; }
+        Assert.StartsWith(tool[..6], calls[1].Tool); Assert.Equal(words, calls[0].Arguments["words"]);
+    }
+
+    [Theory]
     [InlineData("me lembra da daily todo dia útil às nove", "u", "2027-01-07 09:00", "daily")] [InlineData("me lembra de segunda a sexta às 9h da daily", "u", "2027-01-07 09:00", "daily")] [InlineData("todo dia às oito da noite me lembra de tomar remédio", "d127", "2027-01-06 20:00", "tomar remédio")]
     [InlineData("me lembra toda segunda e quarta às dez e meia da planning", "d10", "2027-01-06 10:30", "planning")] [InlineData("me lembra toda sexta-feira às 16h de mandar o relatório", "d32", "2027-01-08 16:00", "mandar o relatório")] [InlineData("me lembra todo dia 5 às 10h de pagar o aluguel", "m5", "2027-02-05 10:00", "pagar o aluguel")]
     [InlineData("remind me every weekday at 9 am about the daily", "u", "2027-01-07 09:00", "daily")] [InlineData("me lembra todo dia nove horas da daily", "d127", "2027-01-07 09:00", "daily")]

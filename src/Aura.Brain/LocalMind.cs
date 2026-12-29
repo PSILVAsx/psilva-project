@@ -397,7 +397,9 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     [GeneratedRegex(@"\b(?:l[eê]|leia|ler|olh\w+|analis\w+|resum\w+|arquivo|pdf|documento|copiei|tela|read|file|screen)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Reading();
 
     /// <summary>Duas ordens na mesma frase: "toca uma música e deixa o som em trinta". O modelo costumava fazer só a primeira, ou prometer sem fazer; aqui ele só pode planejar todas.</summary>
-    internal static bool Several(string said) => Order().Count(said) > 1;
+    internal static bool Several(string said) => Order().Count(said) > 1 || Reminding().IsMatch(said) && Order().Matches(said).Any(m => !m.Value.EndsWith('r'));
+    /// <summary>"Me lembra às seis de buscar a encomenda e coloca o som no mudo" virou um lembrete com as duas coisas.</summary>
+    [GeneratedRegex(@"^(?:\w+,? )?me (?:lembr|avis|acord)\w*\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Reminding();
     [GeneratedRegex(@"(?:^|[,;]\s*(?:e\s+)?|\s(?:e|and|depois|then)\s+)(?:(?:depois|também|aí|já|me|então|pode|then|also)\s+)*(?:abr|fech|coloc|bot[ae]|deix|aument|abaix|baix|diminu|mostr|limp|toc[ae]|paus|traç|calcul|instal|minimi|maximi|tir[ae]|desligu?|ligu?|mut|apag|aproxim|pul[ae]|troqu|troc|open|close|play|pause|show|set|turn|mute|clear)\w*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Order();
 

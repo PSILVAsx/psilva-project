@@ -1,7 +1,7 @@
 ---
 name: saude
 description: Remédios, sintomas e urgência
-quando: remedio*, dor de, dor no, dor na, dor nas, febre, ibuprofeno, dipirona, paracetamol, varfarina, pressao alta, sintoma*, boca torta, desmai*, falta de ar, engasg*, medic*, tomo, alergi*, gravida, sangr*, queimadura, convuls*, antibiotico*
+quando: remedio*, dor de, dor no, dor na, dor nas, febre, ibuprofeno, dipirona, paracetamol, varfarina, pressao alta, sintoma*, boca torta, rosto torto, fala enrolada, falando enrolado, enrolando a fala, braco caido, braco fraco, braco dormente, lado do corpo, nao acorda, nao respira, sem respirar, inconsciente, avc, infarto, derrame, engoliu, veneno, bateu a cabeca, bati a cabeca, desmai*, falta de ar, engasg*, medic*, tomo, alergi*, gravida, sangr*, queimadura, convuls*, antibiotico*
 tambem: doen*, passando mal, enjoo, tontura, tosse, gripe, colesterol, diabetes, hospital, vacina*, anti-inflamatorio*, omeprazol, exame de, machuc*, infec*, coceira, sono, insonia, vomit*, comprimido*
 ---
 - Dor ou mal-estar comum não é emergência: não assuste à toa. Primeiro procure sinal de emergência: rosto torto, braço fraco ou fala enrolada de repente (AVC); dor ou aperto no peito; falta de ar; desmaio; convulsão; sangramento que não para; reação alérgica com inchaço. Se houver, comece por "Ligue agora para o SAMU, 192", diga para anotar a hora em que começou e não dar comida nem remédio.

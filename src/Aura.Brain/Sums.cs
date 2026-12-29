@@ -299,6 +299,8 @@ internal static partial class Sums
             at++;
             var name = s.GetProperty("name").GetString() ?? ""; var expression = s.GetProperty("expression").GetString() ?? "";
             expression = Spoken(expression, results.Keys);
+            // "9 + 3", "12 - 12" e, por último, "dó": é só o nome do resultado, que já sai pronto. Avisar que "não pôde ser calculado" trocou uma conta certa por uma errada.
+            if (steps.Count > 0 && Notes().IsMatch(expression)) continue;
             // "n tal que 2^(32-n) - 2 >= 30": a frase é só o jeito de dizer qual letra procurar.
             expression = Such().Replace(expression, "");
             // "ceil(254,10 / 6)" para dividir a conta do restaurante: dinheiro tem centavos, e não se arredonda para cima.
@@ -405,6 +407,7 @@ internal static partial class Sums
         foreach (var (words, value) in Said.Numbers(text).OrderByDescending(n => n.Words.Length)) text = text.Replace(words, value.ToString("0.######", CultureInfo.InvariantCulture), StringComparison.Ordinal);
         return text;
     }), "$1.$2");
+    [GeneratedRegex(@"^ *(?:(?:dó|ré|mi|fá|sol|lá|si)(?:#| sustenido| bemol)?(?: maior| menor)?(?:, *| e )?)+ *$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Notes();
     [GeneratedRegex(@"^ *\p{L}\w* +(?:tal que|onde|such that|where) +", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Such();
     [GeneratedRegex(@"\b(?:juros|taxa|rend\p{L}+|cresc\p{L}+|interest|rate)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Growth();
     [GeneratedRegex(@"(?<![\w.])1 *\+ *([\p{L}_]\w*|\d+(?:\.\d+)?|\([^()]*\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Loose();

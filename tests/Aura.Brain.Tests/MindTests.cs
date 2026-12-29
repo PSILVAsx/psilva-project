@@ -370,7 +370,7 @@ public class MindTests
         var said = await mind.AnswerAsync(new("quem foi Marie Curie", "pt"), "texto", null, default); Assert.Equal("Ela foi uma física.", said!.Speech);
     }
 
-    [Theory, InlineData("coloca o Spotify pra tocar e deixa o som em trinta por cento", true), InlineData("fecha o Chrome, limpa a tela e me mostra Paris", true), InlineData("abre o Word", false), InlineData("o cliente quer pix e boleto", false), InlineData("me explica o que é MVP e dá um exemplo", false), InlineData("some com essa janela do Chrome", false)]
+    [Theory, InlineData("coloca o Spotify pra tocar e deixa o som em trinta por cento", true), InlineData("fecha o Chrome, limpa a tela e me mostra Paris", true), InlineData("abre o Word", false), InlineData("o cliente quer pix e boleto", false), InlineData("me explica o que é MVP e dá um exemplo", false), InlineData("some com essa janela do Chrome", false), InlineData("me lembra às seis de buscar a encomenda e coloca o som no mudo", true), InlineData("me lembra às seis de comprar pão e fechar a janela", false)]
     public async Task TwoOrdersCannotBecomeOne(string said, bool several)
     {
         Assert.Equal(several, LocalMind.Several(said)); var m = new Model("""{"tool":"ignore"}"""); await Ask(Mind(m), said);

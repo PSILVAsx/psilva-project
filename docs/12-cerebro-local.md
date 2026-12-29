@@ -137,7 +137,15 @@ Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e er
 
 As inéditas seguem entre 70% e 75% na leitura: corrigir a causa conserta o tipo de erro já visto, e aparecem outros. É o limite honesto deste tamanho de cérebro hoje.
 
-Quem mede agora é a décima segunda prova, `ineditas12`.
+**O que a décima segunda prova ensinou.** O corretor deu 24 de 30, e a leitura, 23. As causas:
+
+- *Emergência sem o número:* reconheceu o AVC e mandou ir ao hospital, sem dizer 192. A ficha tem o número, mas só abria com outras palavras; agora abre com fala enrolada, braço caído, não acorda e outras.
+- *Meses contados de cabeça:* de abril a dezembro virou dez. O programa conta e entrega pronto.
+- *Aviso que estragou uma conta certa:* escreveu "dó" como último passo, foi avisada de que não dava para calcular e errou. Nome de nota não conta mais como passo.
+- *Ordem engolida pelo lembrete:* "me lembra às seis de buscar a encomenda e coloca o som no mudo" virou um lembrete só. O mesmo acontecia na regra do programa.
+- *Fichas:* lucro sobre a venda, álcool ou gasolina, história incompleta vale zero ponto.
+
+Quem mede agora é a décima terceira prova, `ineditas13`.
 
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 

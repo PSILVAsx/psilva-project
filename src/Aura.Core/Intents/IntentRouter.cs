@@ -98,6 +98,7 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
     public IReadOnlyList<ToolCall> InterpretAll(string text, string language)
     {
         IReadOnlyList<ToolCall> whole = Interpret(text, language) is { } one ? [one] : [];
+        if (whole is [{ Tool: "reminder.add" } reminder] && After(text, reminder, language) is { } both) return both;
         if (whole.Count > 0 && Single(whole[0])) return whole;
         var parts = Joints().Split(text).Where(p => Normalize(p).Length > 0).ToArray(); if (parts.Length is < 2 or > 4) return whole;
         var calls = new List<ToolCall>();
@@ -113,6 +114,15 @@ public sealed partial class IntentRouter(IVocabulary? vocabulary = null) : IInte
             calls.Add(call);
         }
         return calls;
+    }
+    /// <summary>
+    /// "Me lembra às seis de buscar a encomenda e coloca o som no mudo": o fim é uma ordem para agora. "De comprar pão e fechar a janela" continua sendo o lembrete: quem manda diz "fecha", e não "fechar".
+    /// </summary>
+    private ToolCall[]? After(string text, ToolCall reminder, string language)
+    {
+        if (Joints().Matches(text) is not { Count: > 0 } joints) return null; var cut = joints[^1]; var rest = text[(cut.Index + cut.Length)..]; var head = text[..cut.Index];
+        if (Normalize(rest).Split(' ')[0] is not { Length: > 2 } verb || verb.EndsWith('r') || Interpret(rest, language) is not { Sure: true } call || !new[] { "volume.", "media.", "programs.open", "windows." }.Any(p => call.Tool.StartsWith(p, StringComparison.Ordinal))) return null;
+        return Interpret(head, language)?.Tool == "reminder.add" ? [reminder with { Arguments = new Dictionary<string, object>(reminder.Arguments) { ["words"] = head } }, call] : null;
     }
     // O que guarda ou apaga leva a frase inteira; o que encerra não combina com mais nada.
     private static bool Single(ToolCall c) => c.Tool is "session.end" or "aura.off" or "map.home" or "diagram.draw" or "diagram.change" or "diagram.edit" || new[] { "minutes.", "focus.", "pc.", "reminder.", "memory.", "project.", "vocabulary.", "brain." }.Any(p => c.Tool.StartsWith(p, StringComparison.Ordinal));

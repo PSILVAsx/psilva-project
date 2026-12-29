@@ -15,7 +15,7 @@ public sealed class ReminderTools(ReminderBook book, Func<bool> startsAlone, Tim
     public IEnumerable<ITool> Create()
     {
         yield return new DelegateTool(new("reminder.add", "avisar a pessoa em um dia e hora que ela disse: lembrete, alarme ou contagem", Risk.Reversible)
-        { Parameters = [new("text", "o que lembrar, curto, sem o horário") { MaxLength = 160 }] }, c => Add(c, c.Said, c.Text("text")));
+        { Parameters = [new("text", "o que lembrar, curto, sem o horário") { MaxLength = 160 }] }, c => Add(c, c.Text("words") ?? c.Said, c.Text("text")));
 
         yield return new DelegateTool(new("reminder.time", "responder o horário que ela perguntou", Risk.Reversible), c =>
             _asked is { } a && clock.GetUtcNow() - a.At < Patience ? Add(c, a.Said + " " + c.Said, a.Text) : new(false, c.Say("Não entendi esse horário.", "I didn't get that time.")) { AskMind = true });

@@ -56,9 +56,17 @@ internal static partial class Said
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
         var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
-        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos")];
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text)];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
+
+    /// <summary>"Entrei em abril, quanto recebo em dezembro": contar os meses de cabeça dava dez, e são nove.</summary>
+    private static IEnumerable<string> Between(string text)
+    {
+        if (Months().Matches(text).Select(m => m.Value.ToLowerInvariant()).Distinct().ToArray() is not [var from, var to]) yield break;
+        var year = CultureInfo.GetCultureInfo("pt-BR").DateTimeFormat.MonthNames; yield return $"de {from} a {to}, contando os dois = {(Array.IndexOf(year, to) - Array.IndexOf(year, from) + 12) % 12 + 1} meses";
+    }
+    [GeneratedRegex(@"\b(?:janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Months();
 
     /// <summary>"Um metro e meio quadrado" é 1,5 m² de área, e não um quadrado de 1,5 m de lado; "dois milhões e meio" são 2.500.000.</summary>
     private static string Half((string Words, decimal Value, string Unit, bool Area) h) => h.Unit.StartsWith("milh", StringComparison.Ordinal) ? $"{h.Words} = {((h.Value > 999_999 ? h.Value / 1_000_000 : h.Value) + 0.5m) * 1_000_000:0}"
