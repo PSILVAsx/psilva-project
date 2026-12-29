@@ -49,6 +49,14 @@ public sealed class OnlineVoice(HttpClient http, Func<SpeechAccount?> account, M
     /// <summary>Volta a tentar já. Usado quando a pessoa troca a chave.</summary>
     public void Retry() => _restUntil = default;
 
+    /// <summary>Abre a ligação com o serviço assim que ela é chamada: o aperto de mão seguro custava o começo da primeira frase. Não leva chave nem texto.</summary>
+    public async Task WarmAsync()
+    {
+        if (clock.GetUtcNow() < _restUntil || account() is not { Valid: true } a) return;
+        try { using var limit = new CancellationTokenSource(Patience); using var hello = new HttpRequestMessage(HttpMethod.Head, $"https://{a.Region}.tts.speech.microsoft.com/"); using var _ = await http.SendAsync(hello, limit.Token); }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or ObjectDisposedException) { /* só adianta: quem fala tenta de novo e trata a falha */ }
+    }
+
     public async Task<float[]?> SynthesizeAsync(string text, string language, CancellationToken cancellation)
     {
         if (string.IsNullOrWhiteSpace(text) || clock.GetUtcNow() < _restUntil || account() is not { Valid: true } a) return null;

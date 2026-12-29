@@ -8,6 +8,10 @@ public sealed record EarsOptions
 {
     /// <summary>Silêncio que marca o fim do pedido.</summary>
     public double EndOfSpeech { get; init; } = 0.8;
+    /// <summary>Silêncio bastante quando o que já foi dito é um pedido conhecido ou uma pergunta inteira.</summary>
+    public double ClearEnd { get; init; } = 0.4;
+    /// <summary>Silêncio aceito quando a frase parou no meio: "marca uma reunião com a".</summary>
+    public double Hesitating { get; init; } = 1.4;
     /// <summary>Silêncio em que ela já começa a transcrever, apostando que acabou. Se a pessoa continua, o trabalho é jogado fora.</summary>
     public double LikelyEnd { get; init; } = 0.3;
     public double LongestRequest { get; init; } = 15;
@@ -99,7 +103,7 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
                     if (waited >= silenceLimit.TotalSeconds) return null;
                 }
                 var tooLong = audio.Count >= _options.LongestRequest * AudioFormat.Rate;
-                if (!speaking || (silence < _options.EndOfSpeech && !tooLong)) continue;
+                if (!speaking || (silence < Enough(early) && !tooLong)) continue;
 
                 var (text, language) = await (early ?? recognizers.TranscribeAnyAsync([.. audio], _language, understands, cancellation)); early = null;
                 if (text.Any(char.IsLetterOrDigit)) { _language = language; return new(text, language); }
@@ -109,6 +113,9 @@ public sealed class Ears(IMicrophone microphone, WakeWordDetector detector, Reco
         }
         finally { bet.Cancel(); level(0); if (_given is null) _called = false; }          // "Falar" enquanto já ouvia: nada a fazer depois
     }
+
+    /// <summary>Enquanto a transcrição antecipada não chega, vale o tempo de sempre.</summary>
+    private double Enough(Task<(string Text, string Language)>? early) => early is { IsCompletedSuccessfully: true, Result: var (text, language) } ? Turn.Wait(text, language, understands(text, language), _options) : _options.EndOfSpeech;
 
     private VoiceActivityDetector CreateVad()
     {

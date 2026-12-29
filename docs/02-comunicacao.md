@@ -40,7 +40,7 @@ Da tela para o aplicativo há só `{"type":"ready"}` e `{"press":"nome"}`, um bo
 
 1. Espera: só o detector do nome.
 2. "Aura": som de ativação, escuta aberta.
-3. Fim da fala após 0,8 s de silêncio.
+3. Fim da fala após um silêncio que depende da frase: 0,4 s em pedido conhecido ou pergunta inteira, 0,8 s no resto, 1,4 s se ela parou no meio ("marca uma reunião com a").
 4. Texto → intenção → executor → resultado.
 5. Resposta falada e, se houver dado, um painel novo na tela.
 6. Escuta por mais 5 s sem exigir o nome de novo. Silêncio volta à espera.

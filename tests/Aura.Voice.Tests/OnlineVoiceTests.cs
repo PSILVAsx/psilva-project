@@ -10,7 +10,7 @@ public class OnlineVoiceTests
     private sealed class Server(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer) : HttpMessageHandler
     {
         public List<(HttpRequestMessage Request, string Body)> Seen { get; } = [];
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation) { Seen.Add((request, await request.Content!.ReadAsStringAsync(cancellation))); return await answer(request, cancellation); }
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation) { Seen.Add((request, request.Content is { } c ? await c.ReadAsStringAsync(cancellation) : "")); return await answer(request, cancellation); }
     }
     private static Task<HttpResponseMessage> Sound(params short[] samples) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([.. samples.SelectMany(BitConverter.GetBytes)]) });
 
@@ -39,6 +39,13 @@ public class OnlineVoiceTests
     {
         var server = new Server((_, _) => Sound(1));
         return With(server, async (voice, _) => { Assert.False(voice.Configured); Assert.Null(await voice.SynthesizeAsync("Oi", "pt", default)); Assert.Empty(server.Seen); }, region is null ? null : Account with { Region = region });
+    }
+
+    [Fact]
+    public Task OpensTheLineWithoutKeyOrText()
+    {
+        var server = new Server((_, _) => throw new HttpRequestException("caiu"));
+        return With(server, async (voice, _) => { await voice.WarmAsync(); var (request, body) = Assert.Single(server.Seen); Assert.Equal("https://brazilsouth.tts.speech.microsoft.com/", request.RequestUri!.ToString()); Assert.Empty(request.Headers); Assert.Equal("", body); }, Account);
     }
 
     [Theory, InlineData(500, 3), InlineData(401, 61), InlineData(429, 61)]

@@ -6,10 +6,11 @@ using Aura.Core.Display;
 namespace Aura.Brain;
 
 /// <summary>Tira as frases prontas de uma resposta em JSON que ainda está sendo escrita.</summary>
-internal sealed class SpeechFlow : ISpeechFlow
+internal sealed class SpeechFlow(TimeProvider? clock = null) : ISpeechFlow
 {
     private readonly Channel<string> _sentences = Channel.CreateUnbounded<string>(); private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<Panel?> _panel = new(TaskCreationOptions.RunContinuationsAsynchronously); private readonly CancellationTokenSource _stop = new(); private int _taken;
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System; private (long At, int Letters)? _pace;
 
     public CancellationToken Token => _stop.Token;
     public Task Started => _started.Task;
@@ -19,6 +20,8 @@ internal sealed class SpeechFlow : ISpeechFlow
     /// <summary>Já saiu alguma frase da resposta. O aviso de que vai pensar não conta.</summary>
     public bool Answering => _taken > 0;
     public bool Opened { get; private set; }
+    /// <summary>A resposta pode começar pela primeira parte da frase, até a vírgula. Fica desligado onde a frase inteira ainda pode ser recusada, como numa conta.</summary>
+    public bool Quick { get; set; }
 
     /// <summary>Uma frase solta, antes da resposta: o que ela vai verificar, escrito na hora para este pedido.</summary>
     public void Open(string text) { if (Opened || Answering) return; Opened = true; _sentences.Writer.TryWrite(text); _started.TrySetResult(); }
@@ -29,7 +32,7 @@ internal sealed class SpeechFlow : ISpeechFlow
     public void Feed(string json)
     {
         var (speech, closed) = Speech(json); if (_taken > speech.Length) return;
-        var end = closed ? speech.Length : LastSentence(speech, _taken);
+        var end = closed ? speech.Length : LastSentence(speech, _taken); if (!closed && end == 0) end = FirstPart(speech);
         if (end > _taken && LocalMind.Clean(speech[_taken..end]) is { Length: > 0 } text) { _sentences.Writer.TryWrite(text); _started.TrySetResult(); }
         _taken = Math.Max(_taken, end);
         if (closed) _sentences.Writer.TryComplete();
@@ -42,6 +45,19 @@ internal sealed class SpeechFlow : ISpeechFlow
         if (!await _sentences.Reader.WaitToReadAsync(cancellation)) return null;
         var ready = new StringBuilder(); while (_sentences.Reader.TryRead(out var s)) ready.Append(ready.Length > 0 ? " " : "").Append(s);
         return ready.ToString();
+    }
+
+    // Um pedaço de 40 letras leva uns 2,5 s para ser falado. Só vale começar por ele se ela escreve bem mais depressa do que fala; no processador, a frase pararia no meio.
+    private const int Part = 40, LettersPerSecond = 45;
+    private int FirstPart(string speech)
+    {
+        if (!Quick || Opened || speech.Length == 0) return 0; var now = _clock.GetTimestamp(); _pace ??= (now, speech.Length);
+        for (var i = Part; i < speech.Length - 1; i++)
+        {
+            if (speech[i] != ',' || speech[i + 1] != ' ') continue; var seconds = _clock.GetElapsedTime(_pace.Value.At, now).TotalSeconds;
+            return seconds > 0 && (speech.Length - _pace.Value.Letters) / seconds >= LettersPerSecond && !LocalMind.Hedges(speech[..i]) ? i + 1 : 0;
+        }
+        return 0;
     }
 
     // Fim de frase é pontuação seguida de espaço: "2.5" e "R$ 1.000" não cortam no meio.

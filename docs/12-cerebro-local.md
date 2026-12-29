@@ -156,6 +156,16 @@ Medido em 28/12/2026 com o `IQ4_XS` de 5 GB, ainda em avaliação, na mesma máq
 
 Nas quatro últimas linhas, a primeira fala é o aviso; a resposta vem depois. A estimativa supõe 1.500 símbolos lidos e 50 escritos por segundo, e falta medir na RTX 3070. O acerto não caiu: contas 21 de 24, como antes; escolha de ação 16 de 16; nona prova, 26 de 31 (antes 25).
 
+Cortes de 29/12/2026, com testes automáticos e **ainda não medidos no PC**:
+
+| Onde | Antes | Agora |
+|---|---|---|
+| Esperar você terminar | 0,8 s de silêncio, sempre | 0,4 s em pedido conhecido ou pergunta inteira; 1,4 s se a frase parou no meio |
+| Começar a falar | Na primeira frase inteira | Na primeira vírgula depois de 40 letras, só se ela escreve bem mais depressa do que fala. Fica de fora conta, negação e promessa, que ainda podem ser refeitas |
+| Voz pela internet | A ligação segura abria junto com a primeira frase | Abre quando você a chama, sem enviar texto nem chave |
+
+**Prever palavras repetidas recusado.** O motor sabe adivinhar trechos que já apareceram no texto (`ngram-simple`). Até a primeira fala não houve ganho: 17,6 s, 7,4 s e 22,5 s em três perguntas, contra 7,6 s e 20,7 s nas duas comparáveis sem ele. A primeira pergunta não se compara, porque sem ele incluiu a leitura das instruções. No processador; na placa não foi medido.
+
 ## Provedores da internet, opcionais
 
 Desligados até você cadastrar uma chave. O cérebro local continua ouvindo, decidindo e agindo; só a pergunta difícil vai para um modelo maior. A administração fica no ícone perto do relógio, em **Provedores de IA...**, ou por voz: "abre os provedores", "como estão os provedores".

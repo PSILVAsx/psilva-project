@@ -59,4 +59,24 @@ public class SpeechFlowTests
         var flow = new SpeechFlow(); flow.Feed("{\"tool\":\"answer\",\"speech\":\"" + whole); flow.Feed("{\"tool\":\"answer\",\"speech\":\"" + cut + "\""); flow.Finish(null);
         Assert.DoesNotContain("transfere", await flow.NextAsync(default));
     }
+
+    private sealed class Beat : TimeProvider { public long Now; public override long TimestampFrequency => 1000; public override long GetTimestamp() => Now; }
+    /// <summary>Escreve letra a letra, no ritmo dado, e conta o que já saiu antes do primeiro ponto.</summary>
+    private static bool StartsEarly(string speech, int millisecondsPerLetter, bool quick)
+    {
+        var beat = new Beat(); var flow = new SpeechFlow(beat) { Quick = quick };
+        for (var i = 1; i <= speech.Length; i++) { beat.Now += millisecondsPerLetter; flow.Feed("{\"tool\": \"answer\",\"speech\": \"" + speech[..i]); }
+        return flow.Started.IsCompleted;
+    }
+    private const string Long = "Inflação é o aumento geral dos preços na economia, e por isso o dinheiro compra menos";
+    [Theory] [InlineData(Long, 5, true, true)] [InlineData(Long, 60, true, false)] [InlineData(Long, 5, false, false)]
+    [InlineData("Eu não tenho acesso ao seu computador agora, mas posso abrir as configurações", 5, true, false)] [InlineData("Sim, vale a pena trocar a memória do computador", 5, true, false)] [InlineData("O número que interessa nesse caso é de 1,5 por pessoa e nada mais", 5, true, false)]
+    public void AFastBrainStartsAtTheComma(string speech, int pace, bool quick, bool early) => Assert.Equal(early, StartsEarly(speech, pace, quick));
+    [Fact] public async Task TheRestFollowsTheFirstPart()
+    {
+        var beat = new Beat(); var flow = new SpeechFlow(beat) { Quick = true }; var parts = new List<string>();
+        for (var i = 1; i <= Long.Length; i++) { beat.Now += 5; flow.Feed("{\"tool\": \"answer\",\"speech\": \"" + Long[..i]); if (i == 60) parts.Add((await flow.NextAsync(default))!); }
+        flow.Feed("{\"tool\": \"answer\",\"speech\": \"" + Long + ".\""); flow.Finish(null); while (await flow.NextAsync(default) is { } p) parts.Add(p);
+        Assert.Equal(["Inflação é o aumento geral dos preços na economia,", "e por isso o dinheiro compra menos."], parts);
+    }
 }

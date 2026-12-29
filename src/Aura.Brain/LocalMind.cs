@@ -119,7 +119,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     {
         try
         {
-            var usable = Usable();
+            var usable = Usable(); flow.Quick = !Able.Weighs(heard.Text) && !Sums.HowMany(heard.Text);
             var ask = Request(heard, usable, deep: false); var held = false; var guessed = false; var may = Far(heard.Text); var far = may && (Able.Weighs(heard.Text) || Asks(heard.Text) || Skills.For(heard.Text).Length > 0);   // comentário e cumprimento não gastam a cota
             if (!far && Explains(heard.Text) && ask.Schema["anyOf"] is JsonArray { Count: > 1 } ways && ways.FirstOrDefault(w => (string?)w?["properties"]?["tool"]?["const"] == "think") is { } slow) ways.Remove(slow);
             // Com um provedor da internet por perto, o cérebro local só reconhece a pergunta difícil; quem a responde é o maior.
@@ -217,6 +217,10 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     internal static bool Blind(string said, string speech) => !Torn(said) && Able.Reads(said) && Denying().IsMatch(speech);
     [GeneratedRegex(@"\bnão (?:tenho|possuo) (?:como|acesso)\b|\bnão (?:sei|sabe|leio|lê|consegue) (?:ler|arquivos|a tela|o que)\b|\b(?:consigo|posso|quer que eu|I can|I can't|I cannot)(?: (?:te|tentar|try to))* (?:ler|leia|acess\w+|abr\w+|procur\w+|busc\w+|busqu\w+|enxergar|ver o que|read|access|open|look for)\b|\bnão consigo ver\b|\bpreciso (?:ver|ler) o que\b|\bI don't have access\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Denying();
+    /// <summary>Nega, oferece ou promete: o resto da frase pode mostrar que era hora de agir, e o que já foi falado não volta.</summary>
+    internal static bool Hedges(string speech) => Hedging().IsMatch(speech);
+    [GeneratedRegex(@"\b(?:não|posso|vou|consigo|quer que|gostaria|talvez|can|can't|cannot|don't|will|would|I'll)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Hedging();
     /// <summary>"Não tenho acesso a sites de emprego", quando existe uma ação que olha justamente isso: ela escolhe de novo, avisada.</summary>
     internal static bool Unaware(string said, string speech, IReadOnlyList<ToolDefinition> usable) => Unseeing().IsMatch(speech) && Reach.Any(r => Regex.IsMatch(said, r.About, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) && usable.Any(t => t.Name == r.Tool));
     private static readonly (string Tool, string About)[] Reach =

@@ -197,6 +197,7 @@ internal static partial class Sums
         if (speech.Length == 0 || !HowMuch().IsMatch(said) || !Able.Weighs(said)) return false;
         var known = Figures(said); return Figures(speech).Any(n => n > 3 && !known.Contains(n));
     }
+    internal static bool HowMany(string said) => HowMuch().IsMatch(said);
     [GeneratedRegex(@"\b(?:quant[oa]s?|(?:que|quais) horas?|how (?:much|many|long)|what time)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex HowMuch();
 
     private const string Missing = "Um passo não pôde ser calculado: confira se o que foi pedido está mesmo aqui.\n";
