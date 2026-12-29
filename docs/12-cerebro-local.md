@@ -108,7 +108,16 @@ Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e er
 - *"Já contando a perda" ficava fora da conta.* Fato citado sem número agora faz a conta ser refeita.
 - *Fichas:* mudança sem commit na branch errada, tarefas que correm juntas, rede dividida em partes e conta paga duas vezes.
 
-Quem mede agora é a décima prova, `ineditas10`.
+**O que a décima prova ensinou.** O corretor deu 27 de 31, e a leitura, 23. Ele aceitou um `git rebase` que apagaria commits, 20 A no lugar de 17,3 e "uma lata de 40 m² não cobre 28 m²"; agora recusa. As causas:
+
+- *Número feito de cabeça no meio dos passos.* Achou 6 bits livres e elevou 2 a 24; achou 120 de desconto e dividiu 114. Quando o resultado anterior ficou esquecido e só um número não veio de lugar nenhum (no expoente, ou quase igual), o programa põe o resultado no lugar dele. Hora em minutos escrita de cabeça faz a conta ser refeita.
+- *Números por extenso dentro da conta* ("cinco * dois e oitenta") deixavam tudo sem resolver. Agora são lidos.
+- *Dinheiro arredondado para cima:* 42,35 virava 43.
+- *Disse que havia conta e não escreveu nenhuma, duas vezes seguidas:* na segunda, ao menos um passo é obrigatório.
+- *Nota musical sem nome ao lado:* "4 semitons acima" era tomado por distância, e não por nota.
+- *Fichas:* férias de 30 dias, amperes que o aparelho puxa, juntar commits, defeito com 40 dias.
+
+Quem mede agora é a décima primeira prova, `ineditas11`.
 
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 

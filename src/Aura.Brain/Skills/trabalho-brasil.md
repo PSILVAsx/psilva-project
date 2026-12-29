@@ -8,5 +8,5 @@ pensar: sim
 - Aviso prévio na dispensa sem justa causa: total em dias = min(30 + 3 x anos completos na mesma empresa; 90) (Lei 12.506/2011): passou de 90, são 90.
 - Dispensa sem justa causa: saldo de salário, aviso, férias vencidas e proporcionais com um terço, 13º proporcional, saque do FGTS com multa de 40% e, se cumprir os requisitos, seguro-desemprego. Quem pede demissão não recebe a multa, não saca por esse motivo nem tem o seguro. Acordo: metade do aviso indenizado, multa de 20% e saque de até 80%.
 - A empresa paga a rescisão em até 10 dias do fim do contrato. Hora extra vale ao menos 50% a mais: total = horas x valor da hora x 1,5; no domingo ou feriado sem folga, x 2. Férias: 30 dias a cada 12 meses, com um terço.
-- 13º = salário / 12 x meses trabalhados no ano; mês com 15 dias ou mais conta inteiro. Vem em até duas parcelas, a segunda com os descontos. Férias com adicional = salário + salário / 3.
+- 13º = salário / 12 x meses trabalhados no ano; mês com 15 dias ou mais conta inteiro. Vem em até duas parcelas, a segunda com os descontos. Férias de 30 dias = um salário inteiro + um terço dele: salário + salário / 3 (menos dias: salário / 30 x dias).
 - Convenção coletiva pode melhorar. Para valor exato ou conflito: sindicato ou advogado trabalhista.

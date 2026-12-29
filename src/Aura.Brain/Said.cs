@@ -37,6 +37,11 @@ internal static partial class Said
             {
                 var at = i + 2; if (Whole(words, ref at) is { } cents and > 0 and < 100 && (at >= words.Count || words[at].Value.StartsWith("centavo", StringComparison.OrdinalIgnoreCase) || Bond().IsMatch(words[at].Value) || text[(words[at - 1].Index + words[at - 1].Length)..words[at].Index].Trim().Length > 0)) { n += cents / 100; i = at; }
             }
+            // "Cinco metros por dois e oitenta": medida dita assim é 2,80, e não os números dois e oitenta.
+            if (i + 1 < words.Count && i == start + 1 && n is > 0 and < 10 && words[i].Value.Equals("e", StringComparison.OrdinalIgnoreCase) && start > 1 && words[start - 1].Value.Equals("por", StringComparison.OrdinalIgnoreCase) && words[start - 2].Value.StartsWith("metro", StringComparison.OrdinalIgnoreCase))
+            {
+                var at = i + 1; if (Whole(words, ref at) is { } hundredths and >= 10 and < 100) { n += hundredths / 100; i = at; }
+            }
             // "Noventa centavos" é 0,90: sem isto, dividir pelo preço em reais dava cem vezes mais.
             if (i < words.Count && words[i].Value.ToLowerInvariant() is "centavo" or "centavos" && n is > 0 and < 100 && n == Math.Floor(n) && i - start <= 3) { all.Add((text[words[start].Index..(words[i].Index + words[i].Length)], n / 100)); i++; continue; }
             var next = i < words.Count ? words[i].Value : ""; if (i == start + 1 && words[start].Value.ToLowerInvariant() is "um" or "uma" && next is not "por") continue;
@@ -100,7 +105,7 @@ internal static partial class Said
         var words = Word().Matches(text); var all = new List<(string, int)>();
         for (var i = 0; i < words.Count; i++)
         {
-            if (words[i].Value.ToLowerInvariant() is not ("às" or "as" or "à" or "das" or "da" or "ao" or "até")) continue;
+            if (words[i].Value.ToLowerInvariant() is not ("às" or "as" or "à" or "das" or "da" or "ao" or "até" or "acabou" or "terminou" or "começou" or "saí" or "cheguei")) continue;
             var start = i + 1; var at = start; decimal? hour = null; if (at < words.Count && words[at].Value.Equals("as", StringComparison.OrdinalIgnoreCase) || at < words.Count && words[at].Value.Equals("às", StringComparison.OrdinalIgnoreCase)) at = ++start;
             if (at + 1 < words.Count && words[at].Value.Equals("meia", StringComparison.OrdinalIgnoreCase) && words[at + 1].Value.Equals("noite", StringComparison.OrdinalIgnoreCase)) { hour = 0; at += 2; }
             else if (at < words.Count && words[at].Value.ToLowerInvariant() is "meio" && at + 1 < words.Count && words[at + 1].Value.Equals("dia", StringComparison.OrdinalIgnoreCase)) { hour = 12; at += 2; }
@@ -116,13 +121,13 @@ internal static partial class Said
             if (at < words.Count && words[at].Value.ToLowerInvariant() is "minuto" or "minutos") at++;
             var part = at + 1 < words.Count && words[at].Value.ToLowerInvariant() is "da" or "de" ? words[at + 1].Value.ToLowerInvariant() : "";
             // Sem os minutos nem a parte do dia, "às seis" pode ser hora ou não: só vale se a palavra da frente for mesmo de hora.
-            if (part is not ("manhã" or "tarde" or "noite" or "madrugada")) { part = ""; if (!told && h is not (0 or 12) && words[i].Value.ToLowerInvariant() is not "às") continue; if (words[i].Value.ToLowerInvariant() is "da" or "ao" && !told && h is not (0 or 12)) continue; } else at += 2;
+            if (part is not ("manhã" or "tarde" or "noite" or "madrugada")) { part = ""; if (!told && (h is not (0 or 12) && words[i].Value.ToLowerInvariant() is not "às" || words[i].Length > 3)) continue; if (words[i].Value.ToLowerInvariant() is "da" or "ao" && !told && h is not (0 or 12)) continue; } else at += 2;
             var clock = (int)h; if (part is "tarde" or "noite" && clock is > 0 and < 12) clock += 12; if (part is "noite" or "madrugada" && clock == 12) clock = 0;
             all.Add((text[words[start].Index..(words[at - 1].Index + words[at - 1].Length)], clock * 60 + minutes)); i = at - 1;
         }
         return all;
     }
-    private static bool Coin(string word) => word.ToLowerInvariant() is "real" or "reais" or "dólar" or "dólares" or "euro" or "euros";
+    private static bool Coin(string word) => word.ToLowerInvariant() is "metro" or "metros" or "real" or "reais" or "dólar" or "dólares" or "euro" or "euros";
     [GeneratedRegex(@"^(?:de|d[aeo]s?|n[ao]s?|em|por|para|pra|e|a|à|ao|cada|com|ou|que|no|mais|menos|quant[oa]s?|qual)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Bond();
 
     private static decimal? Whole(MatchCollection words, ref int i)

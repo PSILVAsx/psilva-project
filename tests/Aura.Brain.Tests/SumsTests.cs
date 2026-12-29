@@ -91,7 +91,7 @@ public sealed class SumsTests
     public void OnlyFilesAreConverted(string text) => Assert.DoesNotContain("megabits", Said.Reminder(text));
     [Theory] [InlineData("Use uma rede diferente.}", "Use uma rede diferente.")] [InlineData("Escreva {nome}", "Escreva {nome}")] [InlineData("Tudo certo.", "Tudo certo.")]
     public void AStrayBraceIsNotSpoken(string said, string want) => Assert.Equal(want, LocalMind.Clean(said));
-    [Theory] [InlineData("2 ^ 8", true)] [InlineData("2 ^ bits", false)] [InlineData("2 ^ 6", false)]
+    [Theory] [InlineData("2 * 50", true)] [InlineData("2 ^ 8", false)] [InlineData("2 ^ bits", false)] [InlineData("2 ^ 6", false)]
     public void ANumberFromNowhereIsSuspect(string total, bool want) => Assert.Equal(want, Sums.Doubt($$"""{"tool": "sums","asked": "quantos computadores cabem numa rede barra vinte e seis","facts": [{"number": "/26","means": "prefixo da rede"}],"relation": "2 elevado a (32 menos 26), menos 2","sums": [{"name": "bits","what": "quantos bits sobram","expression": "32 - 26"},{"name": "total","what": "quantos endereços existem","expression": "{{total}}"},{"name": "livres","what": "quantos ficam para os computadores","expression": "total - 2"}]}""").Contains("nenhum passo seguinte", StringComparison.Ordinal));
     [Fact] public void TimeIsNotRoundedUp() { Assert.Contains("perdeu os minutos", Sums.Doubt(Sum(("horas", "ceil(1638 / 3600)")))); Assert.DoesNotContain("perdeu os minutos", Sums.Doubt(Sum(("sprints", "ceil(130 / 24)")))); }
     [Fact] public void SuspectsALostThousandInsideAStep() => Assert.Contains("tamanhos muito diferentes", Sums.Doubt(Sum(("gasto", "150 + 120"), ("falta", "400000 - gasto"))));
@@ -191,4 +191,29 @@ public sealed class SumsTests
         Assert.Equal(doubt, Sums.Doubt(sum).Contains("ficou sem número", StringComparison.Ordinal));
     }
     [Fact] public void ARuleThatOnlyNamesTheCalculationIsAskedAgain() => Assert.Contains("nenhum passo", Sums.Doubt(Sum().Replace("\"relation\":\"x\"", "\"relation\":\"calcular a probabilidade pelo complemento\"", StringComparison.Ordinal)));
+
+    [Fact] public void TheForgottenResultTakesThePlaceOfTheNumberFromNowhere()
+    {
+        Assert.Equal("62", Sums.Final(Sums.Solve(Sum(("bits", "32 - 26"), ("todas", "2 ^ 24"), ("uteis", "2 ^ 24 - 2"), ("maximo", "floor(2 ^ 24 - 2)")))));
+        Assert.Equal("10", Sums.Final(Sums.Solve(Sum(("diferenca", "1200 - 1080"), ("fracao", "114 / 1200"), ("porcentagem", "114 / 1200 * 100")))));
+        Assert.Equal("34", Sums.Final(Sums.Solve(Sum(("a", "4 * 5"), ("b", "2 * 7"), ("total", "a + b")))));          // o 20 é usado mais adiante
+        Assert.Equal("75", Sums.Final(Sums.Solve(Sum(("a", "4 * 5"), ("b", "15 * 5"), ("total", "b")))));
+    }
+    [Theory, InlineData("valor que cada pessoa paga", "42.35"), InlineData("quantas parcelas a pessoa paga", "43")]
+    public void MoneyKeepsItsCents(string what, string want) => Assert.Equal(want, Sums.Final(Sums.Solve(Labelled("quanto cada um deve pagar", ("total", "a conta com o serviço", "231 + (231 * 10 / 100)"), ("parte", what, "ceil((231 + (231 * 10 / 100)) / 6)")))));
+    [Fact] public void NumbersSpelledInsideTheSumAreRead() => Assert.Equal("1", Sums.Final(Sums.Solve(Sum(("area_parede", "cinco * dois e oitenta"), ("area_total", "area_parede * duas"), ("latas", "ceil(area_total / quarenta)")))));
+    [Fact] public void ANoteKeepsItsNameWhenSemitonesAreMentioned()
+    {
+        var chord = Sums.Solve(Labelled("notas do acorde de sol maior", ("base", "número da nota sol na lista", "7"), ("terceira", "nota que fica 4 semitons acima da base", "7 + 4 = 11"), ("quinta", "nota que fica 7 semitons acima da base", "7 + 7 = 14")));
+        Assert.Contains("(nota: si)", chord); Assert.Contains("(nota: ré)", chord); Assert.True(Sums.Off(chord, "São sol, dó sustenido e mi."));
+    }
+    [Theory, InlineData("715", true), InlineData("695", false)]
+    public void AClockReadFromTheHeadIsSuspect(string end, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Labelled("tempo da reunião em minutos, de 09:50 a 11:35", ("inicio", "início em minutos", "590"), ("fim", "fim em minutos", end), ("dura", "tempo em minutos", $"{end} - 590"))).Contains("achado de cabeça", StringComparison.Ordinal));
+    [Fact] public void ClocksAndMeasuresAreReadAsTheyAreSaid()
+    {
+        Assert.Equal("590|695", string.Join('|', Said.Clocks("a reunião começou às nove e cinquenta e acabou onze e trinta e cinco").Select(c => c.Minutes)));
+        Assert.Equal("5|2.8|40", string.Join('|', Said.Numbers("parede de cinco metros por dois e oitenta, a lata rende quarenta").Select(n => n.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))));
+        Assert.Equal("1.75", string.Join('|', Said.Numbers("tenho um metro e setenta e cinco").Select(n => n.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))));
+    }
+    [Fact] public void ToldThatAStepIsMissingItHasToWriteOne() => Assert.NotEqual(Grammar.From(Sums.Schema), Grammar.From(Sums.Stern));
 }
