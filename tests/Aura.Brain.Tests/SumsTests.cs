@@ -215,5 +215,8 @@ public sealed class SumsTests
         Assert.Equal("5|2.8|40", string.Join('|', Said.Numbers("parede de cinco metros por dois e oitenta, a lata rende quarenta").Select(n => n.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))));
         Assert.Equal("1.75", string.Join('|', Said.Numbers("tenho um metro e setenta e cinco").Select(n => n.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))));
     }
+    [Theory, InlineData("1 + 1", true), InlineData("1000 * 1.01 ^ 12", false)]
+    public void WhatWasSaidAndNotUsedIsPointedOut(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt($$"""{"tool":"sums","asked":"quanto vira","facts":[{"number":"1000","means":"valor inicial"},{"number":"1","means":"taxa"},{"number":"12","means":"meses"}],"relation":"juros compostos","sums":[{"name":"base","what":"valor inicial","expression":"1000"},{"name":"fim","what":"valor final","expression":"{{expression}}"}]}""").Contains("fora da conta", StringComparison.Ordinal));
+    [Fact] public void TheSameResultFoundTwiceIsNotForgotten() => Assert.Equal("", Sums.Doubt(Sum(("prefixo", "32 - 5"), ("bits", "2 + 3"), ("outra", "32 - bits"))));
     [Fact] public void ToldThatAStepIsMissingItHasToWriteOne() => Assert.NotEqual(Grammar.From(Sums.Schema), Grammar.From(Sums.Stern));
 }

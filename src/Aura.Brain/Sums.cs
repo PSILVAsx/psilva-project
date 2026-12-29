@@ -88,10 +88,11 @@ internal static partial class Sums
             if (Times(root, steps) is { } times) wrong.Add($"a regra que você escreveu diz \"{times.Rule}\" e nenhum passo multiplica por {times.Number.ToString("0.####", CultureInfo.InvariantCulture)}");
             if (steps.FirstOrDefault(s => Lone().IsMatch(s.Expression) && s.Value >= 100 && s.Value % 10 != 0 && !Customary.Contains(s.Value) && !Figures(Told(root)).Contains(s.Value) && !Clocks(root).Contains(s.Value)) is { Name: not null } head)
                 wrong.Add($"o número {head.Expression.Trim()} foi achado de cabeça: escreva a expressão que leva até ele (hora do relógio em minutos é horas * 60 + minutos)");
+            if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
             wrong.InsertRange(0, Absurd(root, steps));
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
             {
-                if (!Operator().IsMatch(s.Expression)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
+                if (!Operator().IsMatch(s.Expression) || s.Value == steps[^1].Value) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
                 if (after.Any(e => Word().Matches(e).Any(w => w.Value.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) || Tight(e).Contains(Tight(s.Expression), StringComparison.Ordinal) || Inside(e, s.Value) || Number().Matches(e).Any(m => m.Value == s.Value.ToString("0.######", CultureInfo.InvariantCulture)))) continue;
                 var own = Number().Matches(s.Expression).Select(m => m.Value).ToHashSet(); // "32 - 26 = 6" e, no passo seguinte, "2 ^ 8": o 8 não veio do pedido, da regra nem de passo nenhum.
                 var known = Figures(Listed().Match(text) is { Success: true } list ? text[..list.Index] : text); var told = known.Count > 0; foreach (var o in steps) known.Add(o.Value);
@@ -101,6 +102,15 @@ internal static partial class Sums
             return wrong.Count == 0 ? "" : $"\n[Você montou antes: {string.Join("; ", root.GetProperty("sums").EnumerateArray().Select(s => s.GetProperty("expression").GetString()))}. Confira, porque {string.Join("; ", wrong.Take(2))}. Se estava certo, monte igual.]";
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
+    }
+    /// <summary>Mil reais a 1% ao mês por um ano, e a conta acabou em "1 + 1": o mil e o doze foram citados e não entraram. Um número só de fora pode ser de propósito; dois ou mais, quase nunca.</summary>
+    private static string? Dropped(JsonElement root, List<Step> steps, string[] filled)
+    {
+        if (steps.Count == 0 || !root.TryGetProperty("facts", out var facts) || facts.ValueKind != JsonValueKind.Array) return null;
+        // Passo que só guarda um número não o usa: vale o que entrou numa conta.
+        var used = filled.Where(e => Operator().IsMatch(e) || e.Contains('(', StringComparison.Ordinal)).SelectMany(e => Number().Matches(e)).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).ToHashSet();
+        bool In(decimal n) => new[] { n, n / 100, 1 + n / 100, 1 - n / 100, 100 - n, 100 + n, n * 12, n * 60, n * 1000 }.Any(used.Contains);
+        var lost = facts.EnumerateArray().Select(f => Cell(f, "number")).Where(n => Figures(n) is { Count: 1 } one && one.First() > 2 && !Face().IsMatch(n) && !In(one.First())).Distinct().ToArray(); return lost.Length > 1 ? string.Join(", ", lost) : null;
     }
     [GeneratedRegex(@"^ *\d+ *$", RegexOptions.CultureInvariant)] private static partial Regex Lone();
     /// <summary>Os minutos desde a meia-noite de cada hora escrita como "11:35".</summary>

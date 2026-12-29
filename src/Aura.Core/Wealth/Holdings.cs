@@ -30,11 +30,19 @@ public static partial class Holdings
         return string.Join('\n', rows.Select(r => string.Join(" | ", r.OrderBy(p => p.Left).Select(p => p.Text.Trim()))));
     }
 
+    /// <summary>
+    /// O leitor do Windows confunde O com 0, I com 1 e $ com S: "RS 3.850,OO", "MXRFI 1". Só mexe em palavra que já tem algarismo e nada mais além dessas letras.
+    /// </summary>
+    public static string Clean(string rows) => Currency().Replace(Figure().Replace(Eleven().Replace(rows, "${code}11"), m => m.Value.Any(char.IsAsciiDigit) ? m.Value.Replace('O', '0').Replace('o', '0').Replace('I', '1').Replace('l', '1') : m.Value), "R$ ");
+    [GeneratedRegex(@"(?<![\p{L}\d])(?<code>[A-Z]{4})[Il1|] ?[Il1](?![\p{L}\d])", RegexOptions.CultureInvariant)] private static partial Regex Eleven();
+    [GeneratedRegex(@"(?<![\p{L}\d])[\dOoIl](?:[\dOoIl.,]*[\dOoIl])?(?![\p{L}\d])", RegexOptions.CultureInvariant)] private static partial Regex Figure();
+    [GeneratedRegex(@"(?<![\p{L}\d])R[S$5] ?(?=\d)", RegexOptions.CultureInvariant)] private static partial Regex Currency();
+
     /// <param name="unsure">Códigos que apareceram e cuja conta não fechou.</param>
     public static IReadOnlyList<Holding> Read(string rows, out IReadOnlyList<string> unsure)
     {
         var found = new Dictionary<string, Holding>(StringComparer.Ordinal); var doubt = new List<string>(); string? heads = null;
-        foreach (var line in rows.Split('\n'))
+        foreach (var line in Clean(rows).Split('\n'))
         {
             var codes = Code().Matches(line).Select(m => m.Value).Distinct().ToArray(); if (codes.Length == 0) { if (Heads().IsMatch(line)) heads = line; continue; }
             if (codes.Length > 1) continue; var code = codes[0]; var numbers = Numbers(Code().Replace(line, " "));
@@ -82,7 +90,9 @@ public static partial class Holdings
 
     private static readonly CultureInfo Pt = CultureInfo.GetCultureInfo("pt-BR");
     private static string Share(Holding h, decimal total) => (h.Value / total * 100).ToString("0.#", Pt);
-    private static List<(decimal Value, bool Money, bool Cents)> Numbers(string line) => [.. Amount().Matches(line).Where(m => !m.Groups[3].Success).Select(m => (decimal.Parse(m.Groups[2].Value.Replace(".", "", StringComparison.Ordinal).Replace(',', '.'), CultureInfo.InvariantCulture), m.Groups[1].Success, Cents().IsMatch(m.Groups[2].Value)))];
+    // "R$ 3425" pode ser 34,25 com a vírgula perdida na leitura: vale como tentativa, porque só fica se a conta da linha fechar.
+    private static List<(decimal Value, bool Money, bool Cents)> Numbers(string line) { var read = Plain(line); return [.. read.Select(n => n is { Money: true, Cents: false, Value: >= 100 } && n.Value == Math.Floor(n.Value) ? (n.Value / 100, true, true) : n)]; }
+    private static List<(decimal Value, bool Money, bool Cents)> Plain(string line) => [.. Amount().Matches(line).Where(m => !m.Groups[3].Success).Select(m => (decimal.Parse(m.Groups[2].Value.Replace(".", "", StringComparison.Ordinal).Replace(',', '.'), CultureInfo.InvariantCulture), m.Groups[1].Success, Cents().IsMatch(m.Groups[2].Value)))];
 
     [GeneratedRegex(@"(?<![\p{L}\d])[A-Z]{4}(?:3[1-59]|11|12|[3-8])(?![\p{L}\d])", RegexOptions.CultureInvariant)] private static partial Regex Code();
     [GeneratedRegex(@"(R\$ ?)?(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?)(?![\d.,]*\d)( ?%)?", RegexOptions.CultureInvariant)] private static partial Regex Amount();
