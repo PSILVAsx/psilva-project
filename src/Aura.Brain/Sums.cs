@@ -89,6 +89,9 @@ internal static partial class Sums
             if (Times(root, steps) is { } times) wrong.Add($"a regra que você escreveu diz \"{times.Rule}\" e nenhum passo multiplica por {times.Number.ToString("0.####", CultureInfo.InvariantCulture)}");
             if (steps.FirstOrDefault(s => Lone().IsMatch(s.Expression) && s.Value >= 100 && s.Value % 10 != 0 && !Customary.Contains(s.Value) && !Figures(Told(root)).Contains(s.Value) && !Clocks(root).Contains(s.Value)) is { Name: not null } head)
                 wrong.Add($"o número {head.Expression.Trim()} foi achado de cabeça: escreva a expressão que leva até ele (hora do relógio em minutos é horas * 60 + minutos)");
+            // Rede barra 26 e a conta "2 ^ 10": num expoente, um algarismo errado muda tudo, e esse 10 ninguém disse. Meses e dias do ano são de costume.
+            if (steps.Select((s, i) => (s, i)).SelectMany(p => Power().Matches(p.s.Expression).Select(m => (p.i, m.Groups[1].Value))).FirstOrDefault(p => decimal.Parse(p.Value, CultureInfo.InvariantCulture) is var n && n > 3 && n is not (12 or 24 or 30 or 360 or 365) && !Figures(Told(root)).Contains(n) && !steps.Take(p.i).Any(o => o.Value == n || Number().Matches(o.Expression).Any(m => m.Value == p.Value) && !Power().IsMatch(o.Expression))) is { Value: not null } power)
+                wrong.Add($"o expoente {power.Value} não veio do pedido nem de um passo: escreva no lugar dele a conta que leva até ele");
             if (Total(root, steps) is { } summed) wrong.Add($"{summed} já é a soma dos outros valores: somá-lo junto conta tudo duas vezes");
             if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
             // "Cinco por cento de falso positivo" não entrou nem na lista de dados, e a chance deu 1.
@@ -130,6 +133,7 @@ internal static partial class Sums
         bool In(decimal n) => new[] { n, n / 100, 1 + n / 100, 1 - n / 100, 100 - n, 100 + n, n * 12, n * 60, n * 1000 }.Any(used.Contains);
         var lost = facts.EnumerateArray().Select(f => Cell(f, "number")).Where(n => Figures(n) is { Count: 1 } one && one.First() > 2 && !Face().IsMatch(n) && !In(one.First())).Distinct().ToArray(); return lost.Length > 1 ? string.Join(", ", lost) : null;
     }
+    [GeneratedRegex(@"\^ *(\d+)(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Power();
     [GeneratedRegex(@"^ *\d+ *$", RegexOptions.CultureInvariant)] private static partial Regex Lone();
     /// <summary>Os minutos desde a meia-noite de cada hora escrita como "11:35".</summary>
     private static HashSet<decimal> Clocks(JsonElement root) => [.. Face().Matches(Told(root)).Select(m => decimal.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 60 + decimal.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture))];
@@ -315,8 +319,9 @@ internal static partial class Sums
             // "pow(1.03; 12) - 1 * 100", chamado de "taxa bruta vezes 100": copiou o passo sem o parêntese, e o 100 só pegou o 1.
             foreach (var o in steps.Where(o => Operator().IsMatch(o.Expression) && o.Expression.Length < expression.Length))
                 if (new Regex($@"\b{Regex.Escape(o.Name)}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).IsMatch(s.GetProperty("what").GetString() ?? "") && (expression.StartsWith(o.Expression + " *", StringComparison.Ordinal) || expression.StartsWith(o.Expression + " /", StringComparison.Ordinal) || expression.StartsWith(o.Expression + "*", StringComparison.Ordinal) || expression.StartsWith(o.Expression + "/", StringComparison.Ordinal))) { expression = $"({o.Expression}){expression[o.Expression.Length..]}"; break; }
+            // "30 + 3 * 12" e depois "30 + 36" dão o mesmo 66: aí não há engano, é a mesma conta mais curta.
             // "2 + 4 * 5 + 14" dá 36, e o passo seguinte divide 46: um algarismo trocado na cópia, e um número que ninguém disse.
-            if (steps.Count > 0 && steps[^1] is var last && Operator().IsMatch(last.Expression) && last.Value is >= 10 and < 1_000_000_000 && last.Value == Math.Floor(last.Value) && !Tight(expression).Contains(Tight(last.Expression), StringComparison.Ordinal) && Word().Matches(expression).All(w => !w.Value.Equals(last.Name, StringComparison.OrdinalIgnoreCase)))
+            if (steps.Count > 0 && steps[^1] is var last && Operator().IsMatch(last.Expression) && last.Value is >= 10 and < 1_000_000_000 && last.Value == Math.Floor(last.Value) && Calculator.Solve(expression) != last.Value && !Tight(expression).Contains(Tight(last.Expression), StringComparison.Ordinal) && Word().Matches(expression).All(w => !w.Value.Equals(last.Name, StringComparison.OrdinalIgnoreCase)))
             {
                 given ??= Figures(Told(root)); var used = steps.SelectMany(o => Number().Matches(o.Expression).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).Append(o.Value)).ToHashSet();
                 var strange = Number().Matches(expression).Where(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var n && n > 2 && !given.Contains(n) && !used.Contains(n)).ToArray();
@@ -410,7 +415,7 @@ internal static partial class Sums
     [GeneratedRegex(@"^ *(?:(?:dó|ré|mi|fá|sol|lá|si)(?:#| sustenido| bemol)?(?: maior| menor)?(?:, *| e )?)+ *$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Notes();
     [GeneratedRegex(@"^ *\p{L}\w* +(?:tal que|onde|such that|where) +", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Such();
     [GeneratedRegex(@"\b(?:juros|taxa|rend\p{L}+|cresc\p{L}+|interest|rate)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Growth();
-    [GeneratedRegex(@"(?<![\w.])1 *\+ *([\p{L}_]\w*|\d+(?:\.\d+)?|\([^()]*\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Loose();
+    [GeneratedRegex(@"(?<![\w.])1 *\+ *([\p{L}_]\w*|\d+(?:\.\d+)? */ *100|\d+(?:\.\d+)?|\([^()]*\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Loose();
     [GeneratedRegex(@"(?<![\p{L}\d_])\p{L}+(?: \p{L}+)*(?![\p{L}\d_(])", RegexOptions.CultureInvariant)] private static partial Regex Phrase();
     [GeneratedRegex(@"(?<![\d.])(\d) e (\d{2})(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Decimals();
     [GeneratedRegex(@"\^ *$", RegexOptions.CultureInvariant)] private static partial Regex Raised();

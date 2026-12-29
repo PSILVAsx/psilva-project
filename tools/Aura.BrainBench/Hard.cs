@@ -48,7 +48,7 @@ static class Hard
     /// <summary>De especialista: cada pergunta tem uma resposta certa que se confere, tirada de áreas diferentes. As contas foram refeitas à mão.</summary>
     public static readonly (string Kind, Turn[] Turns)[] Expert =
     [
-        ("rede", [new("quantos computadores cabem numa rede barra vinte e seis", "answer|think", @"\b62\b|sessenta e dois", @"3[.,]?968")]),
+        ("rede", [new("quantos computadores cabem numa rede barra vinte e seis", "answer|think", @"\b62\b|sessenta e dois", @"3[.,]?968|mil e vinte|1[.,]?02[24]")]),
         ("rede", [new("meu Wi-Fi é rápido do lado do roteador e lento no quarto, vale trocar para dois ponto quatro giga lá", "answer|think", @"alcance|parede|mais longe|atravess|penetr")]),
         ("computador", [new("meu monitor é de cento e quarenta e quatro hertz mas os jogos parecem travados em sessenta, onde eu mexo", "answer|think|settings.open|pc.number", @"taxa|configura|DisplayPort|avançad|settings\.open|pc\.number")]),
         ("computador", [new("comprei memória de três mil e seiscentos e ela aparece rodando a dois mil cento e trinta e três, está com defeito", "answer|think", @"XMP|DOCP|EXPO|BIOS|perfil")]),

@@ -145,6 +145,8 @@ As inéditas seguem entre 70% e 75% na leitura: corrigir a causa conserta o tipo
 - *Ordem engolida pelo lembrete:* "me lembra às seis de buscar a encomenda e coloca o som no mudo" virou um lembrete só. O mesmo acontecia na regra do programa.
 - *Fichas:* lucro sobre a venda, álcool ou gasolina, história incompleta vale zero ponto.
 
+**As contas, depois disso:** 24 de 24 no corretor e 23 na leitura (antes, 21). Na que sobrou, a rede /26 virou "2 ^ 10", a fala disse 1.022 computadores e o painel dizia 62; o corretor aceitou pelo painel. Agora um expoente que ninguém disse é recusado, e o corretor também. São perguntas já usadas em treino: a nota mostra que as correções pegaram, e não que ela acerta 96% das contas novas.
+
 Quem mede agora é a décima terceira prova, `ineditas13`.
 
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
