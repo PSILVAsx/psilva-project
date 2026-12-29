@@ -46,6 +46,7 @@ Comece com **"Aura"**. Depois da resposta ela continua ouvindo por alguns segund
 | "Bom dia, Aura", "o que eu tenho amanhã?" | Lembretes, tempo, quadro e notícias em poucas frases ([o que entra](docs/20-resumo-do-dia.md)) |
 | "Notícias do dia", "fala mais da segunda" | Lê as manchetes com a fonte ([o que dizer](docs/17-noticias.md)) |
 | "Acha vagas de gerente de projetos em Toronto", "conta mais da primeira" | Procura no site oficial de empregos do Canadá, em empresas que aceitam gente de fora; a candidatura é sua ([como funciona](docs/27-vagas-no-canada.md)) |
+| "Analisa minha carteira", com o Investidor 10 aberto | Lê a página que está na tela, soma e mostra o peso de cada ativo. Não compra, não vende e não pede senha ([como funciona](docs/12-cerebro-local.md)) |
 | "Vamos praticar inglês", "me entrevista em inglês para gerente de projetos" | Conversa em inglês com você e corrige um erro por vez ([como funciona](docs/28-treino-de-ingles.md)) |
 | "Otimiza o computador", "desinstala o Discord", "tem algum programa suspeito?" | Mostra e só apaga com o seu "sim" ([regras](docs/18-cuidar-do-computador.md)) |
 | "Conecta a minha agenda", "qual é a próxima reunião?", "entra na reunião" | Lê a agenda do Google e do Outlook, com as reuniões do Teams, e abre a sala ([como conectar](docs/24-agenda-email-teams.md)) |
