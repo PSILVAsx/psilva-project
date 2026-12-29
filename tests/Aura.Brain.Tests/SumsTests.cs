@@ -243,5 +243,15 @@ public sealed class SumsTests
     [Theory, InlineData("90000 / 75000", "ficou acima de 1"), InlineData("80000 / 100000", "ficou abaixo de 1")]
     public void AnIndexSaysItsSide(string expression, string want) => Assert.Contains(want, Sums.Solve(Labelled("o índice de custo", ("idc", "índice de custo", expression))));
     [Fact] public void AMeasureCanFollowAnother() => Assert.Contains("3.2", string.Join('|', Said.Numbers("um tapete de dois e meio por três e vinte cobre").Select(n => n.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))));
+    [Theory, InlineData("comprei por cento e vinte e quero lucro", "120"), InlineData("dez por cento e vinte reais", "10|20"), InlineData("quero vinte e cinco por cento", "25"), InlineData("quanto por cento e vinte reais", "20")]
+    public void APriceIsNotAPercentage(string text, string want) => Assert.Equal(want, string.Join('|', Said.Numbers(text).Select(n => n.Value)));
+    [Theory, InlineData("quais são as notas do acorde de mi maior", "mi = 4 na"), InlineData("acorde de fá sustenido menor", "fá sustenido = 6 na"), InlineData("escala de si bemol", "si bemol = 10 na")]
+    public void ANoteComesWithItsNumber(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Fact] public void OnlyMusicGetsNoteNumbers() => Assert.Equal("", Said.Reminder("o carro ficou lá e o sol estava forte para mi"));
+    [Theory, InlineData("índice de custo", "70000 / 60000", "abaixo do custo"), InlineData("índice de custo", "60000 / 75000", "acima do custo"), InlineData("índice de prazo", "70000 / 80000", "atrasado"), InlineData("índice de prazo", "60000 / 50000", "adiantado")]
+    public void AProjectIndexIsReadForHer(string what, string expression, string want) => Assert.Contains(want, Sums.Solve(Labelled("como está o projeto pelo que foi entregue", ("i", what, expression), ("r", "atraso em reais", "80000 - 70000"))));
+    [Theory, InlineData("5000 * 0.5", true), InlineData("5000 * 0.5 / 100", false)]
+    public void ARateIsNotAHalf(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt($$"""{"tool":"sums","asked":"quanto rende","facts":[{"number":"5000","means":"na poupança"},{"number":"0,5","means":"rendimento da poupança ao mês"}],"relation":"x","sums":[{"name":"r","what":"rendimento","expression":"{{expression}}"}]}""").Contains("em por cento e entrou", StringComparison.Ordinal));
+    [Fact] public void AThousandSaidOnceIsNotMissing() => Assert.Equal("", Sums.Doubt("""{"tool":"sums","asked":"atraso","facts":[{"number":"80000","means":"planejado"},{"number":"70000","means":"entregue"}],"relation":"x","sums":[{"name":"a","what":"atraso","expression":"80000 - 70000"}]}""", "planejei oitenta mil e entreguei setenta"));
     [Fact] public void ToldThatAStepIsMissingItHasToWriteOne() => Assert.NotEqual(Grammar.From(Sums.Schema), Grammar.From(Sums.Stern));
 }

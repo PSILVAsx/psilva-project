@@ -24,7 +24,7 @@ internal static partial class Said
         var words = Word().Matches(text); var all = new List<(string, decimal)>();
         for (var i = 0; i < words.Count;)
         {
-            var start = i; if (i > 0 && words[i].Value.Equals("cento", StringComparison.OrdinalIgnoreCase) && words[i - 1].Value.Equals("por", StringComparison.OrdinalIgnoreCase)) { i++; continue; }
+            var start = i; if (i > 0 && words[i].Value.Equals("cento", StringComparison.OrdinalIgnoreCase) && words[i - 1].Value.Equals("por", StringComparison.OrdinalIgnoreCase) && !Price(words, i)) { i++; continue; }
             if (Whole(words, ref i) is not { } n) { i = start + 1; continue; }
             // "zero vírgula oito", "um ponto cinco", "zero vírgula zero cinco": depois da vírgula, zeros na frente contam.
             if (i + 1 < words.Count && words[i].Value.ToLowerInvariant() is "vírgula" or "virgula" or "ponto")
@@ -50,13 +50,30 @@ internal static partial class Said
         return all;
     }
 
+    /// <summary>"Comprei por cento e vinte" é um preço, e era lido como vinte. Em "dez por cento e vinte reais" há um número antes do "por": aí é porcentagem.</summary>
+    private static bool Price(MatchCollection words, int i) => i + 2 < words.Count && words[i + 1].Value.Equals("e", StringComparison.OrdinalIgnoreCase) && Small.TryGetValue(words[i + 2].Value, out var v) && v is > 0 and < 100
+        && !(i > 1 && words[i - 2].Value.ToLowerInvariant() is var before && (Small.ContainsKey(before) || char.IsDigit(before[0]) || before is "mil" or "meio" or "meia" or "quanto" or "quantos" or "algum" or "tantos"));
+
+    /// <summary>"Acorde de mi maior": a conta partia do zero, que é o dó. O número de cada nota vai pronto, e a teoria continua com o cérebro.</summary>
+    private static IEnumerable<string> Tones(string text)
+    {
+        if (!Harmony().IsMatch(text)) yield break;
+        foreach (var m in Tone().Matches(text).DistinctBy(m => m.Value.ToLowerInvariant()))
+        {
+            var at = m.Groups[1].Value.ToLowerInvariant() switch { "dó" => 0, "ré" => 2, "mi" => 4, "fá" => 5, "sol" => 7, "lá" => 9, _ => 11 } + (m.Groups[2].Value.ToLowerInvariant() switch { "" => 0, "bemol" => 11, _ => 1 });
+            yield return $"a nota {m.Value} = {at % 12} na lista de semitons, e é daí que se soma cada intervalo";
+        }
+    }
+    [GeneratedRegex(@"\b(?:acordes?|semiton\w*|semitom|capotraste|escala (?:de |maior|menor))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Harmony();
+    [GeneratedRegex(@"\b(dó|ré|mi|fá|sol|lá|si)\b(?: ?(sustenido|bemol|#))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tone();
+
     /// <returns>Lembrete para juntar ao pedido, ou vazio.</returns>
     public static string Reminder(string text)
     {
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
         var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
-        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text)];
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text)];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
 

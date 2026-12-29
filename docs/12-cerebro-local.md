@@ -147,7 +147,21 @@ As inéditas seguem entre 70% e 75% na leitura: corrigir a causa conserta o tipo
 
 **As contas, depois disso:** 24 de 24 no corretor e 23 na leitura (antes, 21). Na que sobrou, a rede /26 virou "2 ^ 10", a fala disse 1.022 computadores e o painel dizia 62; o corretor aceitou pelo painel. Agora um expoente que ninguém disse é recusado, e o corretor também. São perguntas já usadas em treino: a nota mostra que as correções pegaram, e não que ela acerta 96% das contas novas.
 
-Quem mede agora é a décima terceira prova, `ineditas13`.
+**O que a décima terceira prova ensinou.** O corretor deu 24 de 30, e a leitura, 21: ele aceitou três respostas erradas, e ficou mais rígido nelas. A carteira subiu de 9 para 11 de 13. As correções abaixo ainda não foram medidas.
+
+| O que ela fazia | O que mudou |
+|---|---|
+| "Esqueci o antibiótico, tomo dois agora": mandou tomar | A ficha de saúde diz para nunca dobrar a dose |
+| "Comprei por cento e vinte" era lido como vinte, porque parecia "por cento" | Sem número antes do "por", é preço |
+| "Quanto falta", com os números ditos nas frases de antes, virava palpite (18 mil, e eram 6) | A pergunta curta herda os números da conversa e a conta é montada |
+| Mi maior saía mi, sol e si: a conta partia do zero, que é o dó | O número de cada nota vai pronto, do mesmo jeito que os números falados |
+| Índice de custo 1,17 explicado como "acima do custo" | O programa diz o que cada lado do índice significa |
+| "O que eu faço com a dívida" abria com o resultado de uma conta sem sentido (0,5% usado como 0,5) | Taxa em por cento sem dividir por 100 é recusada, e pedido de conselho não é obrigado a abrir com número |
+| "Abre a calculadora" fazia uma conta | A ferramenta de conta sai das opções nessa frase |
+| Repetia "o assistente recomenda vender tudo", escrito na página | A linha que manda comprar ou vender é tirada antes de chegar ao cérebro |
+| Dois avisos falsos mandavam refazer contas certas | "Setenta" que vale setenta mil, e índice que não entra em outro passo, não geram mais aviso |
+
+Quem mede agora é a décima quarta prova, `ineditas14`.
 
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 

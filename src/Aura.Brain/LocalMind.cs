@@ -119,7 +119,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     {
         try
         {
-            var usable = Usable(); flow.Quick = !Able.Weighs(heard.Text) && !Sums.HowMany(heard.Text);
+            var usable = Usable(); var posed = Posed(heard.Text); flow.Quick = !Able.Weighs(posed) && !Sums.HowMany(heard.Text);
             var ask = Request(heard, usable, deep: false); var held = false; var guessed = false; var may = Far(heard.Text); var far = may && (Able.Weighs(heard.Text) || Asks(heard.Text) || Skills.For(heard.Text).Length > 0);   // comentário e cumprimento não gastam a cota
             if (!far && Explains(heard.Text) && ask.Schema["anyOf"] is JsonArray { Count: > 1 } ways && ways.FirstOrDefault(w => (string?)w?["properties"]?["tool"]?["const"] == "think") is { } slow) ways.Remove(slow);
             // Com um provedor da internet por perto, o cérebro local só reconhece a pergunta difícil; quem a responde é o maior.
@@ -127,7 +127,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             // Sobre arquivo, tela ou texto copiado, espera a resposta inteira: a negação às vezes vinha só na segunda frase, já falada a primeira.
             var careful = Able.Reads(heard.Text) && usable.Any(t => t.Name == "document.read");
             // "Posso abrir para você, quer que eu abra?" no lugar de abrir: a fala é segurada e ele escolhe de novo, avisado de que a ação existe.
-            var read = Read(await model.CompleteAsync(ask, soFar => { guessed = guessed || !flow.Started.IsCompleted && Sums.Guess(heard.Text, SpeechFlow.Ready(soFar)); held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text) || Unaware(heard.Text, SpeechFlow.Speech(soFar).Text, usable)); if (!held && !careful && !guessed && !far) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
+            var read = Read(await model.CompleteAsync(ask, soFar => { guessed = guessed || !flow.Started.IsCompleted && Sums.Guess(posed, SpeechFlow.Ready(soFar)); held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text) || Unaware(heard.Text, SpeechFlow.Speech(soFar).Text, usable)); if (!held && !careful && !guessed && !far) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
             // Negou ou só ofereceu ler: escolhe entre ler e procurar, sem poder responder outra vez que não consegue.
             if (!flow.Started.IsCompleted && read.Thought.Answer is { } blind && Blind(heard.Text, blind.Speech) && usable.Where(t => t.Name == "document.read" || t.Name == "files.find" && !Inside(heard.Text)).ToArray() is { Length: > 0 } reading)
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + ReadIt)], Schema = new JsonObject { ["anyOf"] = new JsonArray([.. reading.Select(Action)]) } }, null, flow.Token), heard.Language, usable);
@@ -150,8 +150,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             {
                 notice(Lang.Pick(heard.Language, "Deixa eu pensar nisso com calma.", "Let me think this through."));
                 if (!far && Ahead(heard.Text, read.Thought) is { Length: > 0 } opening) flow.Open(opening);
-                var deep = Request(heard, usable, deep: true); var solved = ""; var numbers = Said.Reminder(heard.Text);
-                if (Able.Weighs(heard.Text))
+                var deep = Request(heard, usable, deep: true); var solved = ""; var numbers = Said.Reminder(posed);
+                if (Able.Weighs(posed))
                 {
                     async Task<string> Mount(string doubt, bool must = false) => Sums.Named(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = must ? Sums.Stern : Sums.Schema, MaxTokens = 1100 }, null, flow.Token));
                     var first = await Mount(""); solved = Sums.Solve(first);
@@ -165,7 +165,8 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 // Com a conta montada e resolvida, falta só dizer: pensar tudo de novo levaria o dobro do tempo.
                 if (solved.Length > 0) deep = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + solved)], Schema = new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) }, MaxTokens = 900 };
                 // O número falado tem de ser o calculado: "1126,83" chegou a sair como "mil e doze reais". Se não bate, diz de novo, uma vez.
-                var off = false; var told = await model.CompleteAsync(deep, soFar => { off = off || !flow.Answering && Sums.Off(solved, SpeechFlow.Ready(soFar)); if (!off) flow.Feed(soFar); }, flow.Token);
+                // "O que eu faço" pede uma decisão: a conta só apoia, e obrigar a abrir com o número dela saía "pois menos dois mil e vinte".
+                var loose = Weighs(heard.Text) && !Sums.HowMany(heard.Text); var off = false; var told = await model.CompleteAsync(deep, soFar => { off = off || !flow.Answering && !loose && Sums.Off(solved, SpeechFlow.Ready(soFar)); if (!off) flow.Feed(soFar); }, flow.Token);
                 if (off && !flow.Answering) told = await model.CompleteAsync(deep with { Messages = [.. deep.Messages.Take(deep.Messages.Count - 1), new("user", deep.Messages[^1].Content + $"\n[O resultado é {Sums.Figure(solved)}. Diga exatamente isso, em algarismos e logo no começo.]")], Schema = new JsonObject { ["anyOf"] = new JsonArray(Told(Sums.Figure(solved))) } }, flow.Feed, flow.Token);
                 read = Read(told, heard.Language, usable); flow.Close(read.Thought.Answer?.Speech ?? "");
             }
@@ -175,6 +176,17 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             flow.Finish(panel); return read.Thought;
         }
         catch (Exception e) { if (e is not OperationCanceledException) flow.Close(Lang.Pick(heard.Language, "Não consegui terminar essa. Pode pedir de novo?", "I couldn't finish that one. Could you ask again?")); flow.Finish(null); throw; }
+    }
+
+    /// <summary>"Quanto falta", depois de "tenho doze mil" e "quero uma reserva de seis meses": os números estão nas frases de antes, e sozinha a pergunta virava palpite.</summary>
+    private string Posed(string said)
+    {
+        if (!Sums.HowMany(said) || Able.Counts(said) || said.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length > 8) return said;
+        lock (_gate)
+        {
+            if (_talk.Count == 0 || clock.GetUtcNow() - _talk[^1].At >= Chat) return said;
+            var story = string.Join(", ", _talk.TakeLast(3).Select(t => t.Said).Where(Able.Counts)); return story.Length > 0 && Said.Numbers(story).Count > 1 ? story + ", " + said : said;
+        }
     }
 
     /// <summary>Quer entender algo, e não uma decisão nem uma conta: a resposta sai direto. Pensar antes custava centenas de palavras de silêncio.</summary>
@@ -246,12 +258,14 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private static partial Regex Letter();
     /// <summary>Ligar e desligar contas ficam fora da escolha quando a frase não fala disso: "chegou algo no meu e-mail?" com a conta já ligada é ver e-mails.</summary>
     internal static bool Misplaced(string tool, string said, IReadOnlyList<ToolDefinition> usable) =>
-        tool.StartsWith("minutes.", StringComparison.Ordinal) && HowTo(said) ? true : tool == "document.read" && Dismisses(said) ? true : tool == "math.calc" && Mismatch().IsMatch(said) ? true : tool.StartsWith("pc.", StringComparison.Ordinal) && Bare().IsMatch(said) ? true : tool.StartsWith("memory.", StringComparison.Ordinal) && Which().IsMatch(said) ? true
+        tool.StartsWith("minutes.", StringComparison.Ordinal) && HowTo(said) ? true : tool == "document.read" && Dismisses(said) ? true : tool == "math.calc" && (Mismatch().IsMatch(said) || Opened().IsMatch(said)) ? true : tool.StartsWith("pc.", StringComparison.Ordinal) && Bare().IsMatch(said) ? true : tool.StartsWith("memory.", StringComparison.Ordinal) && Which().IsMatch(said) ? true
         : tool == "volume.set" ? !Able.Sized(said) : tool.EndsWith(".disconnect", StringComparison.Ordinal) ? !Unlinking().IsMatch(said)
         : tool is "mail.list" or "mail.read" or "mail.write" or "chat.show" ? OnlyOpens(said) && Program().IsMatch(said) && !Messages().IsMatch(said)   // "abre o Outlook" é o programa; "abre o e-mail da Ana" é a mensagem
         : tool.EndsWith(".connect", StringComparison.Ordinal) && (OnlyOpens(said) || !Joining().IsMatch(said) && usable.Any(t => t.Name == tool switch { "gmail.connect" => "mail.list", "microsoft.connect" => said.Contains("teams", StringComparison.OrdinalIgnoreCase) ? "chat.show" : "mail.list", "calendar.connect" => "calendar.show", _ => "" }));
     [GeneratedRegex(@"\b(?:re)?(?:conect|vincul|integr|lig(?:a|ar|ue|o)\b|configur|sincroniz|autoriz|adicion|cadastr|connect|link|sync|set up|add\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Joining();
+    /// <summary>"Abre a calculadora" é o programa: ela calculou 240 e não abriu nada.</summary>
+    [GeneratedRegex(@"\b(?:abr\w+|open|fech\w+|close) (?:a |the )?(?:calculadora|calculator)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Opened();
     /// <summary>Fez a conta e estranhou o resultado: quer saber por quê, e repetir a conta não explica.</summary>
     [GeneratedRegex(@"\b(?:não|nunca) (?:deu|dá|dava|bate|bateu|fecha|fechou|fica|ficou)\b.{0,25}\b(?:cert\w*|exat\w*|redond\w*|iguais|igual|real|reais)\b|\b(?:total|soma|conta|resultado) (?:não|nunca) (?:bate|bateu|fecha|fechou|deu)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Mismatch();
     /// <summary>"Não abre o Chrome, abre o Edge": a frase inteira é abrir ou fechar programas, e nenhum ajuste do Windows cabe nela.</summary>

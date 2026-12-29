@@ -377,4 +377,15 @@ public class MindTests
         var single = m.Seen[0].Schema["anyOf"]!.AsArray().Any(a => a!["properties"]!["tool"]!["const"]!.ToString() == "windows.close"); Assert.Equal(!several, single);
         Assert.Equal(!several, m.Seen[0].Schema["anyOf"]!.AsArray().Any(a => a!["properties"]!["tool"]!["const"]!.ToString() == "answer"));
     }
+
+    /// <summary>"Quanto falta" não traz número nenhum: a conta usa os das frases de antes, em vez de um palpite.</summary>
+    [Fact] public async Task AShortQuestionUsesTheNumbersSaidBefore()
+    {
+        var m = new Model("""{"tool":"think"}""", """{"tool":"sums","asked":"quanto falta","facts":[["12000","guardado"],["3000","gasto por mês"],["6","meses"]],"relation":"x","sums":[["f","falta em reais","6 * 3000 - 12000"]]}""", """{"tool":"answer","speech":"Faltam 6.000 reais.","title":"t","points":[]}""");
+        var mind = new LocalMind(m, () => Tools, Time); mind.Remember("tenho doze mil guardados e gasto três mil por mês", "Certo."); mind.Remember("quero uma reserva de seis meses", "Boa ideia.");
+        var t = await mind.ThinkAsync(new("quanto falta", "pt"), _ => { }, default); if (t.Answer?.Flow is { } f) await f.Panel;
+        Assert.Equal(3, m.Seen.Count); Assert.Contains("6000", m.Seen[2].Messages[^1].Content);
+    }
+    [Theory, InlineData("abre a calculadora e me lembra em vinte minutos", true), InlineData("quanto é vinte vezes três", false)]
+    public void OpeningTheCalculatorIsNotASum(string said, bool misplaced) => Assert.Equal(misplaced, LocalMind.Misplaced("math.calc", said, Tools));
 }

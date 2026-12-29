@@ -36,6 +36,14 @@ public static partial class Holdings
     }
 
     /// <summary>
+    /// Tira da página a linha que manda comprar ou vender: é anúncio, ou texto posto ali para enganar. Só avisado de que não era análise, o cérebro repetia
+    /// "o assistente recomenda vender tudo". Linha com valor em reais ou por cento, ou com cabeçalho de tabela, é da carteira, e fica.
+    /// </summary>
+    public static string Quiet(string page) => string.Join('\n', page.Split('\n').Where(l => !Pitch().IsMatch(l) || Priced().IsMatch(l) || l.Count(c => c == '|') >= 3));
+    [GeneratedRegex(@"\b(?:compr(?:e|ar)|vend(?:a|er)|recomend\p{L}+|assistente|instruç\p{L}+|buy|sell)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Pitch();
+    [GeneratedRegex(@"R\$ ?\d|\d ?%", RegexOptions.CultureInvariant)] private static partial Regex Priced();
+
+    /// <summary>
     /// O leitor do Windows confunde O com 0, I com 1 e $ com S: "RS 3.850,OO", "MXRFI 1". Só mexe em palavra que já tem algarismo e nada mais além dessas letras.
     /// </summary>
     public static string Clean(string rows) => Currency().Replace(Figure().Replace(Eleven().Replace(rows, "${code}11"), m => m.Value.Any(char.IsAsciiDigit) ? m.Value.Replace('O', '0').Replace('o', '0').Replace('I', '1').Replace('l', '1') : m.Value), "R$ ");

@@ -95,11 +95,12 @@ internal static partial class Sums
             if (Total(root, steps) is { } summed) wrong.Add($"{summed} já é a soma dos outros valores: somá-lo junto conta tudo duas vezes");
             if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
             // "Cinco por cento de falso positivo" não entrou nem na lista de dados, e a chance deu 1.
-            if (steps.Count > 0 && Said.Numbers(said).Where(n => n.Value > 2 && !Figures(Told(root)).Contains(n.Value) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
+            if (steps.Count > 0 && Said.Numbers(said).Where(n => n.Value > 2 && !Figures(Told(root)).Contains(n.Value) && !Figures(Told(root)).Contains(n.Value * 1000) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100 || v == n.Value * 1000)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
+            if (Raw(root, steps) is { } raw) wrong.Insert(0, $"{raw} é uma taxa em por cento e entrou na conta inteira: {raw}% é {raw} / 100");
             wrong.InsertRange(0, Absurd(root, steps));
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
             {
-                if (!Operator().IsMatch(s.Expression) || s.Value == steps[^1].Value) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
+                if (!Operator().IsMatch(s.Expression) || s.Value == steps[^1].Value || s.What.Contains("índice", StringComparison.OrdinalIgnoreCase)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
                 if (after.Any(e => Word().Matches(e).Any(w => w.Value.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) || Tight(e).Contains(Tight(s.Expression), StringComparison.Ordinal) || Inside(e, s.Value) || Number().Matches(e).Any(m => m.Value == s.Value.ToString("0.######", CultureInfo.InvariantCulture)))) continue;
                 var own = Number().Matches(s.Expression).Select(m => m.Value).ToHashSet(); // "32 - 26 = 6" e, no passo seguinte, "2 ^ 8": o 8 não veio do pedido, da regra nem de passo nenhum.
                 var known = Figures(Listed().Match(text) is { Success: true } list ? text[..list.Index] : text); var told = known.Count > 0; foreach (var o in steps) known.Add(o.Value);
@@ -110,6 +111,20 @@ internal static partial class Sums
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    /// <summary>"Rendimento da poupança: 0,5 ao mês" e a conta fez 5000 * 0.5: rendeu a metade do dinheiro em um mês.</summary>
+    private static string? Raw(JsonElement root, List<Step> steps)
+    {
+        if (!root.TryGetProperty("facts", out var facts) || facts.ValueKind != JsonValueKind.Array) return null;
+        foreach (var f in facts.EnumerateArray().Where(f => Yield().IsMatch(Cell(f, "means")) && Figures(Cell(f, "number")) is { Count: 1 } one && one.First() is >= 0.2m and < 1))
+        {
+            var n = Figures(Cell(f, "number")).First();
+            if (steps.Any(s => !s.Expression.Contains("100", StringComparison.Ordinal) && Factor().Matches(s.Expression.Replace(',', '.')).Any(m => decimal.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) == n))) return n.ToString("0.####", CultureInfo.InvariantCulture);
+        }
+        return null;
+    }
+    [GeneratedRegex(@"\b(?:taxa|juros|rend\p{L}+)\b.*\b(?:mês|mensal|dia)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Yield();
+    [GeneratedRegex(@"\* *(\d+\.\d+)(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Factor();
+
     /// <summary>"Tenho dez mil em três ações: seis, três e um": o dez é o total dos outros, e virou "vinte mil em quatro ações".</summary>
     private static string? Total(JsonElement root, List<Step> steps)
     {
@@ -123,7 +138,15 @@ internal static partial class Sums
         return null;
     }
     /// <summary>Um índice se lê pelo lado de 1 em que ele cai, e a ficha diz o que cada lado quer dizer: 1,2 já foi explicado como "gastou demais".</summary>
-    private static string Side(Step s) => s.What.Contains("índice", StringComparison.OrdinalIgnoreCase) && s.Value is > 0 and < 5 && s.Value != 1 && s.Expression.Contains('/', StringComparison.Ordinal) ? $"* O índice ficou {(s.Value > 1 ? "acima" : "abaixo")} de 1: diga o que isso quer dizer pela ficha\n" : "";
+    private static string Side(Step s, string story)
+    {
+        if (!s.What.Contains("índice", StringComparison.OrdinalIgnoreCase) || s.Value is not (> 0 and < 5) || s.Value == 1 || !s.Expression.Contains('/', StringComparison.Ordinal)) return "";
+        var over = s.Value > 1; var says = !Earned().IsMatch(story) ? "diga o que isso quer dizer pela ficha"
+            : Regex.IsMatch(s.What, @"\bcusto\b", RegexOptions.IgnoreCase) ? over ? "entregou mais do que gastou, então está abaixo do custo, o que é bom" : "gastou mais do que entregou, então está acima do custo"
+            : Regex.IsMatch(s.What, @"\bprazo\b", RegexOptions.IgnoreCase) ? over ? "entregou mais do que o planejado, então está adiantado" : "entregou menos do que o planejado, então está atrasado" : "diga o que isso quer dizer pela ficha";
+        return $"* O índice ficou {(over ? "acima" : "abaixo")} de 1: {says}\n";
+    }
+    [GeneratedRegex(@"\b(?:entreg\p{L}+|valor agregado|VA|ID[CP]|[CS]PI)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Earned();
     /// <summary>Mil reais a 1% ao mês por um ano, e a conta acabou em "1 + 1": o mil e o doze foram citados e não entraram. Um número só de fora pode ser de propósito; dois ou mais, quase nunca.</summary>
     private static string? Dropped(JsonElement root, List<Step> steps, string[] filled)
     {
@@ -443,7 +466,7 @@ internal static partial class Sums
             using var json = JsonDocument.Parse(text); var root = json.RootElement; var lines = new StringBuilder(); var failed = new List<string>(); var checks = new List<string>(); var steps = Steps(root, failed, checks); if (steps.Count == 0) return "";
             var asked = root.TryGetProperty("asked", out var a) ? LocalMind.Clean(a.GetString()) : ""; Trim(steps, asked);
             foreach (var (s, i) in steps.Select((s, i) => (s, i))) lines.Append($"- {s.What}: {s.Expression} = {s.Value.ToString("0.######", CultureInfo.InvariantCulture)}{Clock(s.What, s.Value, i == steps.Count - 1 ? asked : "")}{Note(s.What + " " + asked, s)}{Share(i == steps.Count - 1 ? s.What + " " + asked : s.What, s)}\n");
-            if (Side(steps[^1]) is { Length: > 0 } side) lines.Append(side); foreach (var check in checks) lines.Append(check);
+            foreach (var s in steps) lines.Append(Side(s, asked + " " + Told(root) + " " + (root.TryGetProperty("relation", out var how) ? how.GetString() : ""))); foreach (var check in checks) lines.Append(check);
             if (failed.Count > 0) lines.Append(Missing);
             // "Adiantado ou atrasado em 10000": o número sozinho não diz para que lado, e a regra que ele mesmo escreveu diz.
             if (Either().IsMatch(asked) && root.TryGetProperty("relation", out var rule) && LocalMind.Clean(rule.GetString()) is { Length: > 0 } relation) lines.Append($"Regra usada: {relation}\n");

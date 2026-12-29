@@ -103,7 +103,7 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
         var fresh = Holdings.Read(rows, out var unsure); var whole = Holdings.Whole(rows, fresh); if (whole is not null) (fresh, unsure) = (whole, []); if (fresh.Count < 2) return null; var now = clock.GetUtcNow();
         var seen = _wallet is { } old && old.Title == title && now - old.At < Keep ? old.Seen : new(StringComparer.Ordinal); foreach (var h in fresh) seen[h.Code] = h; _wallet = (title, now, seen);
         Holding[] all = [.. seen.Values.OrderByDescending(h => h.Value)]; var full = whole is not null && all.Length == whole.Count; string[] missing = [.. unsure.Where(u => !seen.ContainsKey(u))];
-        var study = Study(c, new(c.Say($"janela {title}", $"{title} window"), Holdings.Solved(all, missing, full) + Holdings.Clean(rows)) { Visible = true, Private = true, Solved = true }, null);
+        var study = Study(c, new(c.Say($"janela {title}", $"{title} window"), Holdings.Solved(all, missing, full) + Holdings.Quiet(Holdings.Clean(rows))) { Visible = true, Private = true, Solved = true }, null);
         return new(true, Holdings.Speech(c, all, missing, full)) { Reading = study.Reading, Panel = Holdings.Panel(c, all) };
     }
 
