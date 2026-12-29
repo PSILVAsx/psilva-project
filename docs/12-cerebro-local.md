@@ -87,6 +87,10 @@ Cada ficha tem palavras próprias do assunto (`quando`), que pesam o dobro das q
 
 "Analisa minha carteira no Investidor 10", "me ajuda a preencher esse formulário", "o que essa vaga pede": a Aura lê a janela que você já deixou aberta, uma vez por pedido, com a ficha do assunto e a calculadora. Não há senha, não há acesso à conta, e ela não compra, não vende, não assina e não envia. Vê só o que aparece na janela: se faltar algo, pede para rolar a página. Linhas com senha, cartão ou chave são retiradas antes de chegar ao cérebro.
 
+**A carteira tem as contas prontas** (`src/Aura.Core/Wealth/Holdings.cs`). Somar vinte ativos e achar o peso de cada um é conta, e conta não é trabalho do cérebro. O programa junta o que está na mesma altura da tela em uma linha, acha o código do ativo e só aceita a linha se ela mesma se prova: quantidade x preço = valor. Assim não depende do desenho do site, e um algarismo mal lido derruba a linha em vez de estragar a soma. Preço médio e preço atual fecham os dois: o título das colunas diz qual vale, e sem título a linha fica fora. O que ficou fora é dito. Rolar a página e pedir de novo, na mesma janela, junta os ativos sem repetir, por meia hora e só na memória. O cérebro recebe soma, pesos e concentração, e interpreta. Os valores não vão para a voz da internet nem para o Groq.
+
+Provado com tabelas de exemplo e, no Windows da conferência automática, com uma tabela desenhada e lida pelo leitor de verdade. **Ainda não foi testado no Investidor 10 real.** Limite: só ações, fundos e BDRs com código da B3; renda fixa e cripto aparecem no texto, sem entrar na soma.
+
 ### Quem faz a conta
 
 Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e errou a multiplicação. Quando o pedido precisa ser pensado e traz números, ele agora só monta o problema: a regra que vale e os passos, cada um com a sua expressão. A calculadora da Aura resolve os passos com exatidão, e ele explica o resultado. Expressão que não pode ser resolvida é deixada de fora, nunca estimada. Nenhuma resposta fica guardada: muda só quem faz a aritmética (`src/Aura.Brain/Sums.cs`).

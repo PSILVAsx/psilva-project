@@ -144,7 +144,18 @@ public sealed class DocumentTests : IDisposable
     {
         public bool Ready { get; init; } = true; public string? Copied;
         public Task<string> ReadFileAsync(string path, CancellationToken c) => Task.FromResult("recibo de 80 reais"); public Task<(string Text, int Pages)> ReadPdfAsync(string path, int most, CancellationToken c) => Task.FromResult(("contrato escaneado com multa de 2 por cento", 40));
-        public Task<string?> ReadCopiedAsync(CancellationToken c) => Task.FromResult(Copied); public Task<(string Title, string Text)?> ReadWindowAsync(CancellationToken c) => Task.FromResult<(string, string)?>(("Erro", "Falha 0x80070005\nsenha: azul123"));
+        public Task<string?> ReadCopiedAsync(CancellationToken c) => Task.FromResult(Copied); public string Rows = ""; public Task<(string Title, string Text, string Rows)?> ReadWindowAsync(CancellationToken c) => Task.FromResult<(string, string, string)?>(("Erro", "Falha 0x80070005\nsenha: azul123", Rows));
+    }
+
+    [Fact]
+    public async Task AWalletOnTheScreenComesWithItsSums()
+    {
+        var eyes = new Eyes { Rows = "Carteira | Total R$ 6.300,00\nPETR4 | 100 | R$ 38,50 | R$ 3.850,00\nsenha: azul123\nMXRF11 | 250 | R$ 9,80 | R$ 2.450,00" }; var tool = new DocumentTools(new FileFinder([_folder], _clock).Find, _paper, _clock, eyes).Create().First();
+        Task<ToolResult> Ask() => tool.ExecuteAsync(new("pt", new Dictionary<string, object> { ["from"] = "screen" }), default);
+        var first = await Ask(); Assert.True(first.Private); Assert.True(first.Reading!.Solved); Assert.Contains("somam 6.300 reais. O maior é PETR4, com 61%", first.Speech); Assert.Contains("PETR4: 100 x 38,50 = 3.850,00 reais, 61,1%", first.Reading.Text); Assert.DoesNotContain("azul123", first.Reading.Text);
+        // Rolou a página: um repetido e um novo.
+        eyes.Rows = "MXRF11 | 250 | R$ 9,80 | R$ 2.450,00\nITUB4 | 80 | R$ 34,25 | R$ 2.740,00\nVALE3 | 10 | R$ 60,00 | R$ 700,00"; var second = await Ask();
+        Assert.Contains("Vi 3 ativos, que somam 9.040 reais", second.Speech); Assert.Contains("1 ficaram fora", second.Speech); Assert.Contains("a leitura não fechou: VALE3", second.Reading!.Text); Assert.Equal(3, ((Aura.Core.Display.RowsBlock)second.Panel!.Blocks[0]).Items.Count);
     }
 
     [Fact]

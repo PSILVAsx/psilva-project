@@ -180,6 +180,14 @@ internal static class SelfTest
             var window = eyes.ReadWindowAsync(default).GetAwaiter().GetResult();
             return $"{read.Trim().ReplaceLineEndings(" / ")}; PDF: {paper.Trim().ReplaceLineEndings(" / ")}; janela: {window?.Title ?? "nenhuma"} ({window?.Text.Length ?? 0} letras)";
         });
+        // Uma carteira desenhada como nos sites: colunas afastadas, preço médio e preço atual. Não é o site de verdade.
+        Step("Ler uma carteira na tela", () =>
+        {
+            if (!new WindowsEyes().Ready) return "sem leitor para o idioma deste Windows"; string[][] rows = [["Ativo", "Quantidade", "Preço médio", "Preço atual", "Variação", "Saldo"], ["PETR4", "100", "R$ 30,00", "R$ 38,50", "28,33%", "R$ 3.850,00"], ["MXRF11", "250", "R$ 10,20", "R$ 9,80", "-3,92%", "R$ 2.450,00"], ["ITUB4", "80", "R$ 28,10", "R$ 34,25", "21,89%", "R$ 2.740,00"], ["WEGE3", "45", "R$ 36,00", "R$ 52,40", "45,56%", "R$ 2.358,00"]];
+            using var b = new Bitmap(1400, 420); using (var g = System.Drawing.Graphics.FromImage(b)) using (var font = new Font("Segoe UI", 13)) { g.Clear(Color.White); for (var r = 0; r < rows.Length; r++) for (var i = 0; i < 6; i++) g.DrawString(rows[r][i], font, Brushes.Black, 30 + i * 225, 30 + r * 70); }
+            var read = WindowsEyes.ReadRows(b, default); var all = Aura.Core.Wealth.Holdings.Read(read, out var unsure); var said = $"{all.Count} de 4 conferidos, soma {all.Sum(h => h.Value)}, em dúvida: {string.Join(", ", unsure)}; lido: {read.ReplaceLineEndings(" / ")}";
+            return all.Count >= 3 && all.All(h => h.Value is 3850 or 2450 or 2740 or 2358) ? said : throw new InvalidOperationException(said);
+        });
         Step("Compactar o programa", () => { var w = Stopwatch.StartNew(); var before = SpaceTools.SizeOf(Composition.Resources); var mark = Path.Combine(folder, "compacto.txt"); var saved = Compactor.Run(mark, default, Composition.Resources); return $"{before / 1_000_000} MB para {SpaceTools.SizeOf(Composition.Resources) / 1_000_000} MB, menos {saved / 1_000_000} MB, em {w.Elapsed.TotalSeconds:0} s; de novo: {Compactor.Run(mark, default, Composition.Resources)}. Disco {new DriveInfo(Path.GetPathRoot(Composition.Resources)!).DriveFormat}. Windows: {Compactor.Said}"; });
         foreach (var place in new[] { Path.GetTempPath(), Path.GetFullPath(Path.Combine(Composition.Resources, "..")) }) Step("Compactar uma cópia em " + Path.GetPathRoot(place), () =>
         {

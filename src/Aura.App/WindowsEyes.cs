@@ -2,6 +2,7 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Text;
 using Aura.Core.Documents;
+using Aura.Core.Wealth;
 using static Aura.App.WinRt;
 
 namespace Aura.App;
@@ -31,13 +32,13 @@ public sealed class WindowsEyes : IPictureReader
         return picture is null ? null : await Task.Run(() => Read(picture, cancellation), cancellation);
     }
 
-    public Task<(string Title, string Text)?> ReadWindowAsync(CancellationToken cancellation) => Task.Run<(string, string)?>(() =>
+    public Task<(string Title, string Text, string Rows)?> ReadWindowAsync(CancellationToken cancellation) => Task.Run<(string, string, string)?>(() =>
     {
         if (Front() is not { } window) return null;
         // Só a janela da frente, e não a tela toda: o resto do que está aberto não é da conta desta pergunta.
         using var picture = new Bitmap(window.Width, window.Height, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(picture)) { var dc = g.GetHdc(); try { PrintWindow(window.Handle, dc, 2); } finally { g.ReleaseHdc(dc); } }
-        return (window.Title, Read(picture, cancellation));
+        var pieces = new List<Piece>(); var text = Read(picture, cancellation, pieces); return (window.Title, text, Holdings.Rows(pieces));
     }, cancellation);
 
     public Task<(string Text, int Pages)> ReadPdfAsync(string path, int most, CancellationToken cancellation) => Task.Run(() =>
@@ -82,7 +83,10 @@ public sealed class WindowsEyes : IPictureReader
         if (how switch { 3 => RotateFlipType.Rotate180FlipNone, 6 => RotateFlipType.Rotate90FlipNone, 8 => RotateFlipType.Rotate270FlipNone, _ => RotateFlipType.RotateNoneFlipNone } is not RotateFlipType.RotateNoneFlipNone and var turn) picture.RotateFlip(turn);
     }
 
-    private static unsafe string Read(Image picture, CancellationToken cancellation)
+    /// <summary>A tabela de uma imagem, com cada linha inteira. Usado também no autoteste.</summary>
+    internal static string ReadRows(Image picture, CancellationToken cancellation) { var pieces = new List<Piece>(); _ = Read(picture, cancellation, pieces); return Holdings.Rows(pieces); }
+
+    private static unsafe string Read(Image picture, CancellationToken cancellation, List<Piece>? pieces = null)
     {
         // Letra miúda de tela é lida bem melhor ampliada; foto enorme precisa encolher.
         var most = Math.Max(picture.Width, picture.Height); var scale = most > Side ? (double)Side / most : most < Side / 2 ? 2 : 1;
@@ -102,8 +106,16 @@ public sealed class WindowsEyes : IPictureReader
         using var bitmap = bitmaps.Picture(9, buffer.Pointer, 87, width, height)!;                                      // 87: BGRA de 8 bits
         using var reading = engine.Get(6, bitmap.Pointer)!; if (!Wait(reading, cancellation, 30)) throw new InvalidDataException("O leitor do Windows não respondeu.");
         using var result = reading.Get(8)!; using var lines = result.Get(6)!; var text = new StringBuilder();
-        for (var i = 0; i < lines.Number(7); i++) { using var line = lines.At(6, (uint)i)!; text.Append(line.Text(7)).Append('\n'); }
+        for (var i = 0; i < lines.Number(7); i++) { using var line = lines.At(6, (uint)i)!; var said = line.Text(7) ?? ""; text.Append(said).Append('\n'); if (pieces is not null) Place(line, said, pieces); }
         return text.ToString();
+    }
+
+    // O leitor não dá o lugar da linha, só o de cada palavra: a caixa da linha é a que cobre todas.
+    private static void Place(Com line, string said, List<Piece> pieces)
+    {
+        using var words = line.Get(6); if (words is null) return; float left = float.MaxValue, top = float.MaxValue, right = 0, bottom = 0;
+        for (var i = 0; i < words.Number(7); i++) { using var word = words.At(6, (uint)i); if (word is null) continue; var (x, y, w, h) = word.Box(6); (left, top, right, bottom) = (Math.Min(left, x), Math.Min(top, y), Math.Max(right, x + w), Math.Max(bottom, y + h)); }
+        if (right > left) pieces.Add(new(said, left, top, right - left, bottom - top));
     }
 
     /// <summary>A janela da frente que não é a AURA. Vale também caixa de mensagem: muitas vezes é ela que a pessoa quer entender.</summary>

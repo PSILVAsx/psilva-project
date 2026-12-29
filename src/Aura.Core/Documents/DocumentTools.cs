@@ -2,6 +2,7 @@ using Aura.Core.Desktop;
 using Aura.Core.Display;
 using Aura.Core.Storage;
 using Aura.Core.Tools;
+using Aura.Core.Wealth;
 
 namespace Aura.Core.Documents;
 
@@ -22,12 +23,12 @@ public interface IPictureReader
     Task<(string Text, int Pages)> ReadPdfAsync(string path, int most, CancellationToken cancellation);
     /// <summary>A imagem copiada (Win + Shift + S, por exemplo), ou nulo se não há uma.</summary>
     Task<string?> ReadCopiedAsync(CancellationToken cancellation);
-    /// <summary>Uma única foto da janela que a pessoa está usando, só quando ela pede. Nulo se não há janela.</summary>
-    Task<(string Title, string Text)?> ReadWindowAsync(CancellationToken cancellation);
+    /// <summary>Uma única foto da janela que a pessoa está usando, só quando ela pede. Nulo se não há janela. Em Rows, o que estava na mesma altura vem na mesma linha.</summary>
+    Task<(string Title, string Text, string Rows)?> ReadWindowAsync(CancellationToken cancellation);
 }
 
 /// <summary>Um texto lido, para o cérebro estudar antes de responder.</summary>
-public sealed record Reading(string Title, string Text, bool Whole = true) { /** <summary>Veio de um e-mail ou de uma conversa.</summary> */ public bool Private { get; init; } /** <summary>Lido da janela aberta: é só a parte que aparece.</summary> */ public bool Visible { get; init; } }
+public sealed record Reading(string Title, string Text, bool Whole = true) { /** <summary>Veio de um e-mail ou de uma conversa.</summary> */ public bool Private { get; init; } /** <summary>Lido da janela aberta: é só a parte que aparece.</summary> */ public bool Visible { get; init; } /** <summary>As contas já vão prontas no texto.</summary> */ public bool Solved { get; init; } }
 
 /// <summary>Ler um documento ou o que foi copiado, e copiar a última resposta. O texto não sai do computador nem fica guardado.</summary>
 public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadOnlyList<FoundFile>> find, IClipboard clipboard, TimeProvider clock, IPictureReader? pictures = null)
@@ -35,6 +36,7 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
     public const int MostScanned = 12;
     private static readonly TimeSpan Keep = TimeSpan.FromMinutes(30);
     private Reading? _open; private DateTimeOffset _at;
+    private (string Title, DateTimeOffset At, Dictionary<string, Holding> Seen)? _wallet;
 
     /// <summary>O último lido, por meia hora: "e qual é o prazo?" é sobre ele.</summary>
     public Reading? Open { get { if (_open is not null && clock.GetUtcNow() - _at > Keep) _open = null; return _open; } }
@@ -61,6 +63,7 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
         {
             if (pictures is not { Ready: true }) return NoReader(c);
             if (await pictures.ReadWindowAsync(cancellation) is not { } seen) return new(false, c.Say("Não há nenhuma janela aberta para eu ler.", "There's no open window for me to read."));
+            if (Wallet(c, seen.Title, seen.Rows) is { } wallet) return wallet;
             return seen.Text.Count(char.IsLetterOrDigit) < 3 ? new(false, c.Say($"Olhei a janela {seen.Title}, mas não achei nada escrito.", $"I looked at the {seen.Title} window, but found nothing written.")) : Study(c, new(c.Say($"janela {seen.Title}", $"{seen.Title} window"), seen.Text) { Visible = true }, null);
         }
         string? name = c.Text("name"), kind = c.Text("kind"), when = c.Text("when"); var pointed = name is not null || kind is not null || when is not null;
@@ -89,6 +92,19 @@ public sealed class DocumentTools(Func<FileQuery, int, CancellationToken, IReadO
         }
         catch (InvalidDataException) { return new(false, c.Say($"Achei {file.Name}, mas não consegui ler. O arquivo está protegido, estragado ou é grande demais.", $"I found {file.Name}, but couldn't read it. It's protected, damaged or too large.")); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(false, c.Say($"Achei {file.Name}, mas o Windows não me deixou abrir.", $"I found {file.Name}, but Windows wouldn't let me open it.")); }
+    }
+
+    /// <summary>
+    /// Uma carteira de investimentos na tela: a soma e os pesos saem do programa, e o cérebro só interpreta. Rolando a página e pedindo de novo na mesma janela,
+    /// os ativos se juntam, sem contar nenhum duas vezes. Os valores são da pessoa: a fala não vai para a voz da internet.
+    /// </summary>
+    private ToolResult? Wallet(ToolContext c, string title, string rows)
+    {
+        var fresh = Holdings.Read(rows, out var unsure); if (fresh.Count < 2) return null; var now = clock.GetUtcNow();
+        var seen = _wallet is { } old && old.Title == title && now - old.At < Keep ? old.Seen : new(StringComparer.Ordinal); foreach (var h in fresh) seen[h.Code] = h; _wallet = (title, now, seen);
+        Holding[] all = [.. seen.Values.OrderByDescending(h => h.Value)]; string[] missing = [.. unsure.Where(u => !seen.ContainsKey(u))];
+        var study = Study(c, new(c.Say($"janela {title}", $"{title} window"), Holdings.Solved(all, missing) + rows) { Visible = true, Private = true, Solved = true }, null);
+        return new(true, Holdings.Speech(c, all, missing)) { Reading = study.Reading, Panel = Holdings.Panel(c, all) };
     }
 
     private static bool Few(DocumentText read) => read.Text.Count(char.IsLetterOrDigit) < 20;

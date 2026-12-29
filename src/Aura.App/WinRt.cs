@@ -45,6 +45,7 @@ internal static unsafe class WinRt
             nint r = 0; Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(slot))(pointer, &r)); if (r == 0) return null;
             try { var p = WindowsGetStringRawBuffer(r, out var n); return Marshal.PtrToStringUni(p, (int)n); } finally { _ = WindowsDeleteString(r); }
         }
+        public (float X, float Y, float Width, float Height) Box(int slot) { var r = stackalloc float[4]; Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, float*, int>)Method(slot))(pointer, r)); return (r[0], r[1], r[2], r[3]); }
         public nint Pointer => pointer;
         public Com? Get(int slot, nint a) { nint r = 0; Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, nint*, int>)Method(slot))(pointer, a, &r)); return r == 0 ? null : new(r); }
         public Com? Get(int slot, nint a, nint b) { nint r = 0; Marshal.ThrowExceptionForHR(((delegate* unmanaged[Stdcall]<nint, nint, nint, nint*, int>)Method(slot))(pointer, a, b, &r)); return r == 0 ? null : new(r); }
