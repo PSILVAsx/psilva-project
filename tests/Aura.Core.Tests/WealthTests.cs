@@ -23,6 +23,23 @@ public sealed class WealthTests
     [Theory] [InlineData("Olá, eu li 3 livros", "Olá, eu li 3 livros")] [InlineData("RS 1O,5O", "R$ 10,50")] [InlineData("MXRFI 1 | O melhor", "MXRF11 | O melhor")]
     public void OnlyNumbersAreRepaired(string read, string want) => Assert.Equal(want, Holdings.Clean(read));
 
+    [Theory]
+    [InlineData("Ativo | Quant. | Preço médio | Preço atual | Variação | Saldo\nVALE3 | 160 | R$ 68,00 | R$ 57,00 | -16,18% | R$ 9.120,00", -1760)]
+    [InlineData("VALE3 | 160 | R$ 57,00 | R$ 68,00 | 16,18% | R$ 9.120,00", -1760)]                                  // a variação diz qual é o médio, em qualquer ordem
+    [InlineData("Ativo | Quant. | Prego médio | Prego atual | Saldo\nVALE3 | 160 | RS 68,00 | RS 57,00 | RS 9.120,OO", -1760)]
+    [InlineData("Ativo | Quant. | Preço médio | Preço atual | Variação | Saldo\nVALE3 | 160 | R$ 63,00 | R$ 57,00 | -16,18% | R$ 9.120,00", null)]    // médio lido errado: a variação não bate
+    [InlineData("VALE3 | 160 | R$ 68,00 | R$ 57,00 | R$ 9.120,00", null)]
+    public void TheLossIsOnlySaidWhenTheAverageIsSure(string rows, int? want) => Assert.Equal(want, (int?)Holdings.Read(rows, out _)[0].Gain);
+
+    [Fact]
+    public void TheWholeWalletIsProvedByItsTotal()
+    {
+        const string page = "Patrimônio total R$ 50.000,00\nAtivo Tipo Quantidade Saldo\nPETR4 Ação 520 R$ 20.000,00\nITSA4 Ação 480 R$ 5.000,00\nHGLG11 FII 31 R$ 5.000,00\nTesouro Selic 2029 Renda fixa R$ 20.000,00\nComprar agora: siga nossa recomendação";
+        var all = Holdings.Whole(page, Holdings.Read(page, out _))!; Assert.Equal(["PETR4", "Tesouro Selic 2029 Renda fixa", "ITSA4", "HGLG11"], all.Select(h => h.Code)); var solved = Holdings.Solved(all, [], true);
+        Assert.Contains("Tesouro Selic 2029 Renda fixa: 20.000,00 reais, 40% da carteira inteira", solved); Assert.Contains("Maiores, empatados: PETR4 e Tesouro Selic 2029 Renda fixa, com 40% cada", solved); Assert.DoesNotContain("três maiores", solved);
+        Assert.Null(Holdings.Whole(page.Replace("480 R$ 5.000,00", "480 R$ 6.000,00", StringComparison.Ordinal), [])); Assert.Null(Holdings.Whole(page.Replace("Patrimônio total", "Meta", StringComparison.Ordinal), []));
+    }
+
     [Fact]
     public void WhatIsAtTheSameHeightIsOneRow()
     {

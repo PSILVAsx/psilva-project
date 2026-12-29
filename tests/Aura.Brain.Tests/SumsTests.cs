@@ -132,8 +132,13 @@ public sealed class SumsTests
     [Theory, InlineData("mil_reais * 1.01 ^ 12"), InlineData("valor_inicial * 1.01 ^ 12")]
     public void ANumberCanBeCalledByItsName(string expression) { Assert.Contains("1126.825", Sums.Solve(Money(expression))); Assert.Equal("", Sums.Doubt(Money(expression))); }
     [Fact] public void APercentIsNotGuessedByName() => Assert.Contains("não pôde ser calculado", Sums.Doubt(Money("1000 * taxa_mensal")));
-    [Theory, InlineData("1000 * (1 + (1/100)^12)", true), InlineData("1 + 0.01 ^ 12", true), InlineData("1000 * (1 + 1/100) ^ 12", false), InlineData("1000 * (1 + 0.01) ^ 12", false)]
-    public void TheParenthesisHoldsTheWholeRate(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Money(expression)).Contains("eleva só a taxa", StringComparison.Ordinal));
+    [Theory, InlineData("1000 * (1 + (1/100)^12)"), InlineData("1000 * 1 + 0.01 ^ 12"), InlineData("1000 * (1 + 1/100) ^ 12"), InlineData("1000 * (1 + 0.01) ^ 12")]
+    public void TheParenthesisHoldsTheWholeRate(string expression) { Assert.StartsWith("1126.825", Sums.Final(Sums.Solve(Money(expression)))); Assert.DoesNotContain("eleva só a taxa", Sums.Doubt(Money(expression)), StringComparison.Ordinal); }
+    [Fact] public void ARateCalledByNameIsAlsoHeld() => Assert.StartsWith("2421.4", Sums.Final(Sums.Solve("""{"tool":"sums","asked":"quanto valem","facts":[{"number":"dois mil","means":"valor inicial"}],"relation":"juros compostos","sums":[{"name":"taxa_decimal","what":"taxa","expression":"0.8 / 100"},{"name":"meses","what":"meses","expression":"2 * 12"},{"name":"fator","what":"fator de crescimento","expression":"1 + taxa_decimal ^ meses"},{"name":"fim","what":"valor final em reais","expression":"2000 * fator"}]}""")));
+    [Fact] public void OutsideInterestTheExpressionStays() => Assert.Equal("1.25", Sums.Final(Sums.Solve(Sum(("x", "1 + 0.5 ^ 2")))));
+    [Fact] public void TheUnknownMayComeWithWords() { var sum = """{"tool":"sums","asked":"prefixo de sub-rede","facts":[{"number":"30","means":"aparelhos"}],"relation":"menor rede com lugar","sums":[{"name":"total","what":"endereços","expression":"2^(32-n)"},{"name":"prefixo","what":"número de bits do prefixo","expression":"n tal que 2^(32-n) - 2 >= 30"}]}"""; Assert.Equal("27", Sums.Final(Sums.Solve(sum))); Assert.Equal("", Sums.Doubt(sum)); }
+    [Theory, InlineData("o teste dá cinco por cento de falso positivo em mil reais", true), InlineData("mil reais a um por cento por doze meses", false)]
+    public void ANumberThatWasSaidMustAppear(string said, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Money("1000 * 1.01 ^ 12"), said).Contains("não entrou nos dados", StringComparison.Ordinal));
     [Fact] public void RoundsDownToo() => Assert.Contains("= 62", Sums.Solve(Money("floor(2^(32-26)-1.5)")));
 
     [Fact] public void AStepWrittenAnotherWayIsNotForgotten() => Assert.DoesNotContain("nenhum passo seguinte", Sums.Doubt(Sum(("nao", "1 - 1/6"), ("nenhum", "(1 - 1/6)^4"), ("chance", "1 - (5/6)^4"))));

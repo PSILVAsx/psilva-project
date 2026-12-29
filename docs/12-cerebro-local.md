@@ -89,7 +89,13 @@ Cada ficha tem palavras próprias do assunto (`quando`), que pesam o dobro das q
 
 **A carteira tem as contas prontas** (`src/Aura.Core/Wealth/Holdings.cs`). Somar vinte ativos e achar o peso de cada um é conta, e conta não é trabalho do cérebro. O programa junta o que está na mesma altura da tela em uma linha, acha o código do ativo e só aceita a linha se ela mesma se prova: quantidade x preço = valor. Assim não depende do desenho do site, e um algarismo mal lido derruba a linha em vez de estragar a soma. Preço médio e preço atual fecham os dois: o título das colunas diz qual vale, e sem título a linha fica fora. O que ficou fora é dito. Rolar a página e pedir de novo, na mesma janela, junta os ativos sem repetir, por meia hora e só na memória. O cérebro recebe soma, pesos e concentração, e interpreta. Os valores não vão para a voz da internet nem para o Groq.
 
-Provado com tabelas de exemplo e, no Windows da conferência automática, com uma tabela desenhada e lida pelo leitor de verdade. Esse leitor troca caracteres ("RS 3.850,OO", "MXRFI 1", "3425" no lugar de 34,25); as trocas conhecidas são desfeitas, e a linha só vale se a conta dela fechar. **Ainda não foi testado no Investidor 10 real.** Limite: só ações, fundos e BDRs com código da B3; renda fixa e cripto aparecem no texto, sem entrar na soma.
+Provado com tabelas de exemplo e, no Windows da conferência automática, com uma tabela desenhada e lida pelo leitor de verdade. Esse leitor troca caracteres ("RS 3.850,OO", "MXRFI 1", "3425" no lugar de 34,25); as trocas conhecidas são desfeitas, e a linha só vale se a conta dela fechar. **Ainda não foi testado no Investidor 10 real.**
+
+**A primeira prova com o cérebro** deu 9 de 13 (uma das quatro era o corretor, que não aceitava "6 mil a 7 mil"). O que mudou depois dela, ainda sem nova medida:
+
+- *Prejuízo de cada ativo:* ela disse que faltava o preço de compra, que estava na tela. Agora o programa entrega ganho ou perda em reais, e só quando tem certeza de qual coluna é o preço médio: a variação escrita na linha precisa bater.
+- *Carteira inteira:* sem preço por cota, ela disse que ações eram 90% (eram 50%). Quando as linhas somam exatamente o total da página, os pesos valem para tudo, renda fixa incluída.
+- *Anúncio da página:* "comprar agora" foi tratado como recomendação. As contas prontas avisam para não repetir. Limite: só ações, fundos e BDRs com código da B3; renda fixa e cripto aparecem no texto, sem entrar na soma.
 
 ### Quem faz a conta
 

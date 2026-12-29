@@ -155,7 +155,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 {
                     async Task<string> Mount(string doubt, bool must = false) => Sums.Named(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + Sums.Ask + doubt)], Schema = must ? Sums.Stern : Sums.Schema, MaxTokens = 1100 }, null, flow.Token));
                     var first = await Mount(""); solved = Sums.Solve(first);
-                    if (Sums.Doubt(first) is { Length: > 0 } doubt)
+                    if (Sums.Doubt(first, heard.Text) is { Length: > 0 } doubt)
                     {
                         // Refeita e ainda impossível (média maior que a maior velocidade): em vez de falar o número errado, pensa.
                         var second = await Mount(doubt, solved.Length == 0); if (Sums.Solve(second) is { Length: > 0 } again) (first, solved) = (second, again);

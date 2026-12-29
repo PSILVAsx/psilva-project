@@ -69,7 +69,8 @@ internal static partial class Sums
     /// ou o último só repete um número em vez de fazer a conta. Não diz qual é o certo: só aponta, e ele olha de novo, uma vez.
     /// </summary>
     /// <returns>O aviso para juntar ao pedido, ou vazio.</returns>
-    public static string Doubt(string text)
+    /// <param name="said">O pedido como foi dito, para ver se algum número dele nem chegou à conta.</param>
+    public static string Doubt(string text, string said = "")
     {
         try
         {
@@ -90,6 +91,8 @@ internal static partial class Sums
                 wrong.Add($"o número {head.Expression.Trim()} foi achado de cabeça: escreva a expressão que leva até ele (hora do relógio em minutos é horas * 60 + minutos)");
             if (Total(root, steps) is { } summed) wrong.Add($"{summed} já é a soma dos outros valores: somá-lo junto conta tudo duas vezes");
             if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
+            // "Cinco por cento de falso positivo" não entrou nem na lista de dados, e a chance deu 1.
+            if (steps.Count > 0 && Said.Numbers(said).Where(n => n.Value > 2 && !Figures(Told(root)).Contains(n.Value) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
             wrong.InsertRange(0, Absurd(root, steps));
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
             {
@@ -296,6 +299,8 @@ internal static partial class Sums
             at++;
             var name = s.GetProperty("name").GetString() ?? ""; var expression = s.GetProperty("expression").GetString() ?? "";
             expression = Spoken(expression, results.Keys);
+            // "n tal que 2^(32-n) - 2 >= 30": a frase é só o jeito de dizer qual letra procurar.
+            expression = Such().Replace(expression, "");
             // "ceil(254,10 / 6)" para dividir a conta do restaurante: dinheiro tem centavos, e não se arredonda para cima.
             if (Paid().IsMatch(s.GetProperty("what").GetString() ?? "") && !Whole().IsMatch(s.GetProperty("what").GetString() + " " + name.Replace('_', ' ')) && Ceiling().Match(expression) is { Success: true } up) expression = up.Groups[1].Value;
             foreach (var (head, truth) in copies) expression = new Regex($@"(?<![\d.]){Regex.Escape(head)}(?![\d.])", RegexOptions.CultureInvariant).Replace(expression, truth, 1);
@@ -328,7 +333,10 @@ internal static partial class Sums
             }
             if (time && Rest().IsMatch(expression)) continue; if (time && Hours().Match(expression) is { Success: true } hours) expression = hours.Groups[1].Value;
             // "2^(32-n) - 2 >= 30": resolve como igualdade e fica com o inteiro que ainda atende. Sem nada a descobrir, é só uma conferência, e não um passo.
-            var limit = Bound().Match(expression); var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var sides = limit.Success ? [expression[..limit.Index], expression[(limit.Index + limit.Length)..]] : expression.Split('='); var value = Reckon(sides[0]);
+            // "1 + taxa ^ meses" eleva só a taxa, e dois mil reais "rendiam" zero. Em juros essa conta nunca quer dizer isso: o parêntese abraça a soma.
+            var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Growth().IsMatch(Told(root))) expression = Loose().Replace(expression, m => Reckon(m.Groups[1].Value) is > 0 and < 1 ? $"(1 + {m.Groups[1].Value}) ^" : m.Value);
+            unknown.Clear(); var limit = Bound().Match(expression); var sides = limit.Success ? [expression[..limit.Index], expression[(limit.Index + limit.Length)..]] : expression.Split('='); var value = Reckon(sides[0]);
             if (limit.Success && value is { } one && Reckon(sides[1]) is { } other)
             {
                 // "200 > 150" responde "aguenta": sem o resultado da comparação, ele achou 150 de consumo e disse que 200 não bastam.
@@ -397,6 +405,9 @@ internal static partial class Sums
         foreach (var (words, value) in Said.Numbers(text).OrderByDescending(n => n.Words.Length)) text = text.Replace(words, value.ToString("0.######", CultureInfo.InvariantCulture), StringComparison.Ordinal);
         return text;
     }), "$1.$2");
+    [GeneratedRegex(@"^ *\p{L}\w* +(?:tal que|onde|such that|where) +", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Such();
+    [GeneratedRegex(@"\b(?:juros|taxa|rend\p{L}+|cresc\p{L}+|interest|rate)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Growth();
+    [GeneratedRegex(@"(?<![\w.])1 *\+ *([\p{L}_]\w*|\d+(?:\.\d+)?|\([^()]*\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Loose();
     [GeneratedRegex(@"(?<![\p{L}\d_])\p{L}+(?: \p{L}+)*(?![\p{L}\d_(])", RegexOptions.CultureInvariant)] private static partial Regex Phrase();
     [GeneratedRegex(@"(?<![\d.])(\d) e (\d{2})(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Decimals();
     [GeneratedRegex(@"\^ *$", RegexOptions.CultureInvariant)] private static partial Regex Raised();
