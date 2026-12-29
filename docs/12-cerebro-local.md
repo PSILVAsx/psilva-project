@@ -379,7 +379,7 @@ Ela não escreveu menos e passou a fazer pedaços de cabeça. Voltou ao texto an
 
 Escreveu 20% menos, mas o que ganhou perdeu refazendo, e errou duas (velocidade média de 72.000 km/h e custo final de 3,3 milhões). Copiar os números a faz pensar no que cada um é. Fica como estava.
 
-O que mais atrasa a conta é refazê-la, então as causas das quatro refeitas foram tratadas: a menor rede para tantos aparelhos e os tempos de ida e volta vão prontos; frase no lugar do último passo e valor repetido com outro nome não mandam refazer; número copiado errado antes da lista de disjuntores é corrigido. **Estas últimas ainda não foram medidas com o cérebro.**
+O que mais atrasa a conta é refazê-la, então três das quatro refeitas foram tratadas (falta a da doença rara, em que o aviso estava certo): a menor rede para tantos aparelhos e os tempos de ida e volta vão prontos; frase no lugar do último passo e valor repetido com outro nome não mandam refazer; número copiado errado antes da lista de disjuntores é corrigido. **Estas últimas ainda não foram medidas com o cérebro.**
 
 ## Limites
 
