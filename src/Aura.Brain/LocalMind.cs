@@ -127,11 +127,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
             // Sobre arquivo, tela ou texto copiado, espera a resposta inteira: a negação às vezes vinha só na segunda frase, já falada a primeira.
             var careful = Able.Reads(heard.Text) && usable.Any(t => t.Name == "document.read");
             // "Posso abrir para você, quer que eu abra?" no lugar de abrir: a fala é segurada e ele escolhe de novo, avisado de que a ação existe.
-            var read = Read(await model.CompleteAsync(ask, soFar => { guessed = guessed || !flow.Started.IsCompleted && Sums.Guess(heard.Text, SpeechFlow.Ready(soFar)); held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text)); if (!held && !careful && !guessed && !far) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
+            var read = Read(await model.CompleteAsync(ask, soFar => { guessed = guessed || !flow.Started.IsCompleted && Sums.Guess(heard.Text, SpeechFlow.Ready(soFar)); held = held || !flow.Started.IsCompleted && (Offers(SpeechFlow.Speech(soFar).Text, usable) || Promises(heard.Text, SpeechFlow.Speech(soFar).Text) || Blind(heard.Text, SpeechFlow.Speech(soFar).Text) || Unaware(heard.Text, SpeechFlow.Speech(soFar).Text, usable)); if (!held && !careful && !guessed && !far) flow.Feed(soFar); }, flow.Token), heard.Language, usable);
             // Negou ou só ofereceu ler: escolhe entre ler e procurar, sem poder responder outra vez que não consegue.
             if (!flow.Started.IsCompleted && read.Thought.Answer is { } blind && Blind(heard.Text, blind.Speech) && usable.Where(t => t.Name == "document.read" || t.Name == "files.find" && !Inside(heard.Text)).ToArray() is { Length: > 0 } reading)
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + ReadIt)], Schema = new JsonObject { ["anyOf"] = new JsonArray([.. reading.Select(Action)]) } }, null, flow.Token), heard.Language, usable);
-            else if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && (Offers(only.Speech, usable) || Promises(heard.Text, only.Speech))))
+            else if (!flow.Started.IsCompleted && (held || read.Thought.Answer is { } only && (Offers(only.Speech, usable) || Promises(heard.Text, only.Speech) || Unaware(heard.Text, only.Speech, usable))))
                 read = Read(await model.CompleteAsync(ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + (Writing().IsMatch(heard.Text) ? WriteIt : DoIt))] }, flow.Feed, flow.Token), heard.Language, usable);
             // Quando a "conta" veio com letras ou texto, o pedido era para raciocinar, não para a calculadora.
             if (read.Thought.Call is { Tool: "math.calc" } sum && Calculator.Solve(sum.Arguments.GetValueOrDefault("expression") as string ?? "") is null) read = (read.Thought, true);
@@ -217,6 +217,16 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     internal static bool Blind(string said, string speech) => !Torn(said) && Able.Reads(said) && Denying().IsMatch(speech);
     [GeneratedRegex(@"\bnão (?:tenho|possuo) (?:como|acesso)\b|\bnão (?:sei|sabe|leio|lê|consegue) (?:ler|arquivos|a tela|o que)\b|\b(?:consigo|posso|quer que eu|I can|I can't|I cannot)(?: (?:te|tentar|try to))* (?:ler|leia|acess\w+|abr\w+|procur\w+|busc\w+|busqu\w+|enxergar|ver o que|read|access|open|look for)\b|\bnão consigo ver\b|\bpreciso (?:ver|ler) o que\b|\bI don't have access\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Denying();
+    /// <summary>"Não tenho acesso a sites de emprego", quando existe uma ação que olha justamente isso: ela escolhe de novo, avisada.</summary>
+    internal static bool Unaware(string said, string speech, IReadOnlyList<ToolDefinition> usable) => Unseeing().IsMatch(speech) && Reach.Any(r => Regex.IsMatch(said, r.About, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) && usable.Any(t => t.Name == r.Tool));
+    private static readonly (string Tool, string About)[] Reach =
+    [
+        ("jobs.search", @"^(?=.*\b(?:canad\w+|toronto|vancouver|montreal|ottawa|calgary)\b).*\b(?:vagas?|empregos?|contrat(?:a|am|ando)|ganha|salário|jobs?|hiring)\b"),
+        ("news.today", @"\b(?:notícias?|novidades?|manchetes?|saiu (?:algo|alguma coisa)|aconteceu|news|headlines?)\b"),
+        ("weather.now", @"\b(?:previsão|chov\w+|chuva|vai fazer (?:sol|frio|calor)|weather|forecast|rain)\b"),
+    ];
+    [GeneratedRegex(@"\bnão (?:tenho|possuo) (?:como|acesso)\b|\bnão (?:posso|consigo) (?:te )?(?:ver|confirmar|verificar|consultar|dizer|acessar|saber)\b|\bem tempo real\b|\b(?:don't|do not) have access\b|\bcan(?:'t|not) (?:see|check|confirm|access)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Unseeing();
     /// <summary>A pergunta é sobre o que está escrito num documento, e não sobre onde ele está: achar o arquivo não responde.</summary>
     internal static bool Inside(string said) => InsideOf().IsMatch(said) && !Where().IsMatch(said);
     /// <summary>"O que a Ana quer naquele e-mail": é um e-mail só, e a lista não conta o que ele diz.</summary>
@@ -225,7 +235,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private static partial Regex Letter();
     /// <summary>Ligar e desligar contas ficam fora da escolha quando a frase não fala disso: "chegou algo no meu e-mail?" com a conta já ligada é ver e-mails.</summary>
     internal static bool Misplaced(string tool, string said, IReadOnlyList<ToolDefinition> usable) =>
-        tool == "math.calc" && Mismatch().IsMatch(said) ? true : tool.StartsWith("pc.", StringComparison.Ordinal) && Bare().IsMatch(said) ? true : tool.StartsWith("memory.", StringComparison.Ordinal) && Which().IsMatch(said) ? true
+        tool == "minutes.start" && HowTo(said) ? true : tool == "math.calc" && Mismatch().IsMatch(said) ? true : tool.StartsWith("pc.", StringComparison.Ordinal) && Bare().IsMatch(said) ? true : tool.StartsWith("memory.", StringComparison.Ordinal) && Which().IsMatch(said) ? true
         : tool == "volume.set" ? !Able.Sized(said) : tool.EndsWith(".disconnect", StringComparison.Ordinal) ? !Unlinking().IsMatch(said)
         : tool is "mail.list" or "mail.read" or "mail.write" or "chat.show" ? OnlyOpens(said) && Program().IsMatch(said) && !Messages().IsMatch(said)   // "abre o Outlook" é o programa; "abre o e-mail da Ana" é a mensagem
         : tool.EndsWith(".connect", StringComparison.Ordinal) && (OnlyOpens(said) || !Joining().IsMatch(said) && usable.Any(t => t.Name == tool switch { "gmail.connect" => "mail.list", "microsoft.connect" => said.Contains("teams", StringComparison.OrdinalIgnoreCase) ? "chat.show" : "mail.list", "calendar.connect" => "calendar.show", _ => "" }));
@@ -286,9 +296,11 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
         string context; lock (_gate) context = " " + IntentRouter.Normalize(string.Join(' ', _talk.Select(x => x.Said + " " + x.Answered).Append(heard.Text).Append(knowledge?.Invoke(heard.Text) ?? ""))) + " ";
         bool Told(object v) => v is not string s || IntentRouter.Normalize(s).Split(' ') is var words && (words.Where(w => w.Length > 2).ToArray() is { Length: > 0 } long_ ? long_ : words).All(w => context.Contains(" " + w + " ", StringComparison.Ordinal));
         // Câmera nunca liga por palpite: só quando a pessoa falou dela.
-        ToolCall Clean(ToolCall c) => c.Tool == "obs.setup" ? c with { Arguments = c.Arguments.Where(a => (a.Key != "camera" || Camera().IsMatch(heard.Text)) && (a.Key is not ("height" or "fps" or "upload") || Able.Counts(heard.Text))).ToDictionary(a => a.Key, a => a.Value) } : c.Tool is "weather.now" or "project.summary" || c.Tool.StartsWith("work.", StringComparison.Ordinal) ? c with { Arguments = c.Arguments.Where(a => a.Key is not ("place" or "name") || Told(a.Value)).ToDictionary(a => a.Key, a => a.Value) } : c;
+        ToolCall Clean(ToolCall c) => c.Tool == "files.find" && c.Arguments.GetValueOrDefault("when") is "recent" && Aged().IsMatch(heard.Text) ? c with { Arguments = c.Arguments.ToDictionary(a => a.Key, a => a.Key == "when" ? "old" : a.Value) } : c.Tool == "obs.setup" ? c with { Arguments = c.Arguments.Where(a => (a.Key != "camera" || Camera().IsMatch(heard.Text)) && (a.Key is not ("height" or "fps" or "upload") || Able.Counts(heard.Text))).ToDictionary(a => a.Key, a => a.Value) } : c.Tool is "weather.now" or "project.summary" || c.Tool.StartsWith("work.", StringComparison.Ordinal) ? c with { Arguments = c.Arguments.Where(a => a.Key is not ("place" or "name") || Told(a.Value)).ToDictionary(a => a.Key, a => a.Value) } : c;
         return t with { Call = t.Call is { } call ? Clean(call) : null, Then = [.. t.Then.Select(Clean)], Look = [.. t.Look.Select(Clean).DistinctBy(c => c.Tool + string.Join("|", c.Arguments.Select(a => a.Key + a.Value)))] };
     }
+
+    [GeneratedRegex(@"\b(?:antig[oa]s?|velh[oa]s?|old(?:est|er)?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Aged();
 
     /// <summary>O começo fixo de todo pedido, para o motor ler com antecedência.</summary>
     internal string Opening => Persona + Choices(Usable());

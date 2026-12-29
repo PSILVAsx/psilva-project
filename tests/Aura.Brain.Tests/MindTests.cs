@@ -311,6 +311,16 @@ public class MindTests
         ToolDefinition[] tools = [new("system.processes", "programas", Risk.ReadOnly), new("system.security", "segurança", Risk.ReadOnly)]; Assert.Equal(looks, LocalMind.MustLook(said, tools));
     }
 
+    [Theory]
+    [InlineData("tem empresa canadense contratando scrum master brasileiro", "Não posso confirmar se existe uma vaga agora, pois não tenho acesso em tempo real a sites de emprego.", true)] [InlineData("vai chover amanhã", "Não tenho como saber a previsão.", true)]
+    [InlineData("tem empresa canadense contratando scrum master brasileiro", "Achei duas vagas.", false)] [InlineData("quanto está o dólar agora", "Não tenho acesso a cotações em tempo real.", false)] [InlineData("vale a pena morar no Canadá", "Não posso dizer sem saber mais.", false)]
+    public void NoticesWhenItForgetsWhatItCanSee(string said, string speech, bool want) => Assert.Equal(want, LocalMind.Unaware(said, speech, [new("jobs.search", "vagas", Risk.Network), new("weather.now", "tempo", Risk.Network)]));
+    [Theory] [InlineData("como eu faço uma boa ata de reunião", false)] [InlineData("vai começar a reunião, anota tudo", true)]
+    public async Task TeachingIsNotStarting(string said, bool offered)
+    {
+        ToolDefinition[] tools = [new("minutes.start", "começar a ata", Risk.Reversible)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said); Assert.Equal(offered, m.Seen[0].Schema.ToJsonString().Contains("minutes.start"));
+    }
+
     [Fact] public void TornIsNotBlind() { Assert.False(LocalMind.Blind("fecha o contrato ou espero mais um pouco", "Não tenho acesso ao contrato.")); Assert.True(LocalMind.Blind("lê o contrato pra mim", "Não tenho acesso ao contrato.")); }
 
     [Theory]

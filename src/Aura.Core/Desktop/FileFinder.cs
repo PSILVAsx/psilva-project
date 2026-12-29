@@ -15,7 +15,7 @@ public sealed class FileFinder(IReadOnlyList<string> roots, TimeProvider clock)
 {
     private const int MostEntries = 400_000;
     public static readonly string[] AllKinds = ["folder", "sheet", "slides", "pdf", "image", "video", "audio", "zip", "document"];
-    public static readonly string[] AllTimes = ["today", "yesterday", "week", "lastweek", "month", "lastmonth", "recent"];
+    public static readonly string[] AllTimes = ["today", "yesterday", "week", "lastweek", "month", "lastmonth", "recent", "old"];
 
     private static readonly Dictionary<string, HashSet<string>> Extensions = new()
     {
@@ -50,7 +50,7 @@ public sealed class FileFinder(IReadOnlyList<string> roots, TimeProvider clock)
                 if (score > 0) found.Add((new(entry.FullName, isFolder, modified, entry is FileInfo f ? f.Length : 0), score));
             }
         }
-        var ordered = query.When is not null || words.Length == 0 ? found.OrderByDescending(f => f.File.Modified) : found.OrderByDescending(f => Math.Round(f.Score, 1)).ThenByDescending(f => f.File.Modified);
+        var ordered = query.When == "old" ? found.OrderBy(f => f.File.Modified) : query.When is not null || words.Length == 0 ? found.OrderByDescending(f => f.File.Modified) : found.OrderByDescending(f => Math.Round(f.Score, 1)).ThenByDescending(f => f.File.Modified);
         return [.. ordered.Take(most).Select(f => f.File)];
     }
 
@@ -77,7 +77,7 @@ public sealed class FileFinder(IReadOnlyList<string> roots, TimeProvider clock)
         return when switch
         {
             "today" => (today, DateTime.MaxValue), "yesterday" => (today.AddDays(-1), today), "week" => (monday, DateTime.MaxValue), "lastweek" => (monday.AddDays(-7), monday),
-            "month" => (first, DateTime.MaxValue), "lastmonth" => (first.AddMonths(-1), first), _ => (DateTime.MinValue, DateTime.MaxValue),
+            "month" => (first, DateTime.MaxValue), "lastmonth" => (first.AddMonths(-1), first), "old" => (DateTime.MinValue, today.AddYears(-1)), _ => (DateTime.MinValue, DateTime.MaxValue),
         };
     }
 

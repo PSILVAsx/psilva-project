@@ -79,6 +79,8 @@ internal static partial class Sums
             if (filled.Any(e => Bare().IsMatch(e))) wrong.Add("\"1 + taxa ^ n\" eleva só a taxa: em juros sobre juros o parêntese abraça a soma, (1 + taxa) ^ n");
             if (filled.Select(e => Change().Match(e)).FirstOrDefault(m => m.Success) is { } half) wrong.Add($"em \"{half.Value}\" só o segundo número foi dividido: para dividir a diferença, ela vai entre parênteses");
             if (root.GetProperty("sums").GetArrayLength() == 0 && root.TryGetProperty("relation", out var rule) && Reckoned().IsMatch(rule.GetString() ?? "")) wrong.Add("você disse que conta fazer e não escreveu nenhum passo");
+            if (Twice(steps, filled, root) is { } twice) wrong.Add($"em \"{twice.Expression}\" o {twice.Part} entra duas vezes: ele já estava somado dentro do {twice.Whole}");
+            if (Unused(root, steps) is { } share) wrong.Add($"você disse {share}% a mais e nenhum passo usa isso: {share}% a mais é multiplicar por {(1 + share / 100).ToString("0.####", CultureInfo.InvariantCulture)}");
             wrong.InsertRange(0, Absurd(root, steps));
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
             {
@@ -93,6 +95,38 @@ internal static partial class Sums
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    /// <summary>Somou o caminho inteiro (4 + 9 = 13), pegou o maior e somou o 4 outra vez. Só vale para somas puras: em juros e descontos, o valor de partida volta de propósito.</summary>
+    private static (string Expression, string Part, string Whole)? Twice(List<Step> steps, string[] filled, JsonElement root)
+    {
+        static string Said(decimal n) => n.ToString("0.######", CultureInfo.InvariantCulture);
+        static decimal[] Parts(string e, bool most) => (Plus().IsMatch(e) || most && Largest().IsMatch(e)) ? [.. Number().Matches(e).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture))] : [];
+        bool Holds(int before, decimal whole, decimal part)
+        {
+            for (var j = before - 1; j >= 0; j--)
+                if (steps[j].Value == whole && Parts(filled[j], true) is { Length: > 0 } inner && (Plus().IsMatch(filled[j]) && inner.Contains(part) || inner.Any(v => v != part && Holds(j, v, part)))) return true;
+            return false;
+        }
+        for (var i = 1; i < steps.Count; i++)
+        {
+            var sum = Parts(filled[i], false);
+            foreach (var part in sum.Distinct()) foreach (var whole in sum)
+                if (part > 0 && whole > part && Holds(i, whole, part) && !(root.TryGetProperty("facts", out var facts) && facts.EnumerateArray().Count(f => Figures(Cell(f, "number")).Contains(part)) > 1)) return (steps[i].Expression, Said(part), Said(whole));
+        }
+        return null;
+    }
+    [GeneratedRegex(@"^[\s(]*\d+(?:\.\d+)?(?:[\s)]*\+[\s(]*\d+(?:\.\d+)?)+[\s)]*$", RegexOptions.CultureInvariant)] private static partial Regex Plus();
+    [GeneratedRegex(@"^\s*max\([\d.;,\s]+\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Largest();
+
+    /// <summary>"Vale pelo menos 50% a mais, então é o dobro": disse a regra certa e montou outra. Conta como usada em qualquer forma: 50, 0.5, 1.5 ou o resultado de um passo.</summary>
+    private static decimal? Unused(JsonElement root, List<Step> steps)
+    {
+        if (steps.Count == 0 || !root.TryGetProperty("relation", out var rule) || Extra().Match(rule.GetString() ?? "") is not { Success: true } m) return null;
+        var share = decimal.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture); if (share is <= 0 or 100) return null;
+        var used = steps.SelectMany(s => Number().Matches(s.Expression).Select(n => decimal.Parse(n.Value, CultureInfo.InvariantCulture)).Append(s.Value)).ToHashSet();
+        return new[] { share, share / 100, 1 + share / 100, 100 + share }.Any(used.Contains) ? null : share;
+    }
+    [GeneratedRegex(@"(?<![\d.,])(\d+(?:[.,]\d+)?) ?(?:%|por cento) (?:a mais|de acréscimo|de adicional|more|extra)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Extra();
+
     /// <summary>A conta fechou, mas o resultado não existe no mundo. Se continua assim depois de refeita, é melhor pensar do que falar o número errado.</summary>
     public static bool Impossible(string text)
     {
@@ -268,7 +302,6 @@ internal static partial class Sums
                 var same = facts.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object).Select(f => (Number: Cell(f, "number"), Means: Cell(f, "means"))).Where(f => Slug(f.Number) == Slug(word) || Slug(f.Means) == Slug(word)).ToArray();
                 return same is [var one] && !Rated().IsMatch(one.Number + " " + one.Means) && Figures(one.Number) is { Count: 1 } only ? only.First() : null;
             }
-            static string Cell(JsonElement f, string n) => f.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
             static string Slug(string text) => string.Join('_', Regex.Matches(string.Concat(text.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToLowerInvariant(), "[a-z0-9]+").Select(m => m.Value));
         }
         failed?.RemoveAll(e => Word().Matches(e).Any(w => found.Contains(w.Value)));
@@ -278,6 +311,7 @@ internal static partial class Sums
     [GeneratedRegex(@"\b(?:limite|máxim[oa]|maximo|mínim[oa]|minimo|teto|piso|prazo|taxa)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Limit();
     [GeneratedRegex(@">=|<=|[<>≥≤]", RegexOptions.CultureInvariant)] private static partial Regex Bound();
     [GeneratedRegex(@"\b(?:quant[oa]s|prefixo|número de|quantidade|bits?|how many|menor inteiro)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Counted();
+    private static string Cell(JsonElement f, string n) => f.ValueKind == JsonValueKind.Object && f.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : "";
     private static string Tight(string expression) => expression.Replace(" ", "", StringComparison.Ordinal);
     [GeneratedRegex(@"[-+*/^]", RegexOptions.CultureInvariant)] private static partial Regex Operator();
     [GeneratedRegex(@"\d+(?:\.\d+)?", RegexOptions.CultureInvariant)] private static partial Regex Number();

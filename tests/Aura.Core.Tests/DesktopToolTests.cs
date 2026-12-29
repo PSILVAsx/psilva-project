@@ -152,7 +152,7 @@ public sealed class DesktopToolTests : IDisposable
     {
         var finder = new FileFinder([], _clock);
         Assert.Equal((new(2026, 12, 21), DateTime.MaxValue), finder.Range("week")); Assert.Equal((new DateTime(2026, 12, 14), new DateTime(2026, 12, 21)), finder.Range("lastweek"));
-        Assert.Equal((new DateTime(2026, 11, 1), new DateTime(2026, 12, 1)), finder.Range("lastmonth"));
+        Assert.Equal((new DateTime(2026, 11, 1), new DateTime(2026, 12, 1)), finder.Range("lastmonth")); Assert.Equal((DateTime.MinValue, new DateTime(2025, 12, 24)), finder.Range("old"));
         _clock.Local = new(2026, 12, 27); Assert.Equal(new DateTime(2026, 12, 21), finder.Range("week").From);               // domingo ainda é da mesma semana
     }
 

@@ -84,6 +84,11 @@ public sealed class SumsTests
     [Fact] public void SuspectsALostThousandInsideAStep() => Assert.Contains("tamanhos muito diferentes", Sums.Doubt(Sum(("gasto", "150 + 120"), ("falta", "400000 - gasto"))));
 
     private static string Sum(params (string Name, string Expression)[] steps) => $$"""{"tool":"sums","asked":"x","facts":[],"relation":"x","sums":[{{string.Join(",", steps.Select(s => $$"""{"name":"{{s.Name}}","what":"{{s.Name}}","expression":"{{s.Expression}}"}"""))}}]}""";
+    [Theory] [InlineData("4 + 13", true)] [InlineData("4 + maior", true)] [InlineData("maior + 2", false)] [InlineData("maior", false)]
+    public void APartIsAddedOnlyOnce(string total, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Sum(("design", "4"), ("codigo", "4 + 9"), ("maior", "max(13; 11)"), ("total", total))).Contains("entra duas vezes", StringComparison.Ordinal));
+    [Fact] public void InterestKeepsItsStart() => Assert.DoesNotContain("duas vezes", Sums.Doubt(Sum(("juros", "10000 * 1.12 - 10000"), ("imposto", "juros * 0.15"), ("fica", "10000 + juros - imposto"))));
+    [Theory] [InlineData("hora extra vale pelo menos 50% a mais, o dobro", "20 * 2", true)] [InlineData("hora extra vale 50% a mais", "20 * 1.5", false)] [InlineData("hora extra vale 50 por cento a mais", "20 + 20 * 0.5", false)] [InlineData("no domingo é 100% a mais", "20 * 2", false)]
+    public void TheRuleItSaidIsTheRuleItUses(string rule, string hour, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Sum(("hora", hour), ("total", "10 * hora")).Replace("\"relation\":\"x\"", $"\"relation\":\"{rule}\"", StringComparison.Ordinal)).Contains("nenhum passo usa isso", StringComparison.Ordinal));
     [Fact]
     public void PointsAtWhatDoesNotFit()
     {
