@@ -358,7 +358,15 @@ Pedidos de análise passam por uma segunda leitura, com raciocínio. No teste de
 | Branch apagada: falou do histórico sem dar o comando | A ficha traz `git reflog` e `git branch` |
 | "Domingo sem folga" pedia uma margem de folga, e 360 virou 540 | "Sem folga" não é margem |
 
-Dois avisos mandavam refazer contas certas (minutos lidos como horas e notas de um acorde): saíram. O rascunho da conta também ficou mais curto, para a resposta vir antes. **Estas mudanças ainda não foram medidas com o cérebro.**
+Dois avisos mandavam refazer contas certas (minutos lidos como horas e notas de um acorde): saíram. **Rascunho "curto" recusado.** Pedir a conta em estilo de telegrama, com limites menores por linha, foi medido nas 24 perguntas de conta e saiu:
+
+| | Antes | "Curto" |
+|---|---|---|
+| Letras por rascunho (16 perguntas iguais) | 523 | 517 |
+| Contas refeitas por aviso (as mesmas 16) | 2 | 6 |
+| Certas na leitura | 16 de 18 (a rodada parou no limite de tempo) | 20 de 24 |
+
+Ela não escreveu menos e passou a fazer pedaços de cabeça. Voltou ao texto anterior. Dos erros e das refeitas saíram: "uma pessoa em cada mil" e "dois anos" a uma taxa mensal vão com a contagem pronta; a rede diz quantos aparelhos sobram sem o roteador; a ficha de chances diz quantas cartas há de cada valor; "três pontos" não é número esquecido, e um comentário depois da conta não manda refazer. **Estas mudanças ainda não foram medidas com o cérebro.**
 
 ## Limites
 

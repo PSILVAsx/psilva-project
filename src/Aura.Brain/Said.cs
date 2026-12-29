@@ -72,7 +72,7 @@ internal static partial class Said
     {
         if (!Network().IsMatch(text)) yield break;
         var all = Prefix().Matches(text).Select(m => int.TryParse(m.Groups[1].Value, out var d) ? d : (int)Numbers(m.Groups[1].Value).Select(n => n.Value).FirstOrDefault()).Where(n => n is >= 8 and <= 30).Distinct().ToArray();
-        foreach (var n in all) yield return $"uma rede /{n} tem {32 - n} bits livres = {1L << (32 - n)} endereços, dos quais {(1L << (32 - n)) - 2} servem para aparelhos, contando o roteador, que ocupa 1 deles";
+        foreach (var n in all) yield return $"uma rede /{n} tem {32 - n} bits livres = {1L << (32 - n)} endereços, dos quais {(1L << (32 - n)) - 2} servem para aparelhos, contando o roteador, que ocupa 1 deles (sem ele, {(1L << (32 - n)) - 3})";
         if (all.Length == 2) yield return $"dentro de uma /{all.Min()} cabem {1L << (all.Max() - all.Min())} redes /{all.Max()}";
     }
     [GeneratedRegex(@"\b(?:redes?|sub-?redes?|endereços?|ip|roteador|máscara|hosts?|prefixo|cidr)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Network();
@@ -96,13 +96,30 @@ internal static partial class Said
     [GeneratedRegex(@"\b(?:dois|2) dados\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex TwoDice();
     [GeneratedRegex(@"\bsom\p{L}+ (?:(?:dar|ser|igual a|de|em) )?(\d+|\p{L}+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Score();
 
+    /// <summary>"Uma pessoa em cada mil" virou mil doentes, e a chance deu 95%. Quantos têm e quantos não têm vai pronto; a conta ela monta.</summary>
+    private static IEnumerable<string> OneIn(string text)
+    {
+        if (Every().Match(text) is not { Success: true } m || Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault() is not (> 0 and var some) || Numbers(m.Groups[2].Value + " por").Select(n => n.Value).FirstOrDefault() is not (> 1 and var all) || some >= all) yield break;
+        yield return $"{m.Value} = de {all:0}, {some:0} sim e {all - some:0} não";
+    }
+    [GeneratedRegex(@"\b(\p{L}+)(?: \p{L}+)? (?:em|a|de) cada ((?:cem|cento|duzent[oa]s|quinhent[oa]s|mil|dez|vinte|trinta|quarenta|cinquenta)(?: mil)?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Every();
+
+    /// <summary>Taxa ao mês e prazo em anos: os meses vão contados, senão o primeiro passo se perde no caminho.</summary>
+    private static IEnumerable<string> Years(string text)
+    {
+        if (!Monthly().IsMatch(text) || Yearly().Match(text) is not { Success: true } m || Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault() is not (> 0 and < 60 and var years)) yield break;
+        yield return $"{m.Value} = {years * 12:0} meses";
+    }
+    [GeneratedRegex(@"\b(?:ao|por|no|todo) mês\b|\bmensa(?:l|is)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Monthly();
+    [GeneratedRegex(@"\b(\p{L}+(?: e (?:um|dois|três|quatro|cinco|seis|sete|oito|nove))?) anos?\b(?! e mei)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Yearly();
+
     /// <returns>Lembrete para juntar ao pedido, ou vazio.</returns>
     public static string Reminder(string text)
     {
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
         var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
-        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Ahead(text), .. Dice(text)];
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Ahead(text), .. Dice(text), .. OneIn(text), .. Years(text)];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
 

@@ -16,11 +16,11 @@ internal static partial class Sums
     private const int Most = 8;
     public const string Ask = """
 
-        [Não responda ainda. Primeiro monte a conta deste pedido. Escreva em estilo de telegrama, sem artigos nem repetição: ninguém lê isto, e cada palavra atrasa a resposta:
+        [Não responda ainda. Primeiro monte a conta deste pedido:
         - "asked": o que exatamente a pessoa quer saber, e em que unidade a resposta serve para ela;
-        - "facts": cada número do pedido, em pares: ["o número com a unidade","o que ele é nesta história, em até 6 palavras: quem gastou, o que já ficou pronto, de quando é, o que falta, o que só começa depois de quê"]. Se um "mil" ou um "por cento" foi dito uma vez e vale para dois números, complete. Inclua o que o pedido manda tirar ou juntar, mesmo sem número;
-        - "relation": em até 25 palavras, a regra ou fórmula que vale nesse caso, com tudo o que o pedido manda tirar ou somar e o que a lei ou a ficha acrescenta. Desconfie da primeira ideia. Não diga o resultado: você ainda não o tem;
-        - "sums": os passos da conta, na ordem, cada um assim: ["nome","o que o passo descobre, com a unidade, em até 6 palavras","expressão"]. Na expressão, só números, ponto decimal, + - * / ^, sqrt(x), ceil(x) para arredondar para cima, ceil(x; 10; 16; 20) para o primeiro valor da lista que não é menor que x, min(x; y), max(x; y) e parênteses. O nome é curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão. Se o desconhecido aparece dos dois lados, um passo só com a igualdade inteira, como 5 * x + 12 = 2 * x + 30, que sai resolvida.
+        - "facts": cada número do pedido, em pares: ["o número com a unidade","o que ele é nesta história: quem gastou, o que já ficou pronto, de quando é, o que falta, o que só começa depois de quê"]. Se um "mil" ou um "por cento" foi dito uma vez e vale para dois números, complete. Inclua o que o pedido manda tirar ou juntar, mesmo sem número;
+        - "relation": em poucas palavras, o que foi pedido e a regra ou fórmula que vale nesse caso, com tudo o que o pedido manda tirar ou somar e o que a lei ou a ficha acrescenta. Desconfie da primeira ideia. Não diga o resultado: você ainda não o tem;
+        - "sums": os passos da conta, na ordem, cada um assim: ["nome","o que o passo descobre, com a unidade","expressão"]. Na expressão, só números, ponto decimal, + - * / ^, sqrt(x), ceil(x) para arredondar para cima, ceil(x; 10; 16; 20) para o primeiro valor da lista que não é menor que x, min(x; y), max(x; y) e parênteses. O nome é curto, só com letras e sem acento. Para usar um passo anterior, escreva o nome dele na expressão. Se o desconhecido aparece dos dois lados, um passo só com a igualdade inteira, como 5 * x + 12 = 2 * x + 30, que sai resolvida.
         Não gaste passo para repetir um número do pedido: use-o direto. O último passo dá exatamente o que está em "asked", já somado, descontado e convertido: confira que nenhum pedaço ficou de fora e que as unidades combinam (giga são mil mega; um byte são 8 bits; uma hora são 3600 segundos); hora do relógio se conta em minutos desde a meia-noite; hora ou demora, pare nos minutos, porque as horas saem prontas deles; o que se compra ou se conta inteiro usa ceil.
         Por cento é dividir por 100: 5% é 0.05. Desconto, aumento e variação em por cento se medem sobre o valor de antes. Taxa e tempo na mesma unidade. Produção = quantos trabalham x o que um só faz por unidade de tempo x tempo. O que corre ao mesmo tempo dura o tempo do mais demorado; o que corre em sequência se soma: some primeiro cada caminho inteiro e só então pegue o maior.
         Não calcule de cabeça: escreva a expressão e ela será resolvida exatamente. Se o pedido é um conselho, uma escolha ou uma explicação, sem conta que ajude, deixe "sums" vazio.]
@@ -30,7 +30,7 @@ internal static partial class Sums
     private static JsonObject Row(params int[] letters) => new() { ["type"] = "array", ["prefixItems"] = new JsonArray([.. letters.Select(n => (JsonNode)new JsonObject { ["type"] = "string", ["plain"] = true, ["maxLength"] = n })]) };
 
     // Com 16 letras o nome era cortado no meio ("nenhum_seis_quat") e as linhas seguintes saíam sem descrição e sem conta.
-    private static JsonObject StepRow() { var row = Row(32, 60, 120); row["prefixItems"]![0]!["word"] = true; return row; }
+    private static JsonObject StepRow() { var row = Row(32, 80, 120); row["prefixItems"]![0]!["word"] = true; return row; }
 
     /// <summary>Devolve os nomes às linhas curtas que o cérebro escreveu.</summary>
     internal static string Named(string text)
@@ -54,8 +54,8 @@ internal static partial class Sums
         ["type"] = "object", ["additionalProperties"] = false, ["required"] = new JsonArray("tool", "asked", "facts", "relation", "sums"),
         ["properties"] = new JsonObject
         {
-            ["tool"] = new JsonObject { ["const"] = "sums" }, ["asked"] = new JsonObject { ["type"] = "string", ["maxLength"] = 100 },
-            ["facts"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["maxItems"] = Most, ["items"] = Row(24, 60) }, ["relation"] = new JsonObject { ["type"] = "string", ["maxLength"] = 260 },
+            ["tool"] = new JsonObject { ["const"] = "sums" }, ["asked"] = new JsonObject { ["type"] = "string", ["maxLength"] = 160 },
+            ["facts"] = new JsonObject { ["type"] = "array", ["minItems"] = 1, ["maxItems"] = Most, ["items"] = Row(24, 80) }, ["relation"] = new JsonObject { ["type"] = "string", ["maxLength"] = 400 },
             ["sums"] = new JsonObject
             {
                 ["type"] = "array", ["maxItems"] = Most,
@@ -95,7 +95,8 @@ internal static partial class Sums
             if (Total(root, steps) is { } summed) wrong.Add($"{summed} já é a soma dos outros valores: somá-lo junto conta tudo duas vezes");
             if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
             // "Cinco por cento de falso positivo" não entrou nem na lista de dados, e a chance deu 1.
-            if (steps.Count > 0 && Said.Numbers(said).Where(n => n.Value > 2 && !Figures(Told(root)).Contains(n.Value) && !Figures(Told(root)).Contains(n.Value * 1000) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100 || v == n.Value * 1000)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
+            var others = Said.Numbers(said).Count - 1;
+            if (steps.Count > 0 && Said.Numbers(said).Where(n => n.Value > 2 && !(n.Value == others && new Regex($@"\b{Regex.Escape(n.Words)} (?:pontos|valores|números|notas|parcelas|partes|itens|coisas)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).IsMatch(said)) && !Figures(Told(root)).Contains(n.Value) && !Figures(Told(root)).Contains(n.Value * 1000) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100 || v == n.Value * 1000)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
             if (Raw(root, steps) is { } raw) wrong.Insert(0, $"{raw} é uma taxa em por cento e entrou na conta inteira: {raw}% é {raw} / 100");
             // "Era para entregar cinquenta mil, entreguei sessenta": sem ninguém dizer o orçamento, ela supôs cem mil e previu o custo final.
             if (Said.Numbers(said).Count > 0 && Earned().IsMatch(Told(root)) && steps.Select((s, i) => (s, i)).SelectMany(p => Number().Matches(p.s.Expression).Select(m => (p.i, N: decimal.Parse(m.Value, CultureInfo.InvariantCulture)))).FirstOrDefault(p => p.N >= 1000 && !handed.Contains(p.N) && !handed.Contains(p.N / 1000) && !Figures(said).Contains(p.N) && !steps.Take(p.i).Any(o => o.Value == p.N)) is { N: > 0 } made)
@@ -321,6 +322,7 @@ internal static partial class Sums
     [GeneratedRegex(@"(?<![\d.,])(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?: (mil|milhão|milhões)\b)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Written();
     [GeneratedRegex(@"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$", RegexOptions.CultureInvariant)] private static partial Regex Thousands();
     private readonly record struct Step(string Name, string What, string Expression, decimal Value);
+    [GeneratedRegex(@"\b(?:significa|quer dizer|indica|portanto|ou seja)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Prose();
     private static List<Step> Steps(JsonElement root, List<string>? failed = null, List<string>? checks = null)
     {
         var results = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase); var steps = new List<Step>(); var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var copies = new List<(string Head, string Real)>(); HashSet<decimal>? given = null;
@@ -334,6 +336,8 @@ internal static partial class Sums
             expression = Spoken(expression, results.Keys);
             // "9 + 3", "12 - 12" e, por último, "dó": é só o nome do resultado, que já sai pronto. Avisar que "não pôde ser calculado" trocou uma conta certa por uma errada.
             if (steps.Count > 0 && Notes().IsMatch(expression)) continue;
+            // "0.8 significa que para cada real gasto..." depois da conta feita é comentário, e refazer tudo por ele só atrasava.
+            if (steps.Count > 0 && Operator().IsMatch(steps[^1].Expression) && Prose().IsMatch(expression)) continue;
             // "n tal que 2^(32-n) - 2 >= 30": a frase é só o jeito de dizer qual letra procurar.
             expression = Such().Replace(expression, "");
             // "ceil(254,10 / 6)" para dividir a conta do restaurante: dinheiro tem centavos, e não se arredonda para cima.
