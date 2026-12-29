@@ -30,7 +30,10 @@ internal static partial class Able
     /// "Vale a pena assinar um contrato sem multa?" fala de contratos em geral, e não de um arquivo dela. Sem isto, bastava a palavra para a Aura
     /// sair procurando arquivo. É dela quando vem com "o", "meu", "aquele", ou quando pede para achar, abrir ou ler.
     /// </summary>
-    internal static bool General(string said) => LocalMind.HowTo(said) || File().IsMatch(said) && !Hers().IsMatch(said) && !Copied().IsMatch(said) && !Screen().IsMatch(said);
+    internal static bool General(string said) => LocalMind.HowTo(said) || Within().IsMatch(said) || File().IsMatch(said) && !Hers().IsMatch(said) && !Copied().IsMatch(said) && !Screen().IsMatch(said);
+
+    /// <summary>"No Excel quero que a célula fique vermelha": pede como se faz no programa, e não a leitura de uma planilha dela.</summary>
+    [GeneratedRegex(@"^(?:aura,? )?n[oa] (?:excel|word|power ?point|google \p{L}+|planilhas? google) (?:eu )?(?:quero|queria|preciso|como)\b(?!.*\b(?:minha|meu|ness[ea]|dess[ea]|naquel[ea]|copiei|tela)\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Within();
 
     /// <returns>Texto para juntar ao pedido, ou vazio.</returns>
     internal static string For(string said, IReadOnlyCollection<ToolDefinition> usable)

@@ -7,7 +7,7 @@ tambem: controle de versao, github, gitlab, conflito de merge, versionar
 - Primeira pergunta: já foi enviado (push)? Se não foi, dá para reescrever à vontade; se foi e outros usam, use git revert com o código do commit: ele desfaz com um commit novo e não mexe no histórico de ninguém. O que estraga o trabalho dos outros é git reset com push forçado.
 - Levar commit para outra branch: vá até a certa (git switch), copie com git cherry-pick e o código dele, volte à errada e tire com git reset --hard HEAD~1. Antes do --hard, confira com git status que não há trabalho sem commit, pois ele apaga.
 - Mudança ainda sem commit, na branch errada: não há commit para copiar. git switch com o nome da certa leva as mudanças junto; se ele recusar, git stash, troque e git stash pop. Aqui nunca reset --hard: perderia tudo.
-- Só a mensagem do último commit está errada, sem ter enviado: git commit --amend -m "mensagem certa".
+- Só a mensagem do último commit está errada: git commit --amend -m "mensagem certa". Já enviado e ninguém baixou: depois, git push --force-with-lease. Se alguém baixou, deixe.
 - Juntar os últimos commits em um só, sem ter enviado: git reset --soft HEAD~3 (o número é quantos são) e depois um git commit novo. No git rebase -i, a primeira linha fica pick e as outras viram squash; apagar a linha apaga o commit.
 - Desfazer mantendo as mudanças: git reset --soft HEAD~1. Guardar mudanças de lado: git stash.
 - Perdeu um commit ou apagou a branch: ele continua guardado por semanas. git reflog mostra o código do commit, e git branch nome código recria a branch. Dê os dois comandos.

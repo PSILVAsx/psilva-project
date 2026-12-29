@@ -95,8 +95,8 @@ internal static partial class Sums
             if (Total(root, steps) is { } summed) wrong.Add($"{summed} já é a soma dos outros valores: somá-lo junto conta tudo duas vezes");
             if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
             // "Cinco por cento de falso positivo" não entrou nem na lista de dados, e a chance deu 1.
-            var others = Said.Numbers(said).Count - 1;
-            if (steps.Count > 0 && Said.Numbers(said).Where(n => n.Value > 2 && !(n.Value == others && new Regex($@"\b{Regex.Escape(n.Words)} (?:pontos|valores|números|notas|parcelas|partes|itens|coisas)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).IsMatch(said)) && !Figures(Told(root)).Contains(n.Value) && !Figures(Told(root)).Contains(n.Value * 1000) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100 || v == n.Value * 1000)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
+            var others = Said.Loose(said).Count - 1;
+            if (steps.Count > 0 && Said.Loose(said).Where(n => n.Value > 2 && !(n.Value == others && new Regex($@"\b{Regex.Escape(n.Words)} (?:pontos|valores|números|notas|parcelas|partes|itens|coisas)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).IsMatch(said)) && !Figures(Told(root)).Contains(n.Value) && !Figures(Told(root)).Contains(n.Value * 1000) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100 || v == n.Value * 1000)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
             if (Raw(root, steps) is { } raw) wrong.Insert(0, $"{raw} é uma taxa em por cento e entrou na conta inteira: {raw}% é {raw} / 100");
             // "Era para entregar cinquenta mil, entreguei sessenta": sem ninguém dizer o orçamento, ela supôs cem mil e previu o custo final.
             if (Said.Numbers(said).Count > 0 && Earned().IsMatch(Told(root)) && steps.Select((s, i) => (s, i)).SelectMany(p => Number().Matches(p.s.Expression).Select(m => (p.i, N: decimal.Parse(m.Value, CultureInfo.InvariantCulture)))).FirstOrDefault(p => p.N >= 1000 && !handed.Contains(p.N) && !handed.Contains(p.N / 1000) && !Figures(said).Contains(p.N) && !steps.Take(p.i).Any(o => o.Value == p.N)) is { N: > 0 } made)
@@ -300,6 +300,7 @@ internal static partial class Sums
     {
         if (solved.Contains(Missing, StringComparison.Ordinal) || Final(solved) is not { Length: > 0 } final) return false;
         // Numa nota musical, o que conta é o nome dela.
+        if (Chord().IsMatch(solved) && Heard().Matches(solved).Count > 1) { static string Full(string s) => s.Replace("#", " sustenido", StringComparison.Ordinal); var chord = Named().Matches(Full(solved)).Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase); return Named().Matches(Full(speech)).Any(m => !chord.Contains(m.Value)); }
         if (final.IndexOf("(nota: ", StringComparison.Ordinal) is > 0 and var at) return speech.Length > 0 && Named().Matches(speech.Replace("#", " sustenido", StringComparison.Ordinal)) is { Count: > 0 } notes && final[(at + 7)..].TrimEnd(')').Split(" ou ") is var right_ && !notes.Any(n => right_.Any(r => r.Replace("#", " sustenido", StringComparison.Ordinal).Equals(n.Value, StringComparison.OrdinalIgnoreCase)));
         var said = Figures(speech); if (said.Count == 0) return false;
         if (final.IndexOf("(no relógio, ", StringComparison.Ordinal) is >= 0 and var clock) final = final[clock..];
@@ -391,6 +392,8 @@ internal static partial class Sums
             // "1 + taxa ^ meses" eleva só a taxa, e dois mil reais "rendiam" zero. Em juros essa conta nunca quer dizer isso: o parêntese abraça a soma.
             var unknown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             if (Growth().IsMatch(Told(root))) expression = Loose().Replace(expression, m => Reckon(m.Groups[1].Value) is > 0 and < 1 ? $"(1 + {m.Groups[1].Value}) ^" : m.Value);
+            // "0.009 ^ 12 - 1": elevou só a taxa, e o fundo rendia menos cem por cento.
+            if (Growth().IsMatch(Told(root))) expression = Shrunk().Replace(expression, m => Reckon(m.Groups["rate"].Value) is > 0 and < 0.2m ? $"(1 + {m.Groups["rate"].Value}) ^ {m.Groups["time"].Value} - 1" : m.Value);
             unknown.Clear(); var limit = Bound().Match(expression); var sides = limit.Success ? [expression[..limit.Index], expression[(limit.Index + limit.Length)..]] : expression.Split('='); var value = Reckon(sides[0]);
             if (limit.Success && value is { } one && Reckon(sides[1]) is { } other)
             {
@@ -467,6 +470,7 @@ internal static partial class Sums
     [GeneratedRegex(@"^ *\p{L}\w* +(?:tal que|onde|such that|where) +", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Such();
     [GeneratedRegex(@"\b(?:juros|taxa|rend\p{L}+|cresc\p{L}+|interest|rate)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Growth();
     [GeneratedRegex(@"(?<![\w.])1 *\+ *([\p{L}_]\w*|\d+(?:\.\d+)? */ *100|\d+(?:\.\d+)?|\([^()]*\)) *\^", RegexOptions.CultureInvariant)] private static partial Regex Loose();
+    [GeneratedRegex(@"(?<![\w.] *|[-+*/^] *)(?<open>\()?(?<rate>[\p{L}_]\w*|\d+(?:\.\d+)?) *\^ *(?<time>[\p{L}_]\w*|\d+)(?(open)\)) *- *1(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Shrunk();
     [GeneratedRegex(@"(?<![\p{L}\d_])\p{L}+(?: \p{L}+)*(?![\p{L}\d_(])", RegexOptions.CultureInvariant)] private static partial Regex Phrase();
     [GeneratedRegex(@"(?<![\d.])(\d) e (\d{2})(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Decimals();
     [GeneratedRegex(@"\^ *$", RegexOptions.CultureInvariant)] private static partial Regex Raised();
@@ -498,7 +502,7 @@ internal static partial class Sums
             if (failed.Count > 0) lines.Append(Missing);
             // "Adiantado ou atrasado em 10000": o número sozinho não diz para que lado, e a regra que ele mesmo escreveu diz.
             if (Either().IsMatch(asked) && root.TryGetProperty("relation", out var rule) && LocalMind.Clean(rule.GetString()) is { Length: > 0 } relation) lines.Append($"Regra usada: {relation}\n");
-            if (failed.Count == 0 && steps.Count > 1) lines.Append($"O que foi pedido é o último resultado{(asked.Length > 0 ? $" ({asked})" : "")}; os outros são o caminho até ele.\n");
+            if (failed.Count == 0 && steps.Count > 1) lines.Append($"{(Chord().IsMatch(asked) && Heard().Matches(lines.ToString()).Count > 1 ? $"O que foi pedido são todas as notas acima ({asked}): diga o nome de cada uma, sem repetir e sem número" : $"O que foi pedido é o último resultado{(asked.Length > 0 ? $" ({asked})" : "")}; os outros são o caminho até ele")}.\n");
             return $"\n[Contas resolvidas pela calculadora, exatas:\n{lines}Copie estes resultados, sem refazer nenhuma conta de cabeça; arredonde só na fala e escreva os números em algarismos, nunca por extenso. Responda só o que foi pedido, sem juntar outro total que ninguém pediu. Se algum deles contradiz o enunciado, ou se na vida real a conta sozinha engana, diga o que vale. Comece pela resposta ao que foi pedido, com o número e a unidade.]";
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
@@ -531,6 +535,9 @@ internal static partial class Sums
     [GeneratedRegex(@"\btempo\b|\bdemora\b|\bduração\b|\bquant[oa]s (?:horas|minutos|segundos)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Long();
     /// <summary>A nota vai com o nome pronto: contando de cabeça, "sol na terceira casa" já virou si menor.</summary>
     private static string Note(string what, Step s) => s.Value is >= 0 and < 60 && s.Value == Math.Floor(s.Value) && Tone().IsMatch(what) && (!Interval().IsMatch(s.What) || Tuned().IsMatch(s.What)) ? $" (nota: {Tones[(int)s.Value % 12]})" : "";
+    /// <summary>"As notas do acorde" são três respostas, e não a última: "sol, si e ré" era recusada na palavra "sol", e a fala saía "², ⁵ e ⁷".</summary>
+    [GeneratedRegex(@"\bnotas\b[^\n]*\b(?:acorde|escala)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Chord();
+    [GeneratedRegex(@"\(nota: ", RegexOptions.CultureInvariant)] private static partial Regex Heard();
     private static readonly string[] Tones = ["dó", "dó# ou ré bemol", "ré", "ré# ou mi bemol", "mi", "fá", "fá# ou sol bemol", "sol", "sol# ou lá bemol", "lá", "lá# ou si bemol", "si"];
     [GeneratedRegex(@"\b(?:acordes?|capotraste|tônica|semito(?:m|ns)|escala (?:maior|menor|de)|notas? (?:musica(?:l|is)|do acorde|da escala)|que tom)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tone();
     [GeneratedRegex(@"\b(?:semitons|intervalo|casas?|quant[oa]s?|segundos|batidas|bpm)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Interval();

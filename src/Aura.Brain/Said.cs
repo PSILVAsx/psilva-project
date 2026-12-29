@@ -32,6 +32,8 @@ internal static partial class Said
                 var at = i + 1; var zeros = ""; while (at < words.Count && words[at].Value.Equals("zero", StringComparison.OrdinalIgnoreCase)) { zeros += "0"; at++; }
                 var from = at; var rest = Whole(words, ref at); if (rest is not null || zeros.Length > 0) { i = rest is null ? from : at; n += decimal.Parse("0." + zeros + (rest?.ToString(CultureInfo.InvariantCulture) ?? ""), CultureInfo.InvariantCulture); }
             }
+            // "Quatro metros por três e meio": lido como 3, o aviso dizia que o três tinha ficado de fora.
+            if (i + 1 < words.Count && n is > 0 and < 100 && n == Math.Floor(n) && words[i].Value.Equals("e", StringComparison.OrdinalIgnoreCase) && words[i + 1].Value.ToLowerInvariant() is "meio" or "meia" && !(i + 2 < words.Count && words[i + 2].Value.ToLowerInvariant() is "dia" or "noite" or "dúzia")) { n += 0.5m; i += 2; }
             // "Dois reais e oitenta" é 2,80, e não dois números. "Dois reais e trinta pessoas" continua sendo dois.
             if (i + 2 < words.Count && Coin(words[i].Value) && words[i + 1].Value.Equals("e", StringComparison.OrdinalIgnoreCase))
             {
@@ -138,7 +140,6 @@ internal static partial class Said
     {
         if (Hands().Match(text) is not { Success: true } m || Of(m.Groups[1].Value) is not (> 0 and var many) || Of(m.Groups[3].Value) is not (> 0 and var time) || Of(m.Groups[5].Value) is not (> 0 and var now) || now == many) yield break;
         var unit = m.Groups[4].Value.ToLowerInvariant(); yield return $"o serviço inteiro = {many:0} x {time:0.##} = {many * time:0.##} {unit} de trabalho de um só; com {now:0} trabalhando, divida esse total por {now:0}";
-        static decimal Of(string word) => decimal.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : Numbers(word + " por").Select(v => v.Value).FirstOrDefault();
     }
     [GeneratedRegex(@"\b(\d+|\p{L}+) (pintor|pedreiro|operári|funcionári|trabalhador|pesso|máquin|impressor|torneir|costureir|cozinheir|desenvolvedor|programador|eletricist|jardineir|homen|mulher)\p{L}* [^.;]*?\b(?:em|levam?|demoram?|gastam?) (\d+|\p{L}+) (dias|horas|minutos|semanas|meses)\b[^.;]*?\b(?:com|e|se (?:forem|fossem|tiver)) (\d+|\p{L}+)(?: \2| (?:deles|delas|leva|levam|demora|demoram)\b|\?|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Hands();
 
@@ -159,13 +160,47 @@ internal static partial class Said
     [GeneratedRegex(@"\b(?:ao|por|no|todo) mês\b|\bmensa(?:l|is)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Monthly();
     [GeneratedRegex(@"\b(\p{L}+(?: e (?:um|dois|três|quatro|cinco|seis|sete|oito|nove))?) anos?\b(?! e mei)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Yearly();
 
+    /// <summary>Os números soltos: "uma hora e trinta e cinco" é uma demora de 95 minutos, e o "trinta e cinco" sozinho não falta em conta nenhuma.</summary>
+    public static IReadOnlyList<(string Words, decimal Value)> Loose(string text)
+    {
+        foreach (var (words, _) in Clocks(text)) text = text.Replace(words, ",", StringComparison.Ordinal);
+        foreach (var span in Spans().Matches(text).Where(m => Span(m) > 0).Select(m => m.Value).Distinct().ToArray()) text = text.Replace(span, ",", StringComparison.Ordinal);
+        return Numbers(text);
+    }
+
+    /// <summary>"Três horas por dia" em trinta dias saiu "3 * 24 * 30", e o aquecedor gastou 4.320 em vez de 180.</summary>
+    private static IEnumerable<string> Daily(string text)
+    {
+        if (PerDay().Match(text) is not { Success: true } m || Of(m.Groups[1].Value) is not (> 0 and <= 24 and var hours) || Days().Matches(text).Select(d => Of(d.Groups[1].Value)).FirstOrDefault(d => d > 1) is not (> 1 and var days)) yield break;
+        yield return $"{m.Value} em {days:0} dias = {(hours * days).ToString("0.##", CultureInfo.InvariantCulture)} horas ao todo, já contadas: não multiplique por 24";
+    }
+    [GeneratedRegex(@"\b(\d+|\p{L}+) horas? (?:por|ao|cada|todo) dia\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex PerDay();
+    [GeneratedRegex(@"\b(\d+|\p{L}+(?: e \p{L}+)?) dias\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Days();
+    private static decimal Of(string word) => decimal.TryParse(word, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : Numbers(word + " por").Select(v => v.Value).FirstOrDefault();
+
+    /// <summary>Achou cinco sprints e falou "cinco semanas": quanto dura cada uma ficou nos dados, sem entrar na conta.</summary>
+    private static IEnumerable<string> Cadence(string text)
+    {
+        if (Sprint().Match(text) is not { Success: true } m || Of(m.Groups[1].Value) is not (> 1 and < 9 and var weeks)) yield break;
+        yield return $"cada sprint dura {weeks:0} semanas: prazo em semanas = sprints inteiras x {weeks:0}";
+    }
+    [GeneratedRegex(@"\bsprints?(?: \p{L}+){0,2}? (\d+|\p{L}+) semanas\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Sprint();
+
+    /// <summary>"Ganho cinco mil, gasto três mil e oitocentos": a sobra virou doze vezes ela mesma antes de dividir a meta.</summary>
+    private static IEnumerable<string> Left(string text)
+    {
+        if (Budget().Match(text) is not { Success: true } m || Numbers(m.Groups[1].Value).Select(n => n.Value).ToArray() is not [var earned] || Numbers(m.Groups[2].Value).Select(n => n.Value).ToArray() is not [var spent, ..] || earned <= spent || spent < 100) yield break;
+        yield return $"o que sobra por mês = {earned:0.##} - {spent:0.##} = {earned - spent:0.##}";
+    }
+    [GeneratedRegex(@"\b(?:ganho|recebo|tiro)\b([^.;]*?)\b(?:gasto|pago)\b([^,.;]*)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Budget();
+
     /// <returns>Lembrete para juntar ao pedido, ou vazio.</returns>
     public static string Reminder(string text)
     {
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
         var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
-        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Trip(text), .. Ahead(text), .. Dice(text), .. OneIn(text), .. Drawn(text), .. Crew(text), .. Years(text)];
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Trip(text), .. Ahead(text), .. Dice(text), .. OneIn(text), .. Drawn(text), .. Crew(text), .. Years(text), .. Daily(text), .. Cadence(text), .. Left(text)];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
 
@@ -222,7 +257,7 @@ internal static partial class Said
         var words = Word().Matches(text); var all = new List<(string, int)>();
         for (var i = 0; i < words.Count; i++)
         {
-            if (words[i].Value.ToLowerInvariant() is not ("às" or "as" or "à" or "das" or "da" or "ao" or "até" or "acabou" or "terminou" or "começou" or "saí" or "cheguei")) continue;
+            if (words[i].Value.ToLowerInvariant() is not ("às" or "as" or "à" or "das" or "da" or "ao" or "até" or "acabou" or "terminou" or "começou" or "saí" or "cheguei" or "são" or "é")) continue;
             var start = i + 1; var at = start; decimal? hour = null; if (at < words.Count && words[at].Value.Equals("as", StringComparison.OrdinalIgnoreCase) || at < words.Count && words[at].Value.Equals("às", StringComparison.OrdinalIgnoreCase)) at = ++start;
             if (at + 1 < words.Count && words[at].Value.Equals("meia", StringComparison.OrdinalIgnoreCase) && words[at + 1].Value.Equals("noite", StringComparison.OrdinalIgnoreCase)) { hour = 0; at += 2; }
             else if (at < words.Count && words[at].Value.ToLowerInvariant() is "meio" && at + 1 < words.Count && words[at + 1].Value.Equals("dia", StringComparison.OrdinalIgnoreCase)) { hour = 12; at += 2; }
@@ -239,6 +274,8 @@ internal static partial class Said
             var part = at + 1 < words.Count && words[at].Value.ToLowerInvariant() is "da" or "de" ? words[at + 1].Value.ToLowerInvariant() : "";
             // Sem os minutos nem a parte do dia, "às seis" pode ser hora ou não: só vale se a palavra da frente for mesmo de hora.
             if (part is not ("manhã" or "tarde" or "noite" or "madrugada")) { part = ""; if (!told && (h is not (0 or 12) && words[i].Value.ToLowerInvariant() is not "às" || words[i].Length > 3)) continue; if (words[i].Value.ToLowerInvariant() is "da" or "ao" && !told && h is not (0 or 12)) continue; } else at += 2;
+            // "São dez da noite aqui" é hora; "são doze pessoas" não é.
+            if (words[i].Value.ToLowerInvariant() is "são" or "é" && part.Length == 0 && !words[start].Value.StartsWith("mei", StringComparison.OrdinalIgnoreCase) && !words[at - 1].Value.Equals("meia", StringComparison.OrdinalIgnoreCase)) continue;
             var clock = (int)h; if (part is "tarde" or "noite" && clock is > 0 and < 12) clock += 12; if (part is "noite" or "madrugada" && clock == 12) clock = 0;
             all.Add((text[words[start].Index..(words[at - 1].Index + words[at - 1].Length)], clock * 60 + minutes)); i = at - 1;
         }

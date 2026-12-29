@@ -295,4 +295,24 @@ public sealed class SumsTests
     [Fact] public void ASumWrittenInWordsIsDone() => Assert.Equal("", Sums.Doubt(Labelled("quanto vou gastar", ("idc", "índice de custo", "cem mil dividido por noventa mil"), ("final", "custo final", "trezentos mil multiplicado por idc"))));
     [Fact] public void ACommaIsADecimalPoint() => Assert.Equal("", Sums.Doubt("""{"tool":"sums","asked":"quantas placas","facts":[{"number":"4 metros","means":"largura"},{"number":"3,5 metros","means":"comprimento"},{"number":"50 centímetros","means":"lado"}],"relation":"área sobre área","sums":[{"name":"area_piso","what":"área do piso","expression":"4 * 3,5"},{"name":"area_placa","what":"área da placa","expression":"0,5 * 0,5"},{"name":"placas","what":"quantas placas","expression":"ceil(area_piso / area_placa)"}]}"""));
     [Fact] public void TheThirdOfAChordIsNotForgotten() => Assert.Equal("", Sums.Doubt(Labelled("notas do acorde", ("base", "nota ré", "2"), ("terca", "terça menor somada à base", "2 + 3"), ("quinta", "quinta justa somada à base", "2 + 7")), "quais são as notas do acorde de ré menor"));
+    [Theory, InlineData("um aquecedor ligado três horas por dia gasta quanto em trinta dias", "em 30 dias = 90 horas"), InlineData("o time faz quinze por sprint de três semanas", "sprints inteiras x 3"), InlineData("com sprints de duas semanas, são quantas semanas", "sprints inteiras x 2"), InlineData("ganho cinco mil, gasto três mil e oitocentos, em quantos meses junto quinze mil", "= 1200"), InlineData("um lugar com cinco horas a menos, são dez da noite aqui", "22:00"), InlineData("quatro metros por três e meio", "três e meio = 3.5")]
+    public void WhatWasLostOnTheWayComesReady(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Theory, InlineData("são doze pessoas na festa"), InlineData("são vinte e três da equipe de vendas"), InlineData("é uma pessoa boa")]
+    public void PeopleAreNotAnHour(string text) => Assert.Empty(Said.Clocks(text));
+    [Theory, InlineData("ganho três mil e gasto cinco mil"), InlineData("trabalho oito horas por dia"), InlineData("a sprint começa na segunda e dura o mês")]
+    public void NothingIsAddedWithoutTheNumbers(string text) { var all = Said.Reminder(text); Assert.DoesNotContain("sobra", all); Assert.DoesNotContain("ao todo", all); Assert.DoesNotContain("cada sprint", all); }
+    [Fact] public void AnHourAndAHalfIsNotAMissingNumber() => Assert.Equal("", Sums.Doubt(Labelled("chegar que horas", ("saida", "hora de saída em minutos desde a meia-noite", "7 * 60 + 40"), ("chegada", "hora de chegada em minutos desde a meia-noite", "saida + 95")), "saio de casa às sete e quarenta e o trajeto leva uma hora e trinta e cinco, chego que horas"));
+    [Fact] public void ARateAloneIsNotRaised() => Assert.Contains("(1 + 0.009) ^ 12", Sums.Solve("""{"tool":"sums","asked":"rendimento anual em por cento","facts":[{"number":"100","means":"cota"}],"relation":"taxa mensal composta","sums":[{"name":"mensal","what":"retorno mensal","expression":"0.9 / 100"},{"name":"anual","what":"retorno anual em por cento","expression":"((0.009 ^ 12) - 1) * 100"}]}""").Replace("((1", "(1"));
+    [Fact] public void AFallKeepsItsPower() => Assert.Contains("0.9 ^ 12 - 1", Sums.Solve("""{"tool":"sums","asked":"queda em um ano","facts":[{"number":"10","means":"queda ao mês"}],"relation":"taxa de queda","sums":[{"name":"a","what":"variação","expression":"0.9 ^ 12 - 1"}]}"""));
+    [Fact]
+    public void TheNotesOfAChordAreAllTheAnswer()
+    {
+        var chord = Sums.Solve(Labelled("notas do acorde de sol maior", ("base", "número da nota sol", "7 + 0"), ("d", "nota da terça", "7 + 4"), ("g", "nota da quinta", "14 - 12")));
+        Assert.Contains("todas as notas", chord); Assert.False(Sums.Off(chord, "As notas do acorde de sol maior são sol,")); Assert.True(Sums.Off(Sums.Solve(Labelled("que acorde soa", ("a", "nota do acorde", "9 + 2"))), "Soa como sol."));
+    }
+    [Fact] public void ATinyNumberIsNotAWayAroundTheFigure() => Assert.Contains("₀-₉", Grammar.From(LocalMind.Told("10")));
+    [Theory, InlineData("a tela ficou azul depois que instalei uma memória nova", true), InlineData("meu PC está lento, faz um diagnóstico", false)]
+    public void WhatChangedIsAlreadyKnown(string said, bool hidden) => Assert.Equal(hidden, LocalMind.Misplaced("system.diagnose", said, []));
+    [Theory, InlineData("no Excel quero que a célula fique vermelha quando o prazo já passou", true), InlineData("no Excel quero ver o total da minha planilha de gastos", false)]
+    public void AskingHowIsNotReadingAFile(string said, bool general) => Assert.Equal(general, Able.General(said));
 }

@@ -9,4 +9,4 @@ tambem: programar, programador*, software, sistema fora, erro no sistema, servid
 - Número decimal em ponto flutuante é guardado em binário e não é exato: 0,1 + 0,2 dá 0,30000000000000004, e somar muitas vezes acumula a sobra. Não é defeito da lógica. Compare com tolerância, arredonde só ao mostrar, e para dinheiro use tipo decimal ou centavos inteiros.
 - Funciona numa máquina e quebra em outra: a diferença é versão, configuração, variável de ambiente, permissão, caminho ou dado. Comece pelo registro de erro do lugar onde quebra.
 - Trocar o algoritmo ganha de otimizar linha. Meça antes de otimizar.
-- Entrada de fora nunca entra direto em SQL, comando ou página. Senha se guarda com hash próprio para senha, e segredo fica fora do código.
+- Entrada de fora nunca entra direto em SQL, comando ou página. Senha de usuário: guarde só o hash feito com Argon2 ou bcrypt pela biblioteca pronta, que já põe um sal em cada uma; nunca a senha nem criptografia que se desfaz. Segredo fica fora do código.

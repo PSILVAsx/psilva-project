@@ -393,7 +393,22 @@ O que mais atrasa a conta é refazê-la, então três das quatro refeitas foram 
 | Piso com 10% de sobra sem avisar na fala | A ficha manda dizer primeiro a quantidade exata e a sobra à parte |
 | Wi-Fi sem site em nenhum aparelho, e PO ausente | As fichas dizem o que fazer primeiro |
 
-Três contas certas foram refeitas à toa: escrita por extenso ("cem mil dividido por noventa mil"), decimal com vírgula lido como dois números, e a terça de um acorde. As três foram tratadas. Fica sem solução: tela azul depois de instalar memória abriu o diagnóstico sem falar da memória nova. **Nada disto foi medido com o cérebro ainda.** Quem mede agora é a décima sexta, `ineditas16`.
+Três contas certas foram refeitas à toa: escrita por extenso ("cem mil dividido por noventa mil"), decimal com vírgula lido como dois números, e a terça de um acorde. As três foram tratadas. Fica sem solução: tela azul depois de instalar memória abriu o diagnóstico sem falar da memória nova. Repetida com as correções: 27 de 30 no corretor, **25 na leitura** (já é treino, então a nota não mede o novo).
+
+**Décima sexta prova inédita: 23 de 30 no corretor, 22 na leitura** (na dívida do cartão acertou o conselho, mas disse "dezessete por cento" no lugar de quatorze e chamou de anual uma taxa mensal). Medida antes das correções abaixo.
+
+| O que saiu errado | O que mudou |
+|---|---|
+| "São dez da noite aqui", cinco horas a menos lá: procurou uma cidade | "São dez da noite" é lido como hora, e vira conta |
+| Cinco sprints de três semanas viraram "cinco semanas" | A duração da sprint vai pronta |
+| "Três horas por dia" em trinta dias virou 3 × 24 × 30 | O total de horas vai contado |
+| Sol, si e ré saíram como "², ⁵ e ⁷" | As notas do acorde são todas a resposta; algarismo pequeno não entra mais na frase corrigida |
+| Mensagem de commit errada, já enviada: `git revert` | A ficha separa enviado com e sem alguém ter baixado |
+| "No Excel quero que a célula fique vermelha" foi procurar um arquivo | Pedir como se faz não abre arquivo; a ficha traz a formatação condicional |
+| Na repetição da 15ª: meta dividida por doze vezes a sobra, e taxa elevada sem o 1 | A sobra do mês vai pronta; o 1 é posto na taxa |
+| Tela azul depois da memória nova | O diagnóstico geral sai das opções quando ela já disse o que mudou |
+
+Dois avisos falsos saíram: o "trinta e cinco" de "uma hora e trinta e cinco" e o "três" de "três e meio". Sem solução: número trocado na fala em pergunta de conselho. **As mudanças desta tabela ainda não foram medidas com o cérebro.** Quem mede agora é a décima sétima, `ineditas17`.
 
 ## Limites
 

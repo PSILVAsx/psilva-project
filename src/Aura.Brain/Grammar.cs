@@ -16,7 +16,7 @@ internal static partial class Grammar
         char ::= [^"\\\x7F\x00-\x1FASIA] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
         plain ::= [^"\\\[\]{}\x7F\x00-\x1F]
         integer ::= "-"? [0-9]{1,15}
-        lead ::= [^ "\\0-9\x7F\x00-\x1FASIA]{1,18} " "
+        lead ::= [^ "\\0-9²³¹⁰-⁹₀-₉½¼¾\x7F\x00-\x1FASIA]{1,18} " "
         boolean ::= "true" | "false"
 
         """;
