@@ -23,11 +23,11 @@ namespace Aura.App;
 internal static class SelfTest
 {
     private static readonly StringBuilder Report = new();
-    private static int _failures;
+    private static int _failures; private static string _folder = "";
 
     public static int Run(string[] args)
     {
-        var folder = Path.GetFullPath(args.SkipWhile(a => a != "--selftest").Skip(1).FirstOrDefault(a => !a.StartsWith('-')) ?? "."); Directory.CreateDirectory(folder);
+        var folder = Path.GetFullPath(args.SkipWhile(a => a != "--selftest").Skip(1).FirstOrDefault(a => !a.StartsWith('-')) ?? "."); Directory.CreateDirectory(folder); _folder = folder;
         ApplicationConfiguration.Initialize();
         Say("Windows", WindowsVersion.Describe());
         Step("Memória inicial", () => Megabytes());
@@ -339,11 +339,13 @@ internal static class SelfTest
     }
 
     private static string Megabytes() { using var p = Process.GetCurrentProcess(); return $"{p.PrivateMemorySize64 / 1_000_000} MB de memória privada"; }
-    private static void Say(string name, string text) { Report.AppendLine($"[ok]     {name}: {text}"); }
+    /// <summary>Vai para o disco a cada passo: quando a prova trava, o que já passou diz onde ela parou.</summary>
+    private static void Keep() { if (_folder.Length > 0) try { File.WriteAllText(Path.Combine(_folder, "relatorio.txt"), Report.ToString()); } catch (IOException) { /* o próximo passo grava */ } }
+    private static void Say(string name, string text) { Report.AppendLine($"[ok]     {name}: {text}"); Keep(); }
     private static void Step(string name, Func<string> run, bool required = true)
     {
         try { Say(name, run()); }
-        catch (Exception e) { if (required) _failures++; Report.AppendLine($"[{(required ? "FALHA" : "aviso")}]  {name}: {e.GetType().Name}: {e.Message}"); }
+        catch (Exception e) { if (required) _failures++; Report.AppendLine($"[{(required ? "FALHA" : "aviso")}]  {name}: {e.GetType().Name}: {e.Message}"); Keep(); }
     }
 
     private sealed class Recorder : ISpeaker

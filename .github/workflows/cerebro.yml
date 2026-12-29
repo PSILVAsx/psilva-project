@@ -23,6 +23,6 @@ jobs:
       - name: Prova do cérebro
         run: |
           $p = Start-Process AURA/Aura.exe -ArgumentList '--selftest','prova','--cerebro' -PassThru
-          if (-not $p.WaitForExit(1080000)) { $p.Kill($true); "travou"; exit 1 }
+          if (-not $p.WaitForExit(1080000)) { $p.Kill($true); Get-Content prova/relatorio.txt -Encoding utf8; Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter aura.log -ErrorAction SilentlyContinue | Get-Content -Tail 60 -Encoding utf8; "travou depois do último passo acima"; exit 1 }
           Get-Content prova/relatorio.txt -Encoding utf8 | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
           exit $p.ExitCode

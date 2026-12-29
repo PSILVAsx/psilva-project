@@ -253,5 +253,18 @@ public sealed class SumsTests
     [Theory, InlineData("5000 * 0.5", true), InlineData("5000 * 0.5 / 100", false)]
     public void ARateIsNotAHalf(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt($$"""{"tool":"sums","asked":"quanto rende","facts":[{"number":"5000","means":"na poupança"},{"number":"0,5","means":"rendimento da poupança ao mês"}],"relation":"x","sums":[{"name":"r","what":"rendimento","expression":"{{expression}}"}]}""").Contains("em por cento e entrou", StringComparison.Ordinal));
     [Fact] public void AThousandSaidOnceIsNotMissing() => Assert.Equal("", Sums.Doubt("""{"tool":"sums","asked":"atraso","facts":[{"number":"80000","means":"planejado"},{"number":"70000","means":"entregue"}],"relation":"x","sums":[{"name":"a","what":"atraso","expression":"80000 - 70000"}]}""", "planejei oitenta mil e entreguei setenta"));
+    [Theory, InlineData("quantos computadores cabem numa rede barra vinte e seis", "64 endereços, dos quais 62"), InlineData("quantas redes barra vinte e oito cabem dentro de uma barra vinte e quatro", "cabem 16 redes /28"), InlineData("numa rede /29 sobram quantos", "8 endereços, dos quais 6")]
+    public void ANetworkComesWithItsSize(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Theory, InlineData("comi uma barra de vinte e seis gramas"), InlineData("dia 24/12 a rede cai")]
+    public void NotEveryBarIsANetwork(string text) => Assert.DoesNotContain("bits livres", Said.Reminder(text));
+    [Theory, InlineData("chega num lugar três horas adiantado", "a mais: hora de lá = hora daqui + 3"), InlineData("lá são cinco horas a menos", "daqui - 5"), InlineData("o fuso de lá fica uma hora atrás", "daqui - 1")]
+    public void TheOtherClockSaysItsSide(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Fact] public void ALateFlightIsNotATimeZone() => Assert.DoesNotContain("relógio marca", Said.Reminder("meu voo está três horas atrasado"));
+    [Theory, InlineData("jogo dois dados, qual a chance de sair a soma dez", "3 somam 10"), InlineData("dois dados somarem sete", "6 somam 7")]
+    public void ThePairsOfDiceAreCounted(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Fact] public void AnArticleIsNotPartOfThePrice() => Assert.Equal("180|120", string.Join('|', Said.Numbers("vendi por cento e oitenta uma coisa que me custou cento e vinte").Select(n => n.Value)));
+    [Fact] public void MinutesReadAsHoursAreNotForgotten() => Assert.Equal("", Sums.Doubt(Sum(("chegada", "22 * 60 + 11 * 60"), ("em_horas", "chegada / 60"), ("local", "chegada + 3 * 60"))));
+    [Theory, InlineData("100000 * 0.8", true), InlineData("60000 - 75000", false)]
+    public void ABudgetNobodyToldIsNotInvented(string expression, bool doubt) => Assert.Equal(doubt, Sums.Doubt($$"""{"tool":"sums","asked":"como está","facts":[{"number":"50000","means":"planejado"},{"number":"60000","means":"entregue"},{"number":"75000","means":"gasto"}],"relation":"x","sums":[{"name":"a","what":"índice de prazo","expression":"60000 / 50000"},{"name":"b","what":"custo","expression":"{{expression}}"}]}""", "era para entregar cinquenta mil, entreguei sessenta e gastei setenta e cinco").Contains("ninguém disse", StringComparison.Ordinal));
     [Fact] public void ToldThatAStepIsMissingItHasToWriteOne() => Assert.NotEqual(Grammar.From(Sums.Schema), Grammar.From(Sums.Stern));
 }

@@ -67,13 +67,42 @@ internal static partial class Said
     [GeneratedRegex(@"\b(?:acordes?|semiton\w*|semitom|capotraste|escala (?:de |maior|menor))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Harmony();
     [GeneratedRegex(@"\b(dó|ré|mi|fá|sol|lá|si)\b(?: ?(sustenido|bemol|#))?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Tone();
 
+    /// <summary>"Rede barra vinte e seis" virou 4 bilhões de aparelhos, e "quantas barra 28 cabem em uma barra 24" virou 24 / 28. O tamanho de cada rede vai pronto.</summary>
+    private static IEnumerable<string> Nets(string text)
+    {
+        if (!Network().IsMatch(text)) yield break;
+        var all = Prefix().Matches(text).Select(m => int.TryParse(m.Groups[1].Value, out var d) ? d : (int)Numbers(m.Groups[1].Value).Select(n => n.Value).FirstOrDefault()).Where(n => n is >= 8 and <= 30).Distinct().ToArray();
+        foreach (var n in all) yield return $"uma rede /{n} tem {32 - n} bits livres = {1L << (32 - n)} endereços, dos quais {(1L << (32 - n)) - 2} servem para aparelhos, contando o roteador, que ocupa 1 deles";
+        if (all.Length == 2) yield return $"dentro de uma /{all.Min()} cabem {1L << (all.Max() - all.Min())} redes /{all.Max()}";
+    }
+    [GeneratedRegex(@"\b(?:redes?|sub-?redes?|endereços?|ip|roteador|máscara|hosts?|prefixo|cidr)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Network();
+    [GeneratedRegex(@"(?:\bbarra |(?<!\d)/)(\d+|(?:oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta)(?: e (?:um|dois|três|quatro|cinco|seis|sete|oito|nove)\b)?)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Prefix();
+
+    /// <summary>"Chega num lugar três horas adiantado": lá o relógio marca mais, e a conta tirava as três horas.</summary>
+    private static IEnumerable<string> Ahead(string text)
+    {
+        if (Zone().Match(text) is not { Success: true } m || Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault() is not (> 0 and < 15 and var hours)) yield break;
+        var more = m.Groups[2].Value.ToLowerInvariant() is "adiantado" or "adiantada" or "adiantados" or "à frente" or "na frente" or "a mais"; var h = hours.ToString("0.#", CultureInfo.InvariantCulture);
+        yield return $"lá o relógio marca {h} h {(more ? "a mais" : "a menos")}: hora de lá = hora daqui {(more ? "+" : "-")} {h} horas ({hours * 60:0} minutos)";
+    }
+    [GeneratedRegex(@"\b(?:lugar|destino|lá|cidade|país|fuso)\b[^,.;]{0,24}?\b(\p{L}+) horas? (adiantad[oa]s?|à frente|na frente|a mais|atrasad[oa]s?|atrás|a menos)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Zone();
+
+    /// <summary>Contar de cabeça quantos pares de dados dão uma soma saiu errado três vezes. A contagem vai pronta; a chance ela monta.</summary>
+    private static IEnumerable<string> Dice(string text)
+    {
+        if (!TwoDice().IsMatch(text) || Score().Match(text) is not { Success: true } m || (int.TryParse(m.Groups[1].Value, out var d) ? d : (int)Numbers(m.Groups[1].Value).Select(n => n.Value).FirstOrDefault()) is not (>= 2 and <= 12 and var sum)) yield break;
+        yield return $"dos 36 pares de dois dados, {6 - Math.Abs(7 - sum)} somam {sum}";
+    }
+    [GeneratedRegex(@"\b(?:dois|2) dados\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex TwoDice();
+    [GeneratedRegex(@"\bsom\p{L}+ (?:(?:dar|ser|igual a|de|em) )?(\d+|\p{L}+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Score();
+
     /// <returns>Lembrete para juntar ao pedido, ou vazio.</returns>
     public static string Reminder(string text)
     {
         var hours = Clocks(text); foreach (var (words, _) in hours) text = text.Replace(words, "", StringComparison.Ordinal);
         var spans = Spans().Matches(text).Select(m => (m.Value, Minutes: Span(m))).Where(s => s.Minutes > 0).DistinctBy(s => s.Value).ToArray(); foreach (var (words, _) in spans) text = text.Replace(words, "", StringComparison.Ordinal);
         var halves = Halves().Matches(text).Select(m => (Words: m.Value, Value: Numbers(m.Groups[1].Value + " por").Select(n => n.Value).FirstOrDefault(), Unit: m.Groups[2].Value.ToLowerInvariant(), Area: m.Groups[3].Success)).Where(h => h.Value > 0).DistinctBy(h => h.Words).ToArray(); foreach (var h in halves) text = text.Replace(h.Words, "", StringComparison.Ordinal);
-        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text)];
+        string[] all = [.. halves.Select(Half), .. Numbers(text).DistinctBy(n => n.Words).Select(n => $"{n.Words} = {n.Value.ToString("0.######", CultureInfo.InvariantCulture)}"), .. hours.Select(h => $"{h.Words} = {h.Minutes / 60:00}:{h.Minutes % 60:00}, que são {h.Minutes} minutos desde a meia-noite"), .. Sizes(text), .. spans.Select(s => $"{s.Value} = {s.Minutes} minutos"), .. Between(text), .. Tones(text), .. Nets(text), .. Ahead(text), .. Dice(text)];
         return all.Length == 0 ? "" : $"\n[Os números ditos, em algarismos: {string.Join("; ", all)}.{Shared(text)}]";
     }
 
@@ -161,6 +190,8 @@ internal static partial class Said
         for (; i < words.Count; i++)
         {
             var w = words[i].Value.ToLowerInvariant();
+            // "Vendi por cento e oitenta uma coisa": sem o "e", o "uma" já é do que vem depois.
+            if (w is "um" or "uma" && any && !joined && group > 0) break;
             if (Small.TryGetValue(w, out var v) && (v < room && v > 0 || !any && v == 0))
             {
                 group += v; any = true; joined = false; room = v >= 100 ? 100 : v is >= 20 and < 100 ? 10 : 0; if (v == 0) { i++; break; }

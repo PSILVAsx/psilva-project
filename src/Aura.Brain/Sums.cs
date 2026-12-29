@@ -74,7 +74,7 @@ internal static partial class Sums
     {
         try
         {
-            using var json = JsonDocument.Parse(text); var root = json.RootElement; var lost = new List<string>(); var steps = Steps(root, lost); var wrong = new List<string>(lost.Take(1).Select(e => $"\"{e}\" não pôde ser calculado: use só números, passos anteriores e as funções da lista"));
+            using var json = JsonDocument.Parse(text); var root = json.RootElement; var lost = new List<string>(); var steps = Steps(root, lost); var handed = Figures(Said.Reminder(said)); var wrong = new List<string>(lost.Take(1).Select(e => $"\"{e}\" não pôde ser calculado: use só números, passos anteriores e as funções da lista"));
             if (steps.Count > 1 && !Operator().IsMatch(steps[^1].Expression) && !steps[^1].Expression.Contains('(', StringComparison.Ordinal) && !Word().IsMatch(steps[^1].Expression)) wrong.Add("o último passo só repete um número, sem fazer a conta que leva até ele");
             if (steps.FirstOrDefault(s => Lasting().IsMatch(s.What) && s.Expression.TrimStart().StartsWith("ceil", StringComparison.OrdinalIgnoreCase)) is { Name: not null } whole) wrong.Add($"o passo \"{whole.What}\" arredondou o tempo para cima e perdeu os minutos: deixe em minutos, sem ceil");
             var joined = string.Join(" ; ", steps.Select(s => s.Expression)); if ((Up().IsMatch(joined) && Down().IsMatch(joined) || steps.Any(s => Up().Count(s.Expression) > 1)) && Bits().IsMatch(text)) wrong.Add("a conversão por 8 entrou duas vezes: um byte são 8 bits, e só um dos lados se converte");
@@ -87,20 +87,23 @@ internal static partial class Sums
             if (Twice(steps, filled, root) is { } twice) wrong.Add($"em \"{twice.Expression}\" o {twice.Part} entra duas vezes: ele já estava somado dentro do {twice.Whole}");
             if (Unused(root, steps) is { } share) wrong.Add($"você disse {share}% a mais e nenhum passo usa isso: {share}% a mais é multiplicar por {(1 + share / 100).ToString("0.####", CultureInfo.InvariantCulture)}");
             if (Times(root, steps) is { } times) wrong.Add($"a regra que você escreveu diz \"{times.Rule}\" e nenhum passo multiplica por {times.Number.ToString("0.####", CultureInfo.InvariantCulture)}");
-            if (steps.FirstOrDefault(s => Lone().IsMatch(s.Expression) && s.Value >= 100 && s.Value % 10 != 0 && !Customary.Contains(s.Value) && !Figures(Told(root)).Contains(s.Value) && !Clocks(root).Contains(s.Value)) is { Name: not null } head)
+            if (steps.FirstOrDefault(s => Lone().IsMatch(s.Expression) && s.Value >= 100 && s.Value % 10 != 0 && !Customary.Contains(s.Value) && !Figures(Told(root)).Contains(s.Value) && !Clocks(root).Contains(s.Value) && !handed.Contains(s.Value)) is { Name: not null } head)
                 wrong.Add($"o número {head.Expression.Trim()} foi achado de cabeça: escreva a expressão que leva até ele (hora do relógio em minutos é horas * 60 + minutos)");
             // Rede barra 26 e a conta "2 ^ 10": num expoente, um algarismo errado muda tudo, e esse 10 ninguém disse. Meses e dias do ano são de costume.
-            if (steps.Select((s, i) => (s, i)).SelectMany(p => Power().Matches(p.s.Expression).Select(m => (p.i, m.Groups[1].Value))).FirstOrDefault(p => decimal.Parse(p.Value, CultureInfo.InvariantCulture) is var n && n > 3 && n is not (12 or 24 or 30 or 360 or 365) && !Figures(Told(root)).Contains(n) && !steps.Take(p.i).Any(o => o.Value == n || Number().Matches(o.Expression).Any(m => m.Value == p.Value) && !Power().IsMatch(o.Expression))) is { Value: not null } power)
+            if (steps.Select((s, i) => (s, i)).SelectMany(p => Power().Matches(p.s.Expression).Select(m => (p.i, m.Groups[1].Value))).FirstOrDefault(p => decimal.Parse(p.Value, CultureInfo.InvariantCulture) is var n && n > 3 && n is not (12 or 24 or 30 or 360 or 365) && !Figures(Told(root)).Contains(n) && !handed.Contains(n) && !steps.Take(p.i).Any(o => o.Value == n || Number().Matches(o.Expression).Any(m => m.Value == p.Value) && !Power().IsMatch(o.Expression))) is { Value: not null } power)
                 wrong.Add($"o expoente {power.Value} não veio do pedido nem de um passo: escreva no lugar dele a conta que leva até ele");
             if (Total(root, steps) is { } summed) wrong.Add($"{summed} já é a soma dos outros valores: somá-lo junto conta tudo duas vezes");
             if (Dropped(root, steps, filled) is { } dropped) wrong.Add($"estes números do pedido ficaram fora da conta: {dropped}");
             // "Cinco por cento de falso positivo" não entrou nem na lista de dados, e a chance deu 1.
             if (steps.Count > 0 && Said.Numbers(said).Where(n => n.Value > 2 && !Figures(Told(root)).Contains(n.Value) && !Figures(Told(root)).Contains(n.Value * 1000) && !steps.Any(s => Number().Matches(s.Expression).Any(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var v && (v == n.Value || v == n.Value / 100 || v == n.Value * 1000)))).Select(n => n.Words).FirstOrDefault() is { } missed) wrong.Add($"\"{missed}\", que está no pedido, não entrou nos dados nem na conta");
             if (Raw(root, steps) is { } raw) wrong.Insert(0, $"{raw} é uma taxa em por cento e entrou na conta inteira: {raw}% é {raw} / 100");
+            // "Era para entregar cinquenta mil, entreguei sessenta": sem ninguém dizer o orçamento, ela supôs cem mil e previu o custo final.
+            if (Said.Numbers(said).Count > 0 && Earned().IsMatch(Told(root)) && steps.Select((s, i) => (s, i)).SelectMany(p => Number().Matches(p.s.Expression).Select(m => (p.i, N: decimal.Parse(m.Value, CultureInfo.InvariantCulture)))).FirstOrDefault(p => p.N >= 1000 && !handed.Contains(p.N) && !handed.Contains(p.N / 1000) && !Figures(said).Contains(p.N) && !steps.Take(p.i).Any(o => o.Value == p.N)) is { N: > 0 } made)
+                wrong.Insert(0, $"{made.N:0} ninguém disse: tire o passo que depende dele, porque sem esse valor não há como saber");
             wrong.InsertRange(0, Absurd(root, steps));
             foreach (var (s, i) in steps.SkipLast(1).Select((s, i) => (s, i)))
             {
-                if (!Operator().IsMatch(s.Expression) || s.Value == steps[^1].Value || s.What.Contains("índice", StringComparison.OrdinalIgnoreCase)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
+                if (!Operator().IsMatch(s.Expression) || s.Value == steps[^1].Value || s.What.Contains("índice", StringComparison.OrdinalIgnoreCase) || Toward().IsMatch(s.Expression) || Tuned().IsMatch(s.What) && Tone().IsMatch(said)) continue; var after = steps.Skip(i + 1).Select(n => n.Expression).ToArray();
                 if (after.Any(e => Word().Matches(e).Any(w => w.Value.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) || Tight(e).Contains(Tight(s.Expression), StringComparison.Ordinal) || Inside(e, s.Value) || Number().Matches(e).Any(m => m.Value == s.Value.ToString("0.######", CultureInfo.InvariantCulture)))) continue;
                 var own = Number().Matches(s.Expression).Select(m => m.Value).ToHashSet(); // "32 - 26 = 6" e, no passo seguinte, "2 ^ 8": o 8 não veio do pedido, da regra nem de passo nenhum.
                 var known = Figures(Listed().Match(text) is { Success: true } list ? text[..list.Index] : text); var told = known.Count > 0; foreach (var o in steps) known.Add(o.Value);
@@ -111,6 +114,9 @@ internal static partial class Sums
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    /// <summary>Passar minutos para horas só para ler, ou achar cada nota de um acorde, não é passo esquecido: o aviso mandava refazer a conta inteira à toa.</summary>
+    [GeneratedRegex(@"^\s*[\p{L}_\d]+ */ *60(?:\.0)?\s*$", RegexOptions.CultureInvariant)] private static partial Regex Toward();
+
     /// <summary>"Rendimento da poupança: 0,5 ao mês" e a conta fez 5000 * 0.5: rendeu a metade do dinheiro em um mês.</summary>
     private static string? Raw(JsonElement root, List<Step> steps)
     {

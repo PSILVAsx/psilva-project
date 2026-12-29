@@ -10,6 +10,6 @@ tambem: controle de versao, github, gitlab, conflito de merge, versionar
 - Só a mensagem do último commit está errada, sem ter enviado: git commit --amend -m "mensagem certa".
 - Juntar os últimos commits em um só, sem ter enviado: git reset --soft HEAD~3 (o número é quantos são) e depois um git commit novo. No git rebase -i, a primeira linha fica pick e as outras viram squash; apagar a linha apaga o commit.
 - Desfazer mantendo as mudanças: git reset --soft HEAD~1. Guardar mudanças de lado: git stash.
-- Perdeu um commit: git reflog mostra por onde a branch passou, e quase sempre dá para recuperar.
+- Perdeu um commit ou apagou a branch: ele continua guardado por semanas. git reflog mostra o código do commit, e git branch nome código recria a branch. Dê os dois comandos.
 - Senha ou chave enviada a um repositório: apagar o arquivo não basta, porque ela fica no histórico e outros podem ter copiado. Primeiro troque ou revogue a senha no serviço em que ela vale; depois limpe o histórico e ponha o arquivo no .gitignore.
 - Dê os comandos na ordem.
