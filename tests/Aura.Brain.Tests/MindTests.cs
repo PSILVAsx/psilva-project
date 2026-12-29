@@ -315,6 +315,22 @@ public class MindTests
     [InlineData("tem empresa canadense contratando scrum master brasileiro", "Não posso confirmar se existe uma vaga agora, pois não tenho acesso em tempo real a sites de emprego.", true)] [InlineData("vai chover amanhã", "Não tenho como saber a previsão.", true)]
     [InlineData("tem empresa canadense contratando scrum master brasileiro", "Achei duas vagas.", false)] [InlineData("quanto está o dólar agora", "Não tenho acesso a cotações em tempo real.", false)] [InlineData("vale a pena morar no Canadá", "Não posso dizer sem saber mais.", false)]
     public void NoticesWhenItForgetsWhatItCanSee(string said, string speech, bool want) => Assert.Equal(want, LocalMind.Unaware(said, speech, [new("jobs.search", "vagas", Risk.Network), new("weather.now", "tempo", Risk.Network)]));
+
+    [Fact]
+    public async Task DenyingWhatItCanSeeLeavesOnlyThatAction()
+    {
+        ToolDefinition[] tools = [new("jobs.search", "vagas", Risk.Network), new("weather.now", "tempo", Risk.Network)];
+        var m = new Model("""{"tool":"answer","speech":"Não tenho acesso em tempo real às ofertas de emprego.","title":"x","points":[]}""", """{"tool":"jobs.search","role":"scrum master"}"""); await Ask(new LocalMind(m, () => tools, Time), "tem empresa canadense contratando scrum master brasileiro");
+        Assert.Equal(2, m.Seen.Count); var only = m.Seen[1].Schema.ToJsonString(); Assert.Contains("jobs.search", only); Assert.DoesNotContain("weather.now", only); Assert.DoesNotContain("answer", only);
+    }
+    [Theory] [InlineData("tô com vergonha do meu inglês, conversa comigo", false)] [InlineData("sou iniciante, treina inglês comigo", true)]
+    public async Task TheLevelIsOnlyWhatWasSaid(string said, bool kept)
+    {
+        ToolDefinition[] tools = [new("english.practice", "treino", Risk.Reversible) { Parameters = [new("level", "nível") { Allowed = ["basic"] }] }];
+        var t = await Ask(new LocalMind(new Model("""{"tool":"english.practice","level":"basic"}"""), () => tools, Time), said); Assert.Equal(kept, t.Call!.Arguments.ContainsKey("level"));
+    }
+    [Theory] [InlineData("como eu faço uma boa ata de reunião", "minutes.open", true)] [InlineData("abre a última ata", "minutes.open", false)] [InlineData("some com essa janela do Chrome", "document.read", true)] [InlineData("resume esse documento", "document.read", false)]
+    public void WhatDoesNotFitIsNotOffered(string said, string tool, bool want) => Assert.Equal(want, LocalMind.Misplaced(tool, said, [new(tool, "x", Risk.ReadOnly)]));
     [Theory] [InlineData("como eu faço uma boa ata de reunião", false)] [InlineData("vai começar a reunião, anota tudo", true)]
     public async Task TeachingIsNotStarting(string said, bool offered)
     {

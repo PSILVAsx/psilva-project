@@ -44,7 +44,9 @@ internal sealed partial class Coach(ILanguageModel model)
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
     }
-    private static string Plain(string text) => " " + Marks().Replace(text.Replace("'", "", StringComparison.Ordinal).Replace("’", "", StringComparison.Ordinal).ToLowerInvariant(), " ").Trim() + " ";
+    /// <summary>"I am" e "I'm" são a mesma frase: trocar uma pela outra é estilo, e não erro.</summary>
+    private static string Plain(string text) => " " + Marks().Replace(Short().Replace(text.Replace('’', '\'').ToLowerInvariant(), m => m.Value switch { "'m" => " am", "'re" => " are", "'s" => " is", "'ve" => " have", "'ll" => " will", "can't" => "can not", "won't" => "will not", _ => " not" }).Replace("cannot", "can not", StringComparison.Ordinal).Replace("'", "", StringComparison.Ordinal), " ").Trim() + " ";
+    [GeneratedRegex(@"\bcan't\b|\bwon't\b|n't\b|'(?:m|re|s|ve|ll)\b", RegexOptions.CultureInvariant)] private static partial Regex Short();
     [GeneratedRegex(@"[^\p{L}\p{N}]+", RegexOptions.CultureInvariant)] private static partial Regex Marks();
     private static JsonObject Text(int most) => new() { ["type"] = "string", ["maxLength"] = most };
 }

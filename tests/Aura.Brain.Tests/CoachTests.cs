@@ -9,6 +9,7 @@ public class CoachTests
 
     [Theory]
     [InlineData("I have 30 years.", "I have 30 years", "I am 30 years old", true)] [InlineData("I'm working here since 2020", "I'm working here since", "I've worked here since", true)]
+    [InlineData("I am staying near the lake", "I am staying", "I'm staying near the lake.", false)] [InlineData("I can't come", "I can't come", "I cannot come", false)] [InlineData("I'm agree with you", "I'm agree", "I agree with you", true)]
     [InlineData("I am 30 years old", "I have 30 years", "I am 30 years old", false)] [InlineData("i am fine", "i am fine", "I am fine.", false)] [InlineData("I am fine", "", "", false)]
     public void OnlyCorrectsWhatWasSaid(string heard, string said, string better, bool want) { var c = Coach.Read(Turn(said, better), new(heard, "en"))!; Assert.Equal("Nice. What next?", c.Reply); Assert.Equal(want, c.Slip is not null); }
 

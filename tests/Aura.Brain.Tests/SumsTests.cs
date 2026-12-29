@@ -22,6 +22,19 @@ public sealed class SumsTests
     [Theory] [InlineData("""{"tool":"sums","relation":"x","sums":[]}""")] [InlineData("""{"tool":"sums","relation":"x","sums":[{"name":"a","what":"a","expression":"c+1"}]}""")] [InlineData("""{"tool":"sums","relation":"x","sums":[{"name":"a","what":"a","expression":"1/0"},{"name":"b","what":"b","expression":"a*2"}]}""")] [InlineData("nada")]
     public void NeverGuessesWhatCannotBeComputed(string text) => Assert.Equal("", Sums.Solve(text));
 
+    [Theory]
+    [InlineData("PERT", "somar 2, 14 e quatro vezes o 5, e dividir por seis", "2 + 4 * 5 + 14", "46 / 6", "6")]
+    [InlineData("taxa anual", "juros compostos de 3 por cento em 12 meses", "pow(1 + 0.03; 12) - 1", "pow(1 + 0.03; 12) - 1 * 100", "42,58")]
+    [InlineData("chance", "nenhum seis em 4 lances de 6 lados, com 5 e 1", "pow(5/6,4)", "1 - a", "51,7747%")]
+    [InlineData("total", "somar 12 e 24, e dividir 37 por 5", "12 + 24", "37 / 5", "7,4")]   // o 37 foi dito: não é cópia errada
+    public void ACopyMistakeIsNotAResult(string asked, string rule, string first, string second, string want) =>
+        Assert.Equal(want, Sums.Figure(Sums.Solve($$"""{"asked":"{{asked}}","facts":[],"relation":"{{rule}}","sums":[{"name":"a","what":"primeiro","expression":"{{first}}"},{"name":"b","what":"a vezes 100","expression":"{{second}}"}]}""")));
+
+    [Theory] [InlineData("30 * 5", true)] [InlineData("3 * 5", false)]
+    public void TheRuleHasToBeInTheSteps(string years, bool want) => Assert.Equal(want, Sums.Doubt($$"""{"asked":"dias de aviso","facts":[],"relation":"30 dias mais três vezes os anos completos","sums":[{"name":"anos","what":"dias pelos anos","expression":"{{years}}"},{"name":"total","what":"total","expression":"30 + anos"}]}""").Contains("nenhum passo multiplica por 3", StringComparison.Ordinal));
+    [Fact] public void WhichSideItIsGoesWithTheNumber() => Assert.Contains("Regra usada: atraso é o planejado menos o entregue", Sums.Solve("""{"asked":"se está adiantado ou atrasado, em reais","facts":[],"relation":"atraso é o planejado menos o entregue","sums":[{"name":"a","what":"diferença","expression":"100 - 90"}]}"""));
+    [Fact] public void KeepsOtherAlphabetsOut() { Assert.Contains(@"\u2E80", Grammar.From(Sums.Schema, "quanto dá por ano")); Assert.DoesNotContain(@"\u2E80", Grammar.From(Sums.Schema, "como se escreve obrigado em japonês")); }
+
     [Fact] public void FormatFitsTheEngine() => Assert.Contains("relation", Grammar.From(Sums.Schema));
     [Fact] public void RefusesALimitItCannotKeep() => Assert.Throws<NotSupportedException>(() => Grammar.From(new System.Text.Json.Nodes.JsonObject { ["type"] = "string", ["pattern"] = "^a$" }));
 

@@ -150,7 +150,7 @@ public sealed class LlamaServer : IDisposable
         };
         // Quando pensa antes, o formato só vale depois do pensamento, e disso quem cuida é o motor.
         if (request.Reason) body["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "aura", ["schema"] = request.Schema.DeepClone() } };
-        else body["grammar"] = Grammar.From(request.Schema);
+        else body["grammar"] = Grammar.From(request.Schema, string.Join('\n', request.Messages.Skip(1).Select(m => m.Content)));
         using var message = new HttpRequestMessage(HttpMethod.Post, "v1/chat/completions") { Content = JsonContent.Create(body) };
         using var response = await _http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellation);
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"O motor do cérebro respondeu {(int)response.StatusCode}.");

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace Aura.Brain;
 
@@ -9,17 +10,19 @@ namespace Aura.Brain;
 /// Além do formato comum, aceita em textos "has": a fala traz este trecho.
 /// O espaço depois dos dois-pontos fica: sem ele o modelo, que aprendeu a escrever assim, escolheu errado 3 de 10 vezes.
 /// </summary>
-internal static class Grammar
+internal static partial class Grammar
 {
     private const string Letters = """
-        char ::= [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
+        char ::= [^"\\\x7F\x00-\x1FASIA] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4})
         plain ::= [^"\\\[\]{}\x7F\x00-\x1F]
         integer ::= "-"? [0-9]{1,15}
         boolean ::= "true" | "false"
 
         """;
 
-    public static string From(JsonNode schema) { var named = new StringBuilder(); return "root ::= " + Rule(schema, named) + "\n" + named + Letters; }
+    /// <param name="heard">O pedido. Sem nada de chinês, japonês ou coreano nele, essas letras ficam fora: o modelo, que nasceu na China, às vezes troca uma palavra no meio da frase.</param>
+    public static string From(JsonNode schema, string heard = "") { var named = new StringBuilder(); return "root ::= " + Rule(schema, named) + "\n" + named + Letters.Replace("ASIA", Asian().IsMatch(heard) ? "" : @"\u2E80-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF", StringComparison.Ordinal); }
+    [GeneratedRegex(@"[\u2E80-\uD7AF\uF900-\uFAFF]|\b(?:chin[eê]s\w*|japon[eê]s\w*|corean[oa]s?|mandarim|cantonês|kanji|hiragana|katakana|hangul|china|japão|coreia|chinese|japanese|korean|mandarin)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Asian();
 
     private static string Rule(JsonNode s, StringBuilder named)
     {
