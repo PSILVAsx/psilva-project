@@ -101,7 +101,14 @@ Na prova de especialista, o cérebro acertou a fórmula dos juros compostos e er
 - *Unidades.* "Mil" dito uma vez vale para os outros valores sem unidade; "uma hora e vinte" são 80 minutos; arquivo em giga já chega em megabits; hora do relógio e nome da nota musical saem prontos do programa.
 - *Formato ignorado em silêncio.* Nosso tradutor de formato não conhecia `pattern` e não avisava. Agora recusa o que não sabe cumprir.
 
-Quem mede agora é a nona prova, `ineditas9`.
+**O que a nona prova ensinou.** O corretor deu 29 de 31, e a leitura, 27: ele aceitou um comando do Git que apagaria o trabalho e 440 reais no lugar de 220. As duas respostas agora são recusadas por ele. As causas:
+
+- *Letra trocada no meio da palavra* ("doze metros quadrad8os", "/n6"). O número obrigatório (`LocalMind.Told`) tinha de entrar em até 140 letras, e o limite caía no meio de uma palavra. Agora se conta em palavras.
+- *Um passo a mais virava a resposta.* Pediram o índice de custo, ele achou 0,8 e juntou o custo final: 125 mil saiu como índice. O que passa do que foi pedido é retirado (`Sums.Trim`).
+- *"Já contando a perda" ficava fora da conta.* Fato citado sem número agora faz a conta ser refeita.
+- *Fichas:* mudança sem commit na branch errada, tarefas que correm juntas, rede dividida em partes e conta paga duas vezes.
+
+Quem mede agora é a décima prova, `ineditas10`.
 
 Antes de montar a conta, ela escreve o que foi perguntado e em que unidade. Números falados por extenso chegam também em algarismos (`Said.cs`), e minutos ou segundos voltam já como hora (`995 = 16 h 35 min`).
 

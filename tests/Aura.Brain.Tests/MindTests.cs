@@ -337,6 +337,11 @@ public class MindTests
         ToolDefinition[] tools = [new("minutes.start", "começar a ata", Risk.Reversible)]; var m = new Model("""{"tool":"ignore"}"""); await Ask(new LocalMind(m, () => tools, Time), said); Assert.Equal(offered, m.Seen[0].Schema.ToJsonString().Contains("minutes.start"));
     }
 
+    [Fact] public void SendingAWindowAwayIsNotReadingIt()
+    {
+        const string said = "some com essa janela do Chrome", no = "Não consigo ver o que está na sua tela."; ToolDefinition[] tools = [new("windows.close", "fechar", Risk.Sensitive), new("document.read", "ler", Risk.ReadOnly)];
+        Assert.False(LocalMind.Blind(said, no)); Assert.True(LocalMind.Unaware(said, no, tools)); Assert.False(LocalMind.Unaware(said, "Fechei.", tools));
+    }
     [Fact] public void TornIsNotBlind() { Assert.False(LocalMind.Blind("fecha o contrato ou espero mais um pouco", "Não tenho acesso ao contrato.")); Assert.True(LocalMind.Blind("lê o contrato pra mim", "Não tenho acesso ao contrato.")); }
 
     [Theory]

@@ -166,7 +166,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
                 if (solved.Length > 0) deep = ask with { Messages = [.. ask.Messages.Take(ask.Messages.Count - 1), new("user", ask.Messages[^1].Content + numbers + solved)], Schema = new JsonObject { ["anyOf"] = new JsonArray(Answer(6)) }, MaxTokens = 900 };
                 // O número falado tem de ser o calculado: "1126,83" chegou a sair como "mil e doze reais". Se não bate, diz de novo, uma vez.
                 var off = false; var told = await model.CompleteAsync(deep, soFar => { off = off || !flow.Answering && Sums.Off(solved, SpeechFlow.Ready(soFar)); if (!off) flow.Feed(soFar); }, flow.Token);
-                if (off && !flow.Answering) told = await model.CompleteAsync(deep with { Messages = [.. deep.Messages.Take(deep.Messages.Count - 1), new("user", deep.Messages[^1].Content + $"\n[O resultado é {Sums.Figure(solved)}. Diga exatamente isso.]")], Schema = new JsonObject { ["anyOf"] = new JsonArray(Told(Sums.Figure(solved))) } }, flow.Feed, flow.Token);
+                if (off && !flow.Answering) told = await model.CompleteAsync(deep with { Messages = [.. deep.Messages.Take(deep.Messages.Count - 1), new("user", deep.Messages[^1].Content + $"\n[O resultado é {Sums.Figure(solved)}. Diga exatamente isso, em algarismos e logo no começo.]")], Schema = new JsonObject { ["anyOf"] = new JsonArray(Told(Sums.Figure(solved))) } }, flow.Feed, flow.Token);
                 read = Read(told, heard.Language, usable); flow.Close(read.Thought.Answer?.Speech ?? "");
             }
             read = (Ground(heard, read.Thought), false); if (read.Thought.Look.Count > 0) notice(Lang.Pick(heard.Language, "Vou verificar.", "Let me check."));
@@ -217,7 +217,7 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     private const string DoIt = "\n[Você consegue fazer isso agora com uma ação da lista. Se a pessoa quer que aconteça, escolha a ação em vez de oferecer ou de dizer que não faz: a confirmação, quando precisa, vem depois. Se ela só fez uma pergunta, use answer.]";
     private const string ReadIt = "\n[Você consegue. Quer saber o que está dentro: document.read, com from copied, screen ou file. Quer só achar onde está: files.find. Em name, só a palavra que identifica o arquivo.]";
     /// <summary>O pedido é sobre algo que ela lê, e a fala nega ou só oferece ler.</summary>
-    internal static bool Blind(string said, string speech) => !Torn(said) && Able.Reads(said) && Denying().IsMatch(speech);
+    internal static bool Blind(string said, string speech) => !Torn(said) && !Dismisses(said) && Able.Reads(said) && Denying().IsMatch(speech);
     [GeneratedRegex(@"\bnão (?:tenho|possuo) (?:como|acesso)\b|\bnão (?:sei|sabe|leio|lê|consegue) (?:ler|arquivos|a tela|o que)\b|\b(?:consigo|posso|quer que eu|I can|I can't|I cannot)(?: (?:te|tentar|try to))* (?:ler|leia|acess\w+|abr\w+|procur\w+|busc\w+|busqu\w+|enxergar|ver o que|read|access|open|look for)\b|\bnão consigo ver\b|\bpreciso (?:ver|ler) o que\b|\bI don't have access\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Denying();
     /// <summary>Nega, oferece ou promete: o resto da frase pode mostrar que era hora de agir, e o que já foi falado não volta.</summary>
@@ -225,10 +225,13 @@ public sealed partial class LocalMind(ILanguageModel model, Func<IEnumerable<Too
     [GeneratedRegex(@"\b(?:não|posso|vou|consigo|quer que|gostaria|talvez|can|can't|cannot|don't|will|would|I'll)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Hedging();
     /// <summary>"Não tenho acesso a sites de emprego", quando existe uma ação que olha justamente isso: ela escolhe de novo, avisada.</summary>
-    internal static bool Unaware(string said, string speech, IReadOnlyList<ToolDefinition> usable) => Unseeing().IsMatch(speech) && Reached(said, usable) is not null;
+    internal static bool Unaware(string said, string speech, IReadOnlyList<ToolDefinition> usable) => (Unseeing().IsMatch(speech) || Closes(said) && Denying().IsMatch(speech) || Closes(said) && Unable().IsMatch(speech)) && Reached(said, usable) is not null;
+    [GeneratedRegex(@"\b(?:não (?:consigo|posso|tenho|vejo)|I can't|I cannot)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Unable();
     private static string? Reached(string said, IReadOnlyList<ToolDefinition> usable) => Reach.FirstOrDefault(r => Regex.IsMatch(said, r.About, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) && usable.Any(t => t.Name == r.Tool)).Tool;
     private static readonly (string Tool, string About)[] Reach =
     [
+        // Pediram para sumir com a janela, ele negou ver a tela, e a correção mandava ler a tela em vez de fechar.
+        ("windows.close", @"^(?:(?:então|agora|pode|por favor)\s+)*(?:some|suma|sumir|fech\w+|encerr\w+|close|quit)\b.*\b(?:janelas?|abas?|chrome|edge|navegador|window|tab|browser)\b"),
         ("jobs.search", @"^(?=.*\b(?:canad\w+|toronto|vancouver|montreal|ottawa|calgary)\b).*\b(?:vagas?|empregos?|contrat(?:a|am|ando)|ganha|salário|jobs?|hiring)\b"),
         ("news.today", @"\b(?:notícias?|novidades?|manchetes?|saiu (?:algo|alguma coisa)|aconteceu|news|headlines?)\b"),
         ("weather.now", @"\b(?:previsão|chov\w+|chuva|vai fazer (?:sol|frio|calor)|weather|forecast|rain)\b"),

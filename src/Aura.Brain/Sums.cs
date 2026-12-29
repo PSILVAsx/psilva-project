@@ -79,6 +79,7 @@ internal static partial class Sums
             if (filled.Any(e => Bare().IsMatch(e))) wrong.Add("\"1 + taxa ^ n\" eleva só a taxa: em juros sobre juros o parêntese abraça a soma, (1 + taxa) ^ n");
             if (filled.Select(e => Change().Match(e)).FirstOrDefault(m => m.Success) is { } half) wrong.Add($"em \"{half.Value}\" só o segundo número foi dividido: para dividir a diferença, ela vai entre parênteses");
             if (root.GetProperty("sums").GetArrayLength() == 0 && root.TryGetProperty("relation", out var rule) && Reckoned().IsMatch(rule.GetString() ?? "")) wrong.Add("você disse que conta fazer e não escreveu nenhum passo");
+            if (root.TryGetProperty("facts", out var given) && given.ValueKind == JsonValueKind.Array && given.EnumerateArray().Select(f => Cell(f, "number")).FirstOrDefault(n => Spare().IsMatch(n) && Figures(n).Count == 0) is { } spare && !steps.Any(s => Spare().IsMatch(s.What + " " + s.Name.Replace('_', ' ')) && !Without().IsMatch(s.What))) wrong.Add($"\"{spare}\" ficou sem número e fora da conta: use o valor de costume, em por cento, e junte um passo para isso");
             if (Twice(steps, filled, root) is { } twice) wrong.Add($"em \"{twice.Expression}\" o {twice.Part} entra duas vezes: ele já estava somado dentro do {twice.Whole}");
             if (Unused(root, steps) is { } share) wrong.Add($"você disse {share}% a mais e nenhum passo usa isso: {share}% a mais é multiplicar por {(1 + share / 100).ToString("0.####", CultureInfo.InvariantCulture)}");
             if (Times(root, steps) is { } times) wrong.Add($"a regra que você escreveu diz \"{times.Rule}\" e nenhum passo multiplica por {times.Number.ToString("0.####", CultureInfo.InvariantCulture)}");
@@ -96,6 +97,8 @@ internal static partial class Sums
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
     }
+    [GeneratedRegex(@"\b(?:perdas?|quebras?|folga|margem|sobras?|reserva)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Spare();
+    [GeneratedRegex(@"\b(?:sem|before|without)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Without();
     /// <summary>Somou o caminho inteiro (4 + 9 = 13), pegou o maior e somou o 4 outra vez. Só vale para somas puras: em juros e descontos, o valor de partida volta de propósito.</summary>
     private static (string Expression, string Part, string Whole)? Twice(List<Step> steps, string[] filled, JsonElement root)
     {
@@ -150,7 +153,7 @@ internal static partial class Sums
         if (Average().IsMatch(asked) && root.TryGetProperty("facts", out var facts))
         {
             var speeds = facts.EnumerateArray().Select(f => f.GetProperty("number").GetString() + " " + f.GetProperty("means").GetString()).Where(f => Speed().IsMatch(f)).SelectMany(f => Figures(f).Take(1)).ToArray();
-            if (speeds.Length > 1 && (last.Value < speeds.Min() || last.Value > speeds.Max())) yield return $"deu {last.Value.ToString("0.##", CultureInfo.InvariantCulture)}, e uma velocidade média fica sempre entre a menor e a maior: tempo é distância dividida pela velocidade";
+            if (speeds.Length > 1 && (last.Value < speeds.Min() || last.Value > speeds.Max())) yield return $"deu {last.Value.ToString("0.##", CultureInfo.InvariantCulture)}, e uma velocidade média fica sempre entre a menor e a maior: tempo é distância dividida pela velocidade; suponha uma distância qualquer, como 120 em cada trecho";
         }
         // Desconto é a queda medida sobre o preço cheio: 120 de 1200 é 10%, e 120 / 1080 dá 11,11%.
         if (Rebate().IsMatch(asked) && steps.Select(s => Drop().Match(s.Expression)).FirstOrDefault(m => m.Success) is { } drop && drop.Groups[1].Value != drop.Groups[2].Value && decimal.Parse(drop.Groups[1].Value, CultureInfo.InvariantCulture) > decimal.Parse(drop.Groups[2].Value, CultureInfo.InvariantCulture)
@@ -162,7 +165,7 @@ internal static partial class Sums
     [GeneratedRegex(@"(?<![\d.])(\d+(?:\.\d+)?) *- *(\d+(?:\.\d+)?)(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Drop();
     [GeneratedRegex(@"\b(?:chance|probabilidade)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Odds();
     [GeneratedRegex(@"(?<![\d.*/^] *)\d+(?:\.\d+)? *- *(\d+(?:\.\d+)?) */ *\1(?![\d.])", RegexOptions.CultureInvariant)] private static partial Regex Change();
-    [GeneratedRegex(@"\b(?:som(?:a|ar|e|ando)|subtra\p{L}+|multiplic\p{L}+|divid\p{L}+|elev(?:a|ar|ado|ando))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Reckoned();
+    [GeneratedRegex(@"\b(?:som(?:a|ar|e|ando)|subtra\p{L}+|multiplic\p{L}+|divid\p{L}+|elev(?:a|ar|ado|ando)|calcul\p{L}+)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Reckoned();
     /// <summary>O valor do passo está dentro da conta, escrito de outro jeito: "1 - (5/6)^4" usa "(1 - 1/6)^4". Avisar aí fez trocar uma conta certa por uma errada.</summary>
     private static bool Inside(string expression, decimal value)
     {
@@ -350,7 +353,7 @@ internal static partial class Sums
         try
         {
             using var json = JsonDocument.Parse(text); var root = json.RootElement; var lines = new StringBuilder(); var failed = new List<string>(); var steps = Steps(root, failed); if (steps.Count == 0) return "";
-            var asked = root.TryGetProperty("asked", out var a) ? LocalMind.Clean(a.GetString()) : "";
+            var asked = root.TryGetProperty("asked", out var a) ? LocalMind.Clean(a.GetString()) : ""; Trim(steps, asked);
             foreach (var (s, i) in steps.Select((s, i) => (s, i))) lines.Append($"- {s.What}: {s.Expression} = {s.Value.ToString("0.######", CultureInfo.InvariantCulture)}{Clock(s.What, s.Value, i == steps.Count - 1 ? asked : "")}{Note(s.What + " " + asked, s)}{Share(i == steps.Count - 1 ? s.What + " " + asked : s.What, s)}\n");
             if (failed.Count > 0) lines.Append(Missing);
             // "Adiantado ou atrasado em 10000": o número sozinho não diz para que lado, e a regra que ele mesmo escreveu diz.
@@ -359,6 +362,14 @@ internal static partial class Sums
             return $"\n[Contas resolvidas pela calculadora, exatas:\n{lines}Copie estes resultados, sem refazer nenhuma conta de cabeça; arredonde só na fala e escreva os números em algarismos, nunca por extenso. Responda só o que foi pedido, sem juntar outro total que ninguém pediu. Se algum deles contradiz o enunciado, ou se na vida real a conta sozinha engana, diga o que vale. Comece pela resposta ao que foi pedido, com o número e a unidade.]";
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return ""; }
+    }
+
+    /// <summary>Pediram o índice de custo, ele achou 0,8 e juntou um passo com o custo final: 125 mil virou "o índice". O que passou do que foi pedido sai.</summary>
+    private static void Trim(List<Step> steps, string asked)
+    {
+        static HashSet<string> Terms(string text) => [.. Word().Matches(text.ToLowerInvariant()).Select(m => m.Value).Where(w => w.Length > 4)];
+        var wanted = Terms(asked); if (steps.Count < 2 || Terms(steps[^1].What) is not { Count: > 1 } end || end.Overlaps(wanted)) return;
+        var at = steps.FindLastIndex(s => Terms(s.What) is { Count: > 1 } own && own.IsSubsetOf(wanted) && Operator().IsMatch(s.Expression)); if (at >= 0) steps.RemoveRange(at + 1, steps.Count - at - 1);
     }
 
     [GeneratedRegex(@"[\p{L}_][\p{L}\d_]*", RegexOptions.CultureInvariant)] private static partial Regex Word();

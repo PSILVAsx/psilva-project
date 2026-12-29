@@ -67,7 +67,7 @@ public sealed class SumsTests
 
     [Theory] [InlineData("500000", "500.000")] [InlineData("1126.825", "1.126,83")] [InlineData("405 (no relógio, 06:45 do dia seguinte)", "06:45 do dia seguinte")] [InlineData("0.125 (12.5%)", "12,5%")] [InlineData("10 (nota: lá# ou si bemol)", "lá#")] [InlineData("80 (1 h 20 min)", "1 h 20 min")]
     public void SaysTheResultAsPeopleDo(string result, string want) => Assert.Equal(want, Sums.Figure($"\n- b: 3 * 3 = {result}\n"));
-    [Fact] public void TheResultCannotBeLeftOut() => Assert.Contains("\"R$ 500.000\" char{0,300}", Grammar.From(LocalMind.Told("R$ 500.000")));
+    [Fact] public void TheResultCannotBeLeftOut() => Assert.Contains("lead{1,14} [(/]? \"R$ 500.000\"", Grammar.From(LocalMind.Told("R$ 500.000")));
 
     [Theory] [InlineData("400000 - 150", true)] [InlineData("10000 + 1200", false)] [InlineData("400000 / 120 * 150", false)] [InlineData("1000 + 50", false)]
     public void SuspectsALostThousand(string expression, bool want) => Assert.Equal(want, Sums.Doubt(Sum(("a", expression))).Contains("tamanhos muito diferentes", StringComparison.Ordinal));
@@ -177,4 +177,18 @@ public sealed class SumsTests
     [Theory, InlineData("1080", true), InlineData("1200", false)]
     public void ADiscountIsMeasuredOnTheFullPrice(string over, bool doubt) => Assert.Equal(doubt, Sums.Doubt(Labelled("o desconto em porcentagem", ("diferenca", "a diferença", "1200 - 1080"), ("desconto", "o desconto", $"120 / {over} * 100"))).Contains("preço cheio", StringComparison.Ordinal));
     [Fact] public void ReadsAPowerWrittenByName() => Assert.StartsWith("42.57", Sums.Final(Sums.Solve(Sum(("fator", "pow(1 + 3 / 100; 12)"), ("ano", "(fator - 1) * 100")))), StringComparison.Ordinal);
+
+    [Fact] public void TheResultIsNotTheExtraStep()
+    {
+        var sum = Labelled("índice de custo e o que ele diz em dinheiro", ("idc", "índice de custo", "80000 / 100000"), ("idc_result", "valor do índice", "0.8"), ("custo_final", "quanto o projeto vai custar no fim se continuar nesse ritmo", "100000 * 100000 / 80000"));
+        Assert.Equal("0.8", Sums.Final(Sums.Solve(sum)));
+        Assert.Equal("7", Sums.Final(Sums.Solve(Labelled("dias até terminar tudo", ("a", "dias até a metade", "2 + 3"), ("b", "dias no total", "a + 2")))));
+    }
+    [Theory, InlineData("ceil(bruta)", "arredonda para cima", true), InlineData("ceil(bruta * 1.1)", "arredonda com a perda", false)]
+    public void WhatWasNamedWithoutANumberIsNotForgotten(string expression, string what, bool doubt)
+    {
+        var sum = Labelled("quantas caixas comprar", ("bruta", "caixas sem perda", "4 * 3 / 1.5"), ("final", what, expression)).Replace("\"doze anos\"", "\"perda\"", StringComparison.Ordinal);
+        Assert.Equal(doubt, Sums.Doubt(sum).Contains("ficou sem número", StringComparison.Ordinal));
+    }
+    [Fact] public void ARuleThatOnlyNamesTheCalculationIsAskedAgain() => Assert.Contains("nenhum passo", Sums.Doubt(Sum().Replace("\"relation\":\"x\"", "\"relation\":\"calcular a probabilidade pelo complemento\"", StringComparison.Ordinal)));
 }
