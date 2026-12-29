@@ -323,6 +323,7 @@ internal static partial class Sums
     [GeneratedRegex(@"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$", RegexOptions.CultureInvariant)] private static partial Regex Thousands();
     private readonly record struct Step(string Name, string What, string Expression, decimal Value);
     [GeneratedRegex(@"\b(?:significa|quer dizer|indica|portanto|ou seja)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Prose();
+    [GeneratedRegex(@"\b(?:menos|vezes|dividid[oa]|somad[oa]|multiplicad[oa]|raiz|elevad[oa])\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex Asks();
     private static List<Step> Steps(JsonElement root, List<string>? failed = null, List<string>? checks = null)
     {
         var results = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase); var steps = new List<Step>(); var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase); var copies = new List<(string Head, string Real)>(); HashSet<decimal>? given = null;
@@ -338,6 +339,10 @@ internal static partial class Sums
             if (steps.Count > 0 && Notes().IsMatch(expression)) continue;
             // "0.8 significa que para cada real gasto..." depois da conta feita é comentário, e refazer tudo por ele só atrasava.
             if (steps.Count > 0 && Operator().IsMatch(steps[^1].Expression) && Prose().IsMatch(expression)) continue;
+            // "O projeto gastou mais do que entregou até agora", no lugar da conta: frase comprida, sem número e sem passo nenhum, também é comentário.
+            if (steps.Count > 0 && Operator().IsMatch(steps[^1].Expression) && !expression.Any(char.IsDigit) && Word().Count(expression) > 4 && !Operator().IsMatch(expression) && !Asks().IsMatch(expression) && !Word().Matches(expression).Any(w => results.ContainsKey(w.Value))) continue;
+            // "80000 / 100000" e, no passo seguinte, só "0.8": é o mesmo valor com outro nome, e não um resultado sem conta.
+            if (steps.Count > 0 && Operator().IsMatch(steps[^1].Expression) && Lone().IsMatch(expression) && decimal.TryParse(expression.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var same) && same == steps[^1].Value) { results[name] = same; continue; }
             // "n tal que 2^(32-n) - 2 >= 30": a frase é só o jeito de dizer qual letra procurar.
             expression = Such().Replace(expression, "");
             // "ceil(254,10 / 6)" para dividir a conta do restaurante: dinheiro tem centavos, e não se arredonda para cima.
@@ -357,7 +362,9 @@ internal static partial class Sums
             if (steps.Count > 0 && steps[^1] is var last && Operator().IsMatch(last.Expression) && last.Value is >= 10 and < 1_000_000_000 && last.Value == Math.Floor(last.Value) && Calculator.Solve(expression) != last.Value && !Tight(expression).Contains(Tight(last.Expression), StringComparison.Ordinal) && Word().Matches(expression).All(w => !w.Value.Equals(last.Name, StringComparison.OrdinalIgnoreCase)))
             {
                 given ??= Figures(Told(root)); var used = steps.SelectMany(o => Number().Matches(o.Expression).Select(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture)).Append(o.Value)).ToHashSet();
-                var strange = Number().Matches(expression).Where(m => decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var n && n > 2 && !given.Contains(n) && !used.Contains(n)).ToArray();
+                // "ceil(44; 10; 16; 20; 25...)" depois de um passo que deu 40: a lista dos valores à venda vem da ficha, e só o primeiro número pode ser cópia.
+                var list = expression.IndexOf(';', StringComparison.Ordinal); if (list < 0 || !expression.TrimStart().StartsWith("ceil", StringComparison.OrdinalIgnoreCase)) list = expression.Length;
+                var strange = Number().Matches(expression).Where(m => m.Index < list && decimal.Parse(m.Value, CultureInfo.InvariantCulture) is var n && n > 2 && !given.Contains(n) && !used.Contains(n)).ToArray();
                 var right = last.Value.ToString("0", CultureInfo.InvariantCulture);
                 if (strange is [var slip] && slip.Value.Length == right.Length && slip.Value.Zip(right).Count(p => p.First != p.Second) == 1) expression = expression[..slip.Index] + right + expression[(slip.Index + slip.Length)..];
             }

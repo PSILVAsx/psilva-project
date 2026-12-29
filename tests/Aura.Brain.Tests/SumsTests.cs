@@ -275,4 +275,13 @@ public sealed class SumsTests
     [Fact] public void HowManyPointsThereAreIsNotAValue() => Assert.Equal("", Sums.Doubt("""{"tool":"sums","asked":"PERT em dias","facts":[{"number":"2","means":"otimista"},{"number":"5","means":"provável"},{"number":"14","means":"pessimista"}],"relation":"PERT","sums":[{"name":"m","what":"média","expression":"(2 + 4 * 5 + 14) / 6"}]}""", "na estimativa de três pontos, otimista dois dias, provável cinco, pessimista quatorze, qual é o PERT"));
     [Fact] public void ACommentAfterTheSumIsNotAFailure() => Assert.Equal("", Sums.Doubt(Sum(("indice", "80000 / 100000"), ("sentido", "0.8 significa que para cada real gasto, só foi entregue 0.8 de valor"))));
     [Fact] public void ToldThatAStepIsMissingItHasToWriteOne() => Assert.NotEqual(Grammar.From(Sums.Schema), Grammar.From(Sums.Stern));
+    [Fact] public void ASentenceInPlaceOfAStepIsAComment() => Assert.Equal("", Sums.Doubt(Sum(("divisao", "80000 / 100000"), ("resultado_idc", "0.8"), ("interpretacao", "o projeto gastou mais do que entregou até agora"))));
+    [Fact] public void WordsThatAskForASumAreStillAFailure() => Assert.Contains("não pôde ser calculado", Sums.Doubt(Sum(("indice", "80000 / 100000"), ("impacto", "valor planejado para esta etapa menos valor entregue"))));
+    [Theory, InlineData("44", "40"), InlineData("40", "40")]
+    public void ASlipBeforeTheListIsCorrected(string head, string want) => Assert.Contains($"= {want}", Sums.Solve(Labelled("disjuntor em amperes", ("corrente", "corrente em amperes", "4400 / 110"), ("disjuntor", "disjuntor em amperes", $"ceil({head}; 10; 16; 20; 25; 32; 40; 50; 63)"))));
+    [Theory, InlineData("preciso de uma sub-rede para trinta aparelhos, qual prefixo eu uso", "/27 (30 endereços úteis), já contando"), InlineData("qual prefixo para 50 computadores na rede", "50 aparelhos, com ou sem o roteador, é a /26"), InlineData("sub-rede para cento e vinte e seis máquinas", "/25 (126 endereços úteis), já contando")]
+    public void TheSmallestNetworkComesReady(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Theory, InlineData("fui a sessenta por hora e voltei a quarenta pelo mesmo caminho, qual foi minha velocidade média", "4800 / 100"), InlineData("fui a 80 por hora e voltei a 120, qual a velocidade média", "19200 / 200")]
+    public void ThereAndBackComesInHours(string text, string want) => Assert.Contains(want, Said.Reminder(text));
+    [Fact] public void ATeamSpeedIsNotATrip() => Assert.DoesNotContain("trecho", Said.Reminder("a velocidade média do time é trinta pontos e faltam noventa"));
 }

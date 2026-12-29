@@ -366,7 +366,20 @@ Dois avisos mandavam refazer contas certas (minutos lidos como horas e notas de 
 | Contas refeitas por aviso (as mesmas 16) | 2 | 6 |
 | Certas na leitura | 16 de 18 (a rodada parou no limite de tempo) | 20 de 24 |
 
-Ela não escreveu menos e passou a fazer pedaços de cabeça. Voltou ao texto anterior. Dos erros e das refeitas saíram: "uma pessoa em cada mil" e "dois anos" a uma taxa mensal vão com a contagem pronta; a rede diz quantos aparelhos sobram sem o roteador; a ficha de chances diz quantas cartas há de cada valor; "três pontos" não é número esquecido, e um comentário depois da conta não manda refazer. **Estas mudanças ainda não foram medidas com o cérebro.**
+Ela não escreveu menos e passou a fazer pedaços de cabeça. Voltou ao texto anterior. Dos erros e das refeitas saíram: "uma pessoa em cada mil" e "dois anos" a uma taxa mensal vão com a contagem pronta; a rede diz quantos aparelhos sobram sem o roteador; a ficha de chances diz quantas cartas há de cada valor; "três pontos" não é número esquecido, e um comentário depois da conta não manda refazer. Medidas depois em 16 das 24 perguntas: 16 certas.
+
+**Rascunho sem copiar os números recusado.** A ideia era o programa preencher os números que já leu, e ela escrever só a regra e os passos. Mesmas 16 perguntas:
+
+| | Normal | Sem copiar |
+|---|---|---|
+| Letras por rascunho | 563 | 452 |
+| Contas refeitas por aviso | 4 | 6 |
+| Tempo médio até o fim, no processador da nuvem | 198 s | 199 s |
+| Certas | 16 | 14 |
+
+Escreveu 20% menos, mas o que ganhou perdeu refazendo, e errou duas (velocidade média de 72.000 km/h e custo final de 3,3 milhões). Copiar os números a faz pensar no que cada um é. Fica como estava.
+
+O que mais atrasa a conta é refazê-la, então as causas das quatro refeitas foram tratadas: a menor rede para tantos aparelhos e os tempos de ida e volta vão prontos; frase no lugar do último passo e valor repetido com outro nome não mandam refazer; número copiado errado antes da lista de disjuntores é corrigido. **Estas últimas ainda não foram medidas com o cérebro.**
 
 ## Limites
 
